@@ -1,0 +1,143 @@
+/* ============================================================
+   base.css · 重置、排版与通用小件（按钮 / 分段控件 / 输入框 / 图标）
+   ============================================================ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: 22px;
+  color: var(--label);
+  background: var(--bg);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; }
+table { border-collapse: collapse; }
+
+/* 数字：等宽数字，避免跳动 */
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+/* 涨跌色 */
+.val-up   { color: var(--up) !important; }
+.val-down { color: var(--down) !important; }
+.val-flat { color: var(--label-2) !important; }
+/* 占位短横：和表格里的 .lg-dim 同一个灰度（再暗一档）。
+   数字没出来时它是个「什么都没发生」的记号，不该比真数字还显眼。 */
+.is-empty { color: var(--label-3) !important; }
+
+/* 只给读屏的文本 */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 图标（SF Symbols 风格线性图标，来自 index.html 里的 sprite） */
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.ic-sm { width: 16px; height: 16px; }
+/* 实心图标（如置顶图钉）：不描边，直接填充 currentColor */
+.ic-fill { width: 19px; height: 19px; fill: currentColor; stroke: none; }
+
+/* 按钮：一律胶囊 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--h-ctl); padding: 0 20px; border-radius: var(--r-pill);
+  font-size: var(--fs-callout); font-weight: 600; letter-spacing: .01em; white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.btn:active { transform: scale(.975); }
+.btn-gray   { background: var(--surface-2); color: var(--label); }
+.btn-gray:hover { background: var(--surface-3); }
+.btn-tinted { background: var(--blue-fill); color: var(--blue); }
+.btn-tinted:hover { background: var(--blue-fill-hover); }
+.btn-filled { background: var(--blue); color: #fff; font-weight: 600; }
+.btn-filled:hover { background: var(--blue-hover); }
+.btn-plain  { color: var(--blue); padding: 0 16px; height: 36px; }
+.btn-plain:hover { background: var(--blue-fill); }
+/* 纯图标按钮：方形（胶囊圆角后即正圆），宽度与高度一致，只给图标留位置；
+   用 .btn.btn-sq 提高优先级，避免被移动端 .btn 的左右内距撑出圆外 */
+.btn.btn-sq { width: var(--h-ctl); padding: 0; gap: 0; }
+/* 小号胶囊：与副图标题行的徽标同高（22px），用在「权重配置」这类行内入口；
+   文字与图标都用次级灰，不和副图标题抢注意力，悬停才提亮 */
+.btn.btn-xs { height: 22px; padding: 0 10px; gap: 6px; font-size: var(--fs-footnote); font-weight: 500; letter-spacing: 0; color: var(--label-2); }
+.btn.btn-xs:hover { color: var(--label); }
+.btn.btn-xs .ic { width: 13px; height: 13px; }
+.btn[aria-pressed="true"] { background: var(--blue-fill); color: var(--blue); }
+/* 置顶按钮的激活态：跟观察池行内那枚置顶图钉用同一个强调蓝 */
+.btn.btn-sq[aria-pressed="true"] { background: var(--blue-deep-fill); color: var(--blue-deep); }
+
+/* 图标按钮：圆形 */
+.icon-btn {
+  width: var(--h-ctl); height: var(--h-ctl); border-radius: var(--r-pill); flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--label-2);
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--label); }
+.icon-btn[aria-expanded="true"] { color: var(--blue); background: var(--blue-fill); }
+
+/* 分段控件：胶囊槽 + 胶囊按钮 */
+.seg { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--surface-2); }
+.seg-btn {
+  height: 32px; min-width: 58px; padding: 0 18px; border-radius: var(--r-pill);
+  font-size: var(--fs-footnote); font-weight: 600; color: var(--label-2); white-space: nowrap;
+  font-variant-numeric: tabular-nums;          /* 倒计时逐秒跳，数字要等宽，胶囊不抖 */
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.seg-btn:hover { color: var(--label); }
+/* 选中项：蓝色高亮（胶囊底色 + 文字都是蓝），文字由 ui/topbar.js 换成实时倒计时，
+   不再在后面另挂一个「· 2」—— 一行只留一个数字。 */
+.seg-btn.active,
+.seg-btn.active:hover { background: var(--blue-fill); color: var(--blue); font-weight: 600; }
+
+/* 输入框：胶囊 */
+.field {
+  width: 100%; height: var(--h-field); padding: 0 20px; border-radius: var(--r-pill);
+  background: var(--surface-2); border: 1px solid transparent; outline: none;
+  font-size: var(--fs-callout);
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.field::placeholder { color: var(--label-3); }
+.field:focus { border-color: var(--blue); background: var(--surface-2); }
+input[type="number"].field { font-variant-numeric: tabular-nums; }
+
+/* 滚动条：页面这层完全不画、也不占位。
+   两个毛病同一个根 —— Chromium 里滚动条会从视口宽度里实实在在扣掉 6px：
+   ① `.workspace` 的 4px 边距在右侧变成 4+6=10px，卡片离屏幕右边比左边宽一截；
+   ② 账本弹窗打开时 `body.is-dl-open { overflow: hidden }` 把这 6px 收走，整页内容往右跳 6px。
+   把宽度设成 0 之后，右侧回到 4px，开关弹窗也不再位移；滚动能力一点没少
+   （滚轮 / 触控板 / 方向键照旧），只是不再画那条灰条。
+   卡片内部的滚动容器仍用 .scroll-hidden。 */
+html { scrollbar-width: none; }                 /* Firefox：标准属性 */
+@supports selector(::-webkit-scrollbar) {
+  html::-webkit-scrollbar { width: 0; height: 0; display: none; }
+}
+
+/* 滚动容器：给 sheet 这类需要滚动但保留能力的块用 */
+.scroll-y { overflow-y: auto; overscroll-behavior: contain; }
+.scroll-xy { overflow: auto; overscroll-behavior: contain; }
+
+/* 卡片内滚动容器：不显示任何滚动条 */
+.scroll-hidden { scrollbar-width: none; -ms-overflow-style: none; }
+@supports selector(::-webkit-scrollbar) {
+  .scroll-hidden::-webkit-scrollbar { width: 0; height: 0; display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* —— 焦点：全站只画一圈 ——
+   ① 输入类控件（input / textarea / .field / .lg-input）不画系统焦点环，只把**自己那根边框**
+      点亮成蓝色：聚焦前后是同一根 1px 线，只换颜色，所以永远不会出现「外圈 outline + 内圈 border」
+      两条蓝线（搜索框就是这个毛病：outline 立刻出现、border 还要淡入 120ms，看着像两圈）。
+   ② 没有边框的区块（备注卡片）用内描边 box-shadow 代替 outline：
+      outline 画在元素**外面**，卡片紧挨着下一张卡（间距 4px），聚焦那一帧还会先闪一下
+      系统默认的白环（UA 的 auto 焦点环），再被我们的规则覆盖 —— 就是用户说的「描边闪一下」。
+      内描边不占布局、不越界、和圆角同层，没有这两步拼贴。
+   ③ 按钮 / 链接这类没有边框可亮的，保留 2px outline —— 键盘 Tab 时它们必须看得见。 */
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible,
+.field:focus-visible, .lg-input:focus-visible { outline: none; }
+.note-card:focus-within { outline: none; box-shadow: inset 0 0 0 1px var(--blue); }

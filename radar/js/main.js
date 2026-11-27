@@ -1,0 +1,653 @@
+/* ============================================================
+   main.js · 移动端应用入口：股票卡片列表 + 单卡手风琴展开分时图
+   ============================================================ */
+(function (R) {
+  'use strict';
+  var S = R.state, C = R.Config, $ = R.$;
+  var App = R.App = {};
+  var lastSig = '';
+
+  function noop() {}
+
+  function findStock(code) {
+    if (!code) return null;
+    var fallback = null;
+    for (var i = 0; i < S.stocks.length; i++) {
+      var s = S.stocks[i];
+      if (s.code !== code) continue;
+      if (s.group === S.activeGroupId) return s;
+      if (!fallback) fallback = s;
+    }
+    return fallback;
+  }
+
+  function isEtf(stock) { return !!(stock && stock.kind === 'etf'); }
+  App.isEtf = function (code) { return isEtf(findStock(code)); };
+  App.stockOf = findStock;
+
+  function dataSig() {
+    var code = S.selectedCode, c = S.seriesCache[code];
+    if (!code || !c) return (code || 'none') + '|none';
+    var p = c.intraday, n = p.length, cs = 0;
+    for (var i = 0; i < n; i++) {
+      var x = p[i];
+      cs += (x.price || 0) * 3 + (x.darkWan || 0) * 0.01 + (x.mainWan || 0) * 0.013 + i;
+    }
+    return [code, n, cs.toFixed(3), c.hasFlow ? 1 : 0, c.preClose].join('|');
+  }
+
+  App.render = function (force) {
+    App.cancelRenderSoon();
+    var stk = findStock(S.selectedCode);
+    if (!stk && S.selectedCode) {
+      S.selectedCode = '';
+      S.hoverIndex = null;
+    }
+
+    R.Watchlist.render();
+    if (R.WatchGroups) R.WatchGroups.render();
+    if (R.HoldPnl) R.HoldPnl.render();
+
+    if (stk) {
+      R.RadarPanel.update();
+      var sig = dataSig();
+      if (force || sig !== lastSig) {
+        lastSig = sig;
+        R.Charts.invalidateData('intraday');
+      }
+      if (!isEtf(stk) && R.EmCharts) R.EmCharts.updateHuds();
+    }
+  };
+
+  var renderTimer = 0, renderFirst = 0;
+  App.renderSoon = function (delay) {
+    var now = Date.now();
+    if (!renderFirst) renderFirst = now;
+    if (renderTimer) clearTimeout(renderTimer);
+    var wait = Math.min(delay === undefined ? 80 : delay, Math.max(0, 300 - (now - renderFirst)));
+    renderTimer = setTimeout(function () { renderTimer = 0; renderFirst = 0; App.render(); }, wait);
+  };
+  App.cancelRenderSoon = function () {
+    if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
+    renderFirst = 0;
+  };
+
+  function stockTier(code) {
+    if (!code) return 2;
+    if (code === S.selectedCode) return 0;
+    var watchId = C.WATCH_GROUP_ID || 'sys_watch';
+    for (var i = 0; i < S.stocks.length; i++) {
+      if (S.stocks[i].code === code && S.stocks[i].group === watchId) return 1;
+    }
+    return 2;
+  }
+  App.stockTier = stockTier;
+
+  function isPriorityGroup() {
+    return S.activeGroupId === (C.WATCH_GROUP_ID || 'sys_watch');
+  }
+
+  /* —— 数据拉取 —— */
+  var darkTs = 0, darkBusy = false, darkPendingTimer = 0, darkPendingRetries = 0;
+  function pollDark(manual) {
+    if (darkBusy || !R.Api.dark) return;
+    var now = Date.now();
+    if (!manual && now - darkTs < 60000) return;
+    if (darkPendingTimer) { clearTimeout(darkPendingTimer); darkPendingTimer = 0; }
+    var codes = [];
+    function add(c) { if (c && /^\d{6}$/.test(c) && !R.isFundCode(c) && codes.indexOf(c) < 0) codes.push(c); }
+    var sel = findStock(S.selectedCode); if (sel && !isEtf(sel)) add(sel.code);
+    App.groupStocks().forEach(function (s) { if (!isEtf(s) && codes.length < 12) add(s.code); });
+    if (!codes.length) return;
+    darkBusy = true; darkTs = now;
+    R.Api.dark(codes).then(function (res) {
+      if (res && R.Series.ingestDark(res)) App.renderSoon(0);
+      if (res && res.pending && darkPendingRetries < 3 && !document.hidden) {
+        darkPendingRetries += 1;
+        darkPendingTimer = setTimeout(function () { darkPendingTimer = 0; pollDark(true); }, 3500);
+      } else {
+        darkPendingRetries = 0;
+      }
+    }).catch(noop).then(function () { darkBusy = false; });
+  }
+
+  function fetchSnapshots(manual) {
+    pollDark(manual);
+    var list = App.groupStocks();
+    var txIds = list.map(function (s) { return R.secId(s); });
+    var coreIds = [];
+    function pushId(arr, id) { if (arr.indexOf(id) < 0) arr.push(id); }
+
+    var sel = findStock(S.selectedCode);
+    if (sel) {
+      var selId = R.secId(sel);
+      pushId(txIds, selId);
+      pushId(coreIds, selId);
+    }
+    if (!txIds.length) return Promise.resolve();
+
+    var emIds = isPriorityGroup() ? txIds : coreIds;
+    var txCodes = txIds.map(function (id) { return String(id).split('.').pop(); });
+    var emPath = function () {
+      if (!emIds.length) return Promise.resolve();
+      return R.Api.snapshots(emIds.join(','), { priority: manual ? 'high' : 'normal', urgent: manual })
+        .then(function (json) { if (!R.Series.ingestSnapshots(json)) throw new Error('em empty'); });
+    };
+
+    if (!window.TLensHub) {
+      var txOk = R.Api.snapshotsTx(txCodes).then(function (json) {
+        if (R.Series.ingestSnapshots(json)) App.renderSoon(0);
+      }).catch(noop);
+      var emOk = emPath().catch(noop);
+      return Promise.all([txOk, emOk]);
+    }
+
+    return emPath().catch(function (e) {
+      if (e && e.message === 'stale') return;
+      return R.Api.snapshotsTx(txCodes).then(function (json) {
+        if (R.Series.ingestSnapshots(json)) App.renderSoon(0);
+      }).catch(noop);
+    });
+  }
+
+  var detailTs = {};
+  function detailTtl(code) {
+    var t = stockTier(code || S.selectedCode);
+    var tr = !!(R.Api.transport && R.Api.transport());
+    if (t === 0) return tr ? 20000 : C.DETAIL_TTL_MS;
+    if (t === 1) return tr ? 45000 : 60000;
+    return 90000;
+  }
+
+  function fetchDetail(code, manual) {
+    if (!code) return Promise.resolve();
+    var stk = findStock(code) || { code: code, market: R.marketId(code) };
+    var secid = R.secId(stk);
+    var hi = { priority: manual ? 'high' : 'normal', urgent: manual, tag: code };
+    var progressive = !S.seriesCache[code];
+
+    if (!manual && !progressive && (Date.now() - (detailTs[code] || 0) < detailTtl(code))) {
+      R.Series.synthesizeTail(code);
+      return Promise.resolve();
+    }
+
+    var pPrice = R.Api.trends(secid, code, hi)
+      .then(function (res) { return R.Series.ingestTrends(code, res); })
+      .catch(function () { return null; })
+      .then(function (pr) {
+        if (pr && pr.source === 'trends2') return pr;
+        return R.Api.trendsTx(code).then(function (jx) {
+          var p2 = R.Series.ingestTrends(code, jx);
+          return (p2 && p2.source === 'trends2') ? p2 : R.Series.cachedPriceRes(code);
+        }).catch(function () { return R.Series.cachedPriceRes(code); });
+      });
+
+    if (progressive) {
+      pPrice.then(function (pr) {
+        if (pr.list.length && S.selectedCode === code && !S.seriesCache[code]) {
+          R.Series.buildDetail(code, null, pr, null, Date.now());
+          App.renderSoon();
+        }
+      });
+    }
+
+    if (isEtf(stk)) {
+      return pPrice.then(function (pr) {
+        R.Series.buildDetail(code, null, pr, null, Date.now());
+        if (pr && pr.source === 'trends2') detailTs[code] = Date.now();
+        else detailTs[code] = Date.now() - detailTtl(code) + 6000;
+      });
+    }
+
+    var pFlow = R.Api.minuteFlow(secid, code, hi).catch(function () { return null; });
+    return Promise.all([pPrice, pFlow]).then(function (r) {
+      var pr = r[0], fl = r[1];
+      R.Series.buildDetail(code, fl, pr, null, Date.now());
+      if (pr && pr.source === 'trends2') {
+        detailTs[code] = (fl && fl.data && fl.data.klines && fl.data.klines.length)
+          ? Date.now()
+          : (Date.now() - detailTtl(code) + 10000);
+      } else {
+        detailTs[code] = Date.now() - detailTtl(code) + 6000;
+      }
+    });
+  }
+
+  var REFRESH_TIMEOUT_MS = 8000;
+  var MKT_VOL5_KEY = 'em_radar_mkt_vol5_v1';
+  var mktAvgVol5Cache = null;
+
+  function loadMktVol5() {
+    if (mktAvgVol5Cache && mktAvgVol5Cache.day === R.Session.ymd(R.Time.beijingNow())) return mktAvgVol5Cache.avg;
+    try {
+      var obj = JSON.parse(localStorage.getItem(MKT_VOL5_KEY) || 'null');
+      if (obj && obj.day === R.Session.ymd(R.Time.beijingNow()) && obj.avg > 0) {
+        mktAvgVol5Cache = obj;
+        return obj.avg;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  function ensureMktVol5() {
+    var cur = loadMktVol5();
+    if (cur > 0 || !R.Api.txDayK) return Promise.resolve(cur);
+    var today = R.Session.ymd(R.Time.beijingNow());
+    function parseAvg(j, sym) {
+      var node = j && j.data && j.data[sym];
+      var rows = node && (node.qfqday || node.day);
+      if (!Array.isArray(rows) || !rows.length) return 0;
+      var closed = R.Time.beijingNow().getHours() * 100 + R.Time.beijingNow().getMinutes() >= 1505;
+      var list = rows.filter(function (r) { return r && (closed || String(r[0]) !== today); }).slice(-5);
+      if (!list.length) return 0;
+      var sum = 0;
+      for (var i = 0; i < list.length; i++) sum += (+list[i][5] || 0);
+      return sum / list.length;
+    }
+    return Promise.all([
+      R.Api.txDayK('sh000001', 10).catch(function () { return null; }),
+      R.Api.txDayK('sz399001', 10).catch(function () { return null; })
+    ]).then(function (r) {
+      var a1 = parseAvg(r[0], 'sh000001'), a2 = parseAvg(r[1], 'sz399001');
+      var avg = (a1 > 0 && a2 > 0) ? (a1 + a2) : 0;
+      if (avg > 0) {
+        mktAvgVol5Cache = { day: today, avg: avg };
+        try { localStorage.setItem(MKT_VOL5_KEY, JSON.stringify(mktAvgVol5Cache)); } catch (e) {}
+      }
+      return avg;
+    }).catch(function () { return 0; });
+  }
+
+  var mktTs = 0;
+  function ensureMarketSeries() {
+    var ttl = 45000;
+    if (Date.now() - mktTs < ttl) return;
+    mktTs = Date.now();
+    var pSh = R.Api.marketTrends
+      ? R.Api.marketTrends('1.000001', 'sh')
+      : R.Api.trends('1.000001', '__mkt_sh__', { priority: 'low', tag: 'mkt_idx' });
+    var pSz = R.Api.marketTrends
+      ? R.Api.marketTrends('0.399001', 'sz').catch(function () { return null; })
+      : R.Api.trends('0.399001', '__mkt_sz__', { priority: 'low', tag: 'mkt_idx_sz' }).catch(function () { return null; });
+    var pOv = R.Api.marketOverview
+      ? R.Api.marketOverview().catch(function () { return null; })
+      : Promise.resolve(null);
+    Promise.all([pSh, pSz, ensureMktVol5(), pOv])
+      .then(function (r) {
+        var changed = false;
+        if (r[0] && R.Series.ingestMarketTrends && R.Series.ingestMarketTrends(r[0], r[1], r[2])) {
+          changed = true;
+        }
+        var ov = r[3] && r[3].data && r[3].data.diff;
+        if (Array.isArray(ov) && ov.length) {
+          var mainSum = 0, hasMain = false;
+          for (var i = 0; i < ov.length; i++) {
+            var v = parseFloat(ov[i].f62);
+            if (!isNaN(v)) { mainSum += v; hasMain = true; }
+          }
+          if (hasMain) {
+            S.mktFlowYi = mainSum / 1e8;
+            changed = true;
+          }
+        }
+        if (changed) App.renderSoon(0);
+      })
+      .catch(function () { mktTs = Date.now() - ttl + 10000; });
+  }
+
+  App.refresh = function (manual, quiet) {
+    if (R.Store.clearStaleIfNeeded && R.Store.clearStaleIfNeeded()) {
+      detailTs = {};
+      lastSig = '';
+    }
+    if (S.isRefreshing && !manual) return Promise.resolve();
+    S.isRefreshing = true;
+    R.Topbar.setBusy(true, manual);
+
+    var settled = false, watchdog = 0;
+    function finish() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      S.isRefreshing = false;
+      R.Topbar.setBusy(false);
+    }
+
+    var code = S.selectedCode;
+    var pSnap = fetchSnapshots(manual);
+    ensureMarketSeries();
+    if (code) {
+      fetchDetail(code, manual).then(function () {
+        if (S.selectedCode === code) App.renderSoon(0);
+      }, noop);
+    }
+    watchdog = setTimeout(finish, REFRESH_TIMEOUT_MS);
+    return pSnap.then(function () {
+      try {
+        App.render();
+        if (manual && !quiet) R.Toast.show('数据已同步');
+      } finally {
+        finish();
+      }
+    });
+  };
+
+  /* —— 分组 —— */
+  App.groupStocks = function (gid) {
+    var id = gid || S.activeGroupId;
+    return S.stocks.filter(function (s) { return s.group === id; });
+  };
+
+  App.sortByPct = function (list) {
+    return (list || []).slice().sort(function (a, b) {
+      var qa = S.quotesMap[a.code], qb = S.quotesMap[b.code];
+      var ha = !!(qa && qa.price > 0), hb = !!(qb && qb.price > 0);
+      if (!ha && !hb) return 0;
+      if (!ha) return 1;
+      if (!hb) return -1;
+      var pa = (typeof qa.changePct === 'number' && isFinite(qa.changePct)) ? qa.changePct : 0;
+      var pb = (typeof qb.changePct === 'number' && isFinite(qb.changePct)) ? qb.changePct : 0;
+      return pb - pa;
+    });
+  };
+
+  App.countIn = function (id) {
+    var n = 0;
+    for (var i = 0; i < S.stocks.length; i++) if (S.stocks[i].group === id) n += 1;
+    return n;
+  };
+  App.activeGroup = function () {
+    var id = S.activeGroupId;
+    return S.groups.find(function (g) { return g.id === id; }) || S.groups[0] || null;
+  };
+
+  App.switchGroup = function (id) {
+    if (!id || id === S.activeGroupId) return false;
+    var g = S.groups.find(function (x) { return x.id === id; });
+    if (!g) return false;
+    S.activeGroupId = id;
+    S.selectedCode = '';
+    S.hoverIndex = null;
+    R.Store.saveWatchlist();
+    App.render(true);
+    App.refresh(false);
+    R.Toast.show('已切到「' + g.name + '」');
+    return true;
+  };
+
+  function groupNameTaken(name, exceptId) {
+    return S.groups.some(function (g) { return g.id !== exceptId && g.name === name; });
+  }
+
+  App.addGroup = function (name) {
+    var n = R.Store.cleanName(name);
+    if (!n) {
+      var i = S.groups.length + 1;
+      do { n = '分组 ' + i; i += 1; } while (groupNameTaken(n));
+    }
+    if (groupNameTaken(n)) { R.Toast.show('已有同名分组：' + n); return null; }
+    var g = R.Store.makeGroup(n);
+    S.groups.push(g);
+    S.activeGroupId = g.id;
+    S.selectedCode = '';
+    S.hoverIndex = null;
+    R.Store.saveWatchlist();
+    App.render(true);
+    return g;
+  };
+
+  App.renameGroup = function (id, name) {
+    var g = S.groups.find(function (x) { return x.id === id; });
+    if (!g) return false;
+    var n = R.Store.cleanName(name);
+    if (!n) { R.Toast.show('分组名不能为空'); return false; }
+    if (groupNameTaken(n, id)) { R.Toast.show('已有同名分组：' + n); return false; }
+    if (g.name === n) return true;
+    g.name = n;
+    R.Store.saveWatchlist();
+    App.render(true);
+    return true;
+  };
+
+  App.removeGroup = function (id) {
+    var fixed = S.groups.find(function (g) { return g.id === id; });
+    if (fixed && fixed.fixed) {
+      R.Toast.show('「' + fixed.name + '」是系统分组，不能删除');
+      return false;
+    }
+    if (S.groups.length <= 1) { R.Toast.show('至少保留一个分组'); return false; }
+    var idx = -1;
+    for (var i = 0; i < S.groups.length; i++) if (S.groups[i].id === id) { idx = i; break; }
+    if (idx < 0) return false;
+
+    var gone = S.groups[idx];
+    var dropped = 0;
+    S.stocks = S.stocks.filter(function (s) {
+      if (s.group !== id) return true;
+      dropped += 1;
+      return false;
+    });
+    S.groups = S.groups.filter(function (g) { return g.id !== id; });
+
+    if (S.activeGroupId === id) {
+      S.activeGroupId = S.groups[Math.min(idx, S.groups.length - 1)].id;
+      S.selectedCode = '';
+      S.hoverIndex = null;
+    }
+
+    R.Store.saveWatchlist();
+    App.render(true);
+    App.refresh(false);
+    R.Toast.show(dropped
+      ? '已删除「' + gone.name + '」及组内 ' + dropped + ' 只股票'
+      : '已删除「' + gone.name + '」');
+    return true;
+  };
+
+  /* —— 手风琴展开 / 收起分时图 —— */
+  App.toggleStock = function (code) {
+    if (!code) return;
+    if (S.selectedCode === code) {
+      S.selectedCode = '';
+      S.hoverIndex = null;
+      if (R.EmCharts) R.EmCharts.resetHover();
+      App.render(true);
+      return;
+    }
+    App.switchStock(code);
+  };
+
+  App.switchStock = function (code) {
+    if (!code) return;
+    S.selectedCode = code;
+    S.hoverIndex = null;
+    if (R.EmCharts) R.EmCharts.resetHover();
+    R.Guard.dropStale(code);
+    if (!S.seriesCache[code] && (S.rawKlinesCache[code] || S.priceCache[code])) {
+      try { R.Series.buildDetail(code, null, R.Series.cachedPriceRes(code), null, Date.now()); } catch (e) {}
+    }
+    R.Series.synthesizeTail(code);
+    App.render(true);
+    if (!isEtf(findStock(code)) && !R.Series.truthOf(code)) {
+      darkPendingRetries = 0;
+      setTimeout(function () { if (S.selectedCode === code) pollDark(true); }, 250);
+    }
+    var fresh = !!S.seriesCache[code] && (Date.now() - (detailTs[code] || 0) < detailTtl(code));
+    fetchDetail(code, !fresh).then(function () { if (S.selectedCode === code) App.renderSoon(); }).catch(noop);
+  };
+
+  function inGroup(code, gid) {
+    for (var i = 0; i < S.stocks.length; i++) {
+      if (S.stocks[i].code === code && S.stocks[i].group === gid) return S.stocks[i];
+    }
+    return null;
+  }
+
+  function finishAdd(code, name, market, kind) {
+    var g = App.activeGroup();
+    var gname = g ? g.name : '';
+    if (inGroup(code, S.activeGroupId)) {
+      App.switchStock(code);
+      R.Toast.show('已在当前分组');
+      return;
+    }
+    var twin = findStock(code);
+    S.stocks.push({
+      code: code,
+      name: name || (twin && twin.name) || code,
+      market: market == null ? ((twin && twin.market) | 0) : (market | 0),
+      kind: kind === undefined ? ((twin && twin.kind) || '') : kind,
+      group: S.activeGroupId
+    });
+    S.selectedCode = code;
+    S.hoverIndex = null;
+    R.Guard.dropStale(code);
+    R.Store.saveWatchlist();
+    App.render(true);
+    App.refresh(true, true);
+    R.Toast.show('已添加到「' + gname + '」：' + (name || code));
+  }
+
+  function pickSecurity(list, input) {
+    var usable = (list || []).filter(function (i) {
+      if (!i || !i.Code) return false;
+      var cls = i.Classify, mkt = String(i.MktNum);
+      return (cls === 'AStock' || cls === 'Fund') && (mkt === '0' || mkt === '1');
+    });
+    for (var i = 0; i < usable.length; i++) if (String(usable[i].Code) === input) return usable[i];
+    return usable[0] || null;
+  }
+
+  function refineStock(code, name, market, kind) {
+    var changed = false, kindChanged = false, i;
+    for (i = 0; i < S.stocks.length; i++) {
+      var s = S.stocks[i];
+      if (s.code !== code) continue;
+      if (name && s.name !== name) { s.name = name; changed = true; }
+      if (s.market !== market) { s.market = market; changed = true; }
+      if (s.kind !== kind) { s.kind = kind; kindChanged = true; }
+    }
+    if (!changed && !kindChanged) return;
+    if (kindChanged) {
+      delete S.seriesCache[code];
+      delete S.rawKlinesCache[code];
+    }
+    R.Store.saveWatchlist();
+    App.render(true);
+    if (kindChanged && code === S.selectedCode) { detailTs[code] = 0; fetchDetail(code, true); }
+  }
+
+  App.addStock = function (raw, preset) {
+    if (preset && preset.code) {
+      finishAdd(String(preset.code), String(preset.name || preset.code), preset.market | 0, preset.kind || '');
+      return;
+    }
+    var input = String(raw || '').trim();
+    if (!input) { R.Toast.show('请输入 6 位代码或名称'); return; }
+    var six = /^\d{6}$/.test(input);
+    var addedGid = null;
+    if (six) {
+      var existed = inGroup(input, S.activeGroupId);
+      finishAdd(input, input, R.marketId(input), R.isFundCode(input) ? 'etf' : '');
+      if (!existed) addedGid = S.activeGroupId;
+    }
+
+    R.Api.search(input).then(function (res) {
+      var list = (res && res.QuotationCodeTable && res.QuotationCodeTable.Data) || [];
+      var m = pickSecurity(list, input);
+      if (!m) {
+        if (!six) { R.Toast.show('没找到「' + input + '」，试试 6 位代码'); return; }
+        var q = S.quotesMap && S.quotesMap[input];
+        if (addedGid && res && res.QuotationCodeTable && !(q && q.price > 0)) {
+          S.stocks = S.stocks.filter(function (s) { return !(s.code === input && s.group === addedGid); });
+          if (S.selectedCode === input) { S.selectedCode = ''; S.hoverIndex = null; }
+          R.Store.saveWatchlist();
+          App.render(true);
+          R.Toast.show('没找到代码 ' + input + '，已撤销添加', 3200);
+        }
+        return;
+      }
+      var c = String(m.Code);
+      var kind = m.Classify === 'Fund' ? 'etf' : '';
+      var mkt = String(m.MktNum) === '1' ? 1 : 0;
+      if (six) { if (c === input) refineStock(c, String(m.Name || c), mkt, kind); return; }
+      finishAdd(c, String(m.Name || c), mkt, kind);
+    }).catch(function () {
+      if (!six) R.Toast.show('请输入 6 位代码或名称');
+    });
+  };
+
+  App.removeStock = function (code) {
+    var gid = S.activeGroupId;
+    var before = S.stocks.length;
+    S.stocks = S.stocks.filter(function (s) { return !(s.code === code && s.group === gid); });
+    if (S.stocks.length === before) return;
+    if (S.selectedCode === code) {
+      S.selectedCode = '';
+      S.hoverIndex = null;
+    }
+    R.Store.saveWatchlist();
+    App.render(true);
+    App.refresh(false);
+    R.Toast.show('已移除 ' + code, 2200);
+  };
+
+  /* —— 启动 —— */
+  App.start = function () {
+    R.Palette.load();
+    R.Store.loadSnapshot();
+    R.Store.loadWatchlist();
+    S.selectedCode = '';
+
+    R.Topbar.init();
+    R.ScrollFade.init();
+    R.Watchlist.init();
+    if (R.WatchGroups) R.WatchGroups.init();
+    if (R.HoldPnl) R.HoldPnl.init();
+    R.RadarPanel.init();
+    if (R.PixelArena) R.PixelArena.init();
+    R.TrendChart.init($('chartTrend'));
+    if (R.VolumeChart) R.VolumeChart.init($('chartVolume'));
+    if (R.EmCharts) R.EmCharts.init({ realtime: $('chartRealtime'), rtTime: $('rtFlowTime') });
+
+    App.render(true);
+    App.refresh(false);
+    R.Topbar.restartCountdown();
+
+    if (R.Store.pullRemote) {
+      R.Store.pullRemote(function (changed) {
+        if (R.WatchGroups) R.WatchGroups.render();
+        if (!changed) return;
+        detailTs = {};
+        S.seriesCache = {};
+        S.rawKlinesCache = {};
+        S.priceCache = {};
+        S.selectedCode = '';
+        App.render(true);
+        App.refresh(true);
+        R.Toast.show('已同步硬盘存档（' + S.groups.length + ' 组 / ' + S.stocks.length + ' 只）', 3000);
+      });
+    }
+
+    R.Store.onExternalChange(function () {
+      App.cancelRenderSoon();
+      detailTs = {};
+      App.render(true);
+      App.refresh(false);
+    });
+
+    var hiddenAt = 0;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { hiddenAt = Date.now(); R.Store.flush(true); return; }
+      var away = hiddenAt ? Date.now() - hiddenAt : 1e9;
+      hiddenAt = 0;
+      if (away < 20000) return;
+      detailTs = {};
+      if (S.isRefreshing) setTimeout(function () { App.refresh(false); }, 600);
+      else App.refresh(false);
+    });
+    window.addEventListener('pagehide', function () { R.Store.flush(true); });
+  };
+
+  App.start();
+})(window.Radar);

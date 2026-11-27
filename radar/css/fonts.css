@@ -1,0 +1,47 @@
+/* ============================================================
+   fonts.css · 数字字体（MiSans）
+   全站数字只用三款 MiSans 字面，分工固定：
+
+   · "MiSans Num"        MiSans Normal
+                        只给三处最大的读数：个股现价 .hero-price、
+                        当日净流入合计 .stat:not(.stat-sub) .stat-value、
+                        今日盈亏弹窗的当前盈亏 .ipnl-current-value
+   · "MiSans Num Text"   MiSans Regular（400）
+                        其余所有数字的默认字面：标签、表格、图例、Canvas 坐标轴、
+                        观察池价格等（--font 的首位就是它）
+                        MiSans Medium（500-700）
+                        源 CSS 里写着 font-weight: 500/600 的强调数字
+                        （读数条的数值、表格里的净额等）用真 Medium 字面，
+                        不用浏览器合成的假粗体（发糊）
+
+   三款都做了子集化：只保留数字与数字会用到的标点（各约 2KB），
+   中文、字母等字符不在子集里，会自然落到 --font 里后面的系统字体，
+   所以中文字形不受影响；unicode-range 与子集保持一致，
+   浏览器不必为数字等整份字体加载。
+   ============================================================ */
+@font-face {
+  font-family: "MiSans Num";
+  src: url("../front/misans-num-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0025, U+002B-002F, U+0030-0039, U+003A, U+00B1, U+2013-2014, U+FF05, U+FF0B-FF0F, U+FF10-FF19;
+}
+
+@font-face {
+  font-family: "MiSans Num Text";
+  src: url("../front/misans-num-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0025, U+002B-002F, U+0030-0039, U+003A, U+00B1, U+2013-2014, U+FF05, U+FF0B-FF0F, U+FF10-FF19;
+}
+
+@font-face {
+  font-family: "MiSans Num Text";
+  src: url("../front/misans-num-medium.woff2") format("woff2");
+  font-weight: 500 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0025, U+002B-002F, U+0030-0039, U+003A, U+00B1, U+2013-2014, U+FF05, U+FF0B-FF0F, U+FF10-FF19;
+}

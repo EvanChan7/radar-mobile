@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>盘口雷达 · 移动版</title>
+<link rel="icon" type="image/svg+xml" href="radar/assets/logo.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="radar/assets/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="radar/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://push2.eastmoney.com">
+<link rel="preconnect" href="https://push2his.eastmoney.com">
+<link rel="dns-prefetch" href="//push2.eastmoney.com">
+<link rel="dns-prefetch" href="//push2his.eastmoney.com">
+
+<link rel="stylesheet" href="radar/css/fonts.css">
+<link rel="stylesheet" href="radar/css/tokens.css">
+<link rel="stylesheet" href="radar/css/base.css">
+<link rel="stylesheet" href="radar/css/layout.css">
+<link rel="stylesheet" href="radar/css/watchlist.css">
+<link rel="stylesheet" href="radar/css/radar-card.css">
+<link rel="stylesheet" href="radar/css/modal.css">
+</head>
+<body>
+
+<!-- 线性图标库 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-xmark" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.2v13.6M5.2 12h13.6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0 0-3L17.8 5a2.1 2.1 0 0 0-3 0L4 15.8V20z"/><path d="M13.6 6.2l4.2 4.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7.2 7l.8 11.4a1.6 1.6 0 0 0 1.6 1.5h4.8a1.6 1.6 0 0 0 1.6-1.5L16.8 7"/></symbol>
+  </defs>
+</svg>
+
+<!-- ========== 移动端顶栏 ========== -->
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-icon" aria-hidden="true">
+      <img src="radar/assets/logo.svg" alt="" width="40" height="40" decoding="async">
+    </span>
+  </div>
+  <div class="top-controls">
+    <div class="pnl-pill" id="mktMainPill" hidden>
+      <span class="pnl-k">主力</span><span class="pnl-v num val-flat" id="mktMainVal">-</span>
+    </div>
+    <div class="pnl-pill" id="mktVolPill" hidden>
+      <span class="pnl-k" id="mktVolLabel">两市量能</span><span class="pnl-v num val-flat" id="mktVolVal">-</span>
+    </div>
+    <div class="wl-group" id="wlGroup">
+      <button class="wl-group-btn" id="wlGroupBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="切换分组">
+        <span class="wl-group-name" id="wlGroupName">自选</span>
+        <svg class="ic wl-group-caret" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div class="wl-group-menu" id="wlGroupMenu" role="group" aria-label="分组列表" hidden></div>
+    </div>
+  </div>
+</header>
+
+<!-- ========== 移动端主容器（单列卡片流） ========== -->
+<main class="mobile-shell" aria-label="股票池">
+  <div class="wl-add" id="wlAdd">
+    <div class="wl-search">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input class="field" id="addStockInput" type="text" placeholder="输入代码或名称搜索添加" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="添加股票或 ETF" aria-autocomplete="list" aria-controls="searchSuggest">
+      <button class="btn btn-filled" id="addStockBtn" type="button" aria-label="添加股票或 ETF">
+        <svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>
+      </button>
+    </div>
+    <div class="wl-suggest scroll-y scroll-hidden" id="searchSuggest" role="listbox" hidden></div>
+  </div>
+
+  <div class="wl-list" id="stockListContainer" role="list"></div>
+
+  <!-- 底部趣味像素动画：奶龙斗牛 -->
+  <footer class="m-arena-footer" aria-hidden="true">
+    <canvas class="m-arena-canvas" id="pixelArena"></canvas>
+  </footer>
+</main>
+
+<!-- 展开面板模板组件：随当前展开的股票卡片移动，保证同一时刻最多展开一张分时图 -->
+<div id="chartPark" hidden>
+  <div class="wl-expand-inner" id="expandPane">
+    <div class="m-chart-bar" id="mChartBar">
+      <div class="m-legend" id="mLegend">
+        <span class="legend-item"><i class="sw-line" style="--c:var(--chart-price)"></i>股价</span>
+        <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
+        <span class="legend-item m-flow-only"><i class="sw-line" style="--c:var(--chart-flow)"></i>明+暗主力</span>
+        <span class="legend-item m-flow-only"><i class="sw-line" style="--c:var(--chart-main)"></i>明主力</span>
+      </div>
+      <div class="m-hud num" id="mHud" hidden>
+        <span id="hudChange">-</span>
+        <span id="hudPrice">-</span>
+        <span class="m-hud-vwap" id="hudVwap">-</span>
+        <span class="m-flow-only m-hud-dark" id="hudDark">-</span>
+        <span class="m-flow-only m-hud-main" id="hudMain">-</span>
+      </div>
+    </div>
+
+    <div class="chart-box h-trend" id="chartTrend">
+      <div class="chart-loading show" id="chartLoading">
+        <span id="chartLoadingText">分时数据加载中…</span>
+        <button class="btn btn-gray chart-retry" id="chartRetry" type="button" hidden>重新获取</button>
+      </div>
+    </div>
+
+    <!-- 成交量副图 -->
+    <div class="m-sub" id="subVolume">
+      <div class="m-sub-head">
+        <span class="m-sub-title">成交量<span class="m-sub-badge num" id="volScale">-</span></span>
+        <span class="m-sub-hud num" id="hudVol">-</span>
+      </div>
+      <div class="chart-box h-volume" id="chartVolume"></div>
+    </div>
+
+    <!-- 实时资金流向图（ETF 自动隐藏） -->
+    <div class="m-sub m-flow-only" id="subRealtime">
+      <div class="m-sub-head">
+        <span class="m-sub-title">实时资金流向图</span>
+      </div>
+      <div class="m-rt-strip num" id="mRtStrip" aria-label="实时五档资金">
+        <div class="m-rt-cell"><span class="m-rt-k"><i class="sw-dot" style="--c:var(--em-main)"></i>主力</span><span class="m-rt-v" id="rtMainAmt">-</span><span class="m-rt-r" id="rtMainRatio">-</span></div>
+        <div class="m-rt-cell"><span class="m-rt-k"><i class="sw-dot" style="--c:var(--em-super)"></i>超大</span><span class="m-rt-v" id="rtSuperAmt">-</span><span class="m-rt-r" id="rtSuperRatio">-</span></div>
+        <div class="m-rt-cell"><span class="m-rt-k"><i class="sw-dot" style="--c:var(--em-big)"></i>大单</span><span class="m-rt-v" id="rtBigAmt">-</span><span class="m-rt-r" id="rtBigRatio">-</span></div>
+        <div class="m-rt-cell"><span class="m-rt-k"><i class="sw-dot" style="--c:var(--em-med)"></i>中单</span><span class="m-rt-v" id="rtMedAmt">-</span><span class="m-rt-r" id="rtMedRatio">-</span></div>
+        <div class="m-rt-cell"><span class="m-rt-k"><i class="sw-dot" style="--c:var(--em-small)"></i>小单</span><span class="m-rt-v" id="rtSmallAmt">-</span><span class="m-rt-r" id="rtSmallRatio">-</span></div>
+      </div>
+      <div class="chart-box h-em" id="chartRealtime"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 脚本：精简后的移动端依赖 -->
+<script src="radar/js/core/namespace.js"></script>
+<script src="radar/js/core/config.js"></script>
+<script src="radar/js/core/time.js"></script>
+<script src="radar/js/core/format.js"></script>
+<script src="radar/js/core/store.js"></script>
+<script src="radar/js/core/session.js"></script>
+
+<script src="radar/js/data/request-guard.js"></script>
+<script src="radar/js/data/eastmoney-api.js"></script>
+
+<script src="radar/js/model/auction-model.js"></script>
+<script src="radar/js/model/dark-model.js"></script>
+<script src="radar/js/data/series-builder.js"></script>
+
+<script src="radar/js/charts/chart-kit.js"></script>
+<script src="radar/js/charts/crosshair.js"></script>
+<script src="radar/js/charts/trend-chart.js"></script>
+<script src="radar/js/charts/volume-chart.js"></script>
+<script src="radar/js/charts/em-charts.js"></script>
+
+<script src="radar/js/ui/toast.js"></script>
+<script src="radar/js/ui/scroll-fade.js"></script>
+<script src="radar/js/ui/topbar.js"></script>
+<script src="radar/js/ui/watchlist.js"></script>
+<script src="radar/js/ui/watchlist-groups.js"></script>
+<script src="radar/js/ui/hold-pnl.js"></script>
+<script src="radar/js/ui/radar-panel.js"></script>
+<script src="radar/js/ui/pixel-arena.js"></script>
+
+<script src="radar/js/main.js"></script>
+</body>
+</html>

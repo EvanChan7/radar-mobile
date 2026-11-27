@@ -1,0 +1,129 @@
+/* ============================================================
+   ui/radar-panel.js · 展开分时面板的加载态、触控 HUD 与五档资金条
+   ============================================================ */
+(function (R) {
+  'use strict';
+  var S = R.state, F = R.Fmt, $ = R.$;
+  var el = {};
+  var emptySince = 0, emptyCode = '', emptyTimer = 0;
+
+  function init() {
+    ['expandPane', 'mLegend', 'mHud', 'mRtStrip', 'volScale', 'hudVol',
+     'hudChange', 'hudPrice', 'hudVwap', 'hudDark', 'hudMain',
+     'chartLoading', 'chartLoadingText', 'chartRetry',
+     'rtMainAmt', 'rtMainRatio', 'rtSuperAmt', 'rtSuperRatio',
+     'rtBigAmt', 'rtBigRatio', 'rtMedAmt', 'rtMedRatio', 'rtSmallAmt', 'rtSmallRatio'
+    ].forEach(function (id) { el[id] = $(id); });
+
+    if (el.chartRetry) {
+      el.chartRetry.addEventListener('click', function () {
+        el.chartRetry.disabled = true;
+        emptySince = Date.now() - 3000;
+        if (R.Guard && R.Guard.unstick) R.Guard.unstick();
+        if (R.App && R.App.refresh) R.App.refresh(true);
+        paintEmpty();
+        setTimeout(function () { el.chartRetry.disabled = false; }, 1200);
+      });
+    }
+  }
+
+  function hasIntraday() {
+    var c = S.seriesCache[S.selectedCode];
+    return !!(c && c.intraday && c.intraday.length);
+  }
+
+  function paintEmpty() {
+    if (!el.chartLoadingText || !el.chartRetry) return;
+    var code = S.selectedCode;
+    if (!code) return;
+    if (code !== emptyCode) { emptyCode = code; emptySince = 0; }
+    if (!emptySince) emptySince = Date.now();
+    var ms = Date.now() - emptySince;
+    var cooling = !!(R.Guard && R.Guard.status && R.Guard.status().cooling);
+    var txt;
+    if (ms < 3000) txt = '分时数据加载中…';
+    else if (cooling) txt = '行情接口暂时接不通，正在自动重试';
+    else if (ms < 8000) txt = '分时数据加载中…';
+    else txt = '分时数据没取到';
+    R.setText(el.chartLoadingText, txt);
+    el.chartRetry.hidden = ms < 3000;
+  }
+
+  function armEmptyTimer() {
+    if (emptyTimer) return;
+    emptyTimer = setTimeout(function () {
+      emptyTimer = 0;
+      if (!S.selectedCode || hasIntraday()) return;
+      paintEmpty();
+      if (!hasIntraday()) armEmptyTimer();
+    }, 1000);
+  }
+
+  function stopEmptyTimer() {
+    if (emptyTimer) { clearTimeout(emptyTimer); emptyTimer = 0; }
+    emptySince = 0;
+  }
+
+  function setTier(amtEl, ratioEl, amt, ratio) {
+    if (!amtEl || !ratioEl) return;
+    var has = amt !== null && amt !== undefined && isFinite(amt);
+    R.setText(amtEl, F.flowAuto(amt, true));
+    R.setClass(amtEl, 'm-rt-v ' + (has ? F.valClass(amt) : 'val-flat'));
+    R.setText(ratioEl, (ratio !== null && ratio !== undefined && isFinite(ratio)) ? F.pct(ratio, 1, false) : '-');
+  }
+
+  function update() {
+    var code = S.selectedCode;
+    if (!code) { stopEmptyTimer(); return; }
+    var q = S.quotesMap[code] || {}, cache = S.seriesCache[code];
+    var isEtf = !!(cache ? cache.isEtf : (R.App && R.App.isEtf && R.App.isEtf(code)));
+    if (el.expandPane) el.expandPane.classList.toggle('is-etf', isEtf);
+
+    var has = !!(cache && cache.intraday && cache.intraday.length);
+    if (el.chartLoading) R.setClass(el.chartLoading, 'chart-loading' + (has ? '' : ' show'));
+    if (has) stopEmptyTimer();
+    else { paintEmpty(); armEmptyTimer(); }
+    if (el.volScale) {
+      R.setText(el.volScale, (has && R.VolumeChart) ? '峰值 ' + F.volume(R.VolumeChart.scale(cache).peak) : '-');
+    }
+
+    if (!isEtf) {
+      setTier(el.rtMainAmt, el.rtMainRatio, q.mainWan, q.mainRatio);
+      setTier(el.rtSuperAmt, el.rtSuperRatio, q.superWan, q.superRatio);
+      setTier(el.rtBigAmt, el.rtBigRatio, q.bigWan, q.bigRatio);
+      setTier(el.rtMedAmt, el.rtMedRatio, q.medWan, q.medRatio);
+      setTier(el.rtSmallAmt, el.rtSmallRatio, q.smallWan, q.smallRatio);
+    }
+    updateHud();
+  }
+
+  function updateHud() {
+    var idx = R.Hover ? R.Hover.activeIndex() : null;
+    var cache = S.seriesCache[S.selectedCode];
+    var active = idx !== null && cache && cache.intraday && cache.intraday[idx];
+    if (el.mLegend) el.mLegend.hidden = !!active;
+    if (el.mHud) el.mHud.hidden = !active;
+    if (!active) {
+      if (el.hudVol) {
+        var lastPt = (cache && cache.intraday && cache.intraday.length) ? cache.intraday[cache.intraday.length - 1] : null;
+        R.setText(el.hudVol, (lastPt && lastPt.vol !== undefined) ? F.volume(lastPt.vol) : '-');
+      }
+      return;
+    }
+
+    var pt = cache.intraday[idx];
+    var dp = cache.isEtf ? 3 : 2;
+    var chgPct = (cache.preClose > 0 && pt.price > 0) ? ((pt.price - cache.preClose) / cache.preClose) * 100 : null;
+    var hasDark = !!(cache.hasFlow || (cache.darkInfo && cache.darkInfo.mode === 'truth'));
+
+    R.setText(el.hudChange, chgPct === null ? '-' : F.pct(chgPct, 2, true));
+    R.setClass(el.hudChange, chgPct === null ? 'val-flat' : F.valClass(chgPct));
+    R.setText(el.hudPrice, pt.price > 0 ? pt.price.toFixed(dp) : '-');
+    R.setText(el.hudVwap, pt.vwap > 0 ? '均' + pt.vwap.toFixed(dp) : '-');
+    R.setText(el.hudDark, hasDark ? '明暗' + F.flowAuto(pt.darkWan, true) : '-');
+    R.setText(el.hudMain, cache.hasFlow ? '明' + F.flowAuto(pt.mainWan, true) : '-');
+    if (el.hudVol) R.setText(el.hudVol, pt.vol !== undefined ? F.volume(pt.vol) : '-');
+  }
+
+  R.RadarPanel = { init: init, update: update, updateHud: updateHud };
+})(window.Radar);

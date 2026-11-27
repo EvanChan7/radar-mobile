@@ -1,0 +1,79 @@
+/* ============================================================
+   radar-card.css · 移动端展开分时图、触控 HUD 与五档资金条
+   ============================================================ */
+.m-chart-bar {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  height: 22px; margin-bottom: 6px; overflow: hidden;
+}
+
+.m-legend {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 10px;
+  font-size: var(--fs-caption); color: var(--label-2); white-space: nowrap;
+}
+.m-legend[hidden] { display: none; }
+.legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.sw-line { width: 12px; height: 2px; border-radius: 1px; background: var(--c); }
+
+.m-hud {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
+  font-size: var(--fs-caption); font-weight: 600; color: var(--label); white-space: nowrap;
+}
+.m-hud[hidden] { display: none; }
+.m-hud-vwap { color: var(--label-2); }
+.m-hud-dark { color: var(--chart-flow-text); }
+.m-hud-main { color: var(--chart-main); }
+
+/* —— 分时图容器 —— */
+.chart-box { position: relative; width: 100%; user-select: none; -webkit-user-select: none; }
+.chart-box .cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.chart-box .cv-base { pointer-events: none; }
+.chart-box .cv-over { touch-action: pan-y; cursor: crosshair; }
+.h-trend { height: 210px; }
+.h-volume { height: 76px; }
+.h-em { height: 196px; }
+
+.m-sub { margin-top: 12px; padding-top: 2px; }
+.m-sub-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 4px; min-height: 20px;
+}
+.m-sub-title {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-footnote); font-weight: 600; color: var(--label-2);
+}
+.m-sub-badge {
+  font-size: var(--fs-caption); font-weight: 500; color: var(--label-2);
+  background: var(--surface-3); padding: 0 7px; border-radius: var(--r-pill); line-height: 18px;
+}
+.m-sub-hud { font-size: var(--fs-caption); color: var(--label-2); }
+
+.em-hud {
+  display: flex; flex-wrap: wrap; gap: 4px 10px;
+  margin-bottom: 4px; font-size: var(--fs-caption); color: var(--label-2);
+}
+.em-hud b { font-weight: 600; color: var(--label); }
+
+.chart-loading {
+  position: absolute; inset: 0; display: none; flex-direction: column; gap: 10px;
+  align-items: center; justify-content: center;
+  color: var(--label-2); font-size: var(--fs-footnote); pointer-events: none;
+}
+.chart-loading.show { display: flex; }
+.chart-loading .chart-retry {
+  height: 30px; padding: 0 14px; font-size: var(--fs-footnote); pointer-events: auto;
+}
+.chart-loading .chart-retry[hidden] { display: none; }
+
+/* —— 实时五档资金条（位于实时资金流向图上方，居左对齐） —— */
+.m-rt-strip {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  margin: 6px 0 8px;
+  text-align: left;
+}
+.m-rt-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.m-rt-k { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; font-size: 11px; color: var(--label-2); }
+.sw-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+.m-rt-v { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-rt-r { font-size: 11px; color: var(--label-2); }
+
+.is-etf .m-flow-only { display: none !important; }

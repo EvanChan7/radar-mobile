@@ -1,0 +1,159 @@
+/* ============================================================
+   tokens.css · 设计令牌
+   全站颜色 / 字号 / 圆角 / 间距只在这里定义。
+   想统一各页面风格，只改这一个文件即可。
+   原则：纯平面，不使用渐变、阴影、毛玻璃等材质效果。
+   风格：大圆角 + 胶囊控件 + 宽松留白。
+   ============================================================ */
+:root {
+  color-scheme: dark;
+
+  /* 背景层级（由深到浅）：冷蓝灰三级递进
+     一级卡 --surface / 二级卡 --surface-2 / 三级卡 --surface-3 */
+  --bg: #000000;
+  --surface: #111317;
+  --surface-2: #191C21;
+  --surface-3: #292D33;
+  --separator: rgba(84, 84, 88, .65);
+  --hairline: rgba(235, 235, 245, .07);
+  --scrim: rgba(0, 0, 0, .56);
+
+  /* 文字层级 */
+  --label: #FFFFFF;
+  --label-2: rgba(235, 235, 245, .62);
+  --label-3: rgba(235, 235, 245, .32);
+
+  /* 系统色 */
+  /* 高亮主题蓝：全站统一为 #384FF5，--blue 与 --blue-deep 同色（原 --blue 为 #0A84FF） */
+  --blue: #384FF5;
+  --blue-deep: #384FF5;
+  --blue-deep-hover: #4E63F7;
+  --blue-deep-fill: rgba(56, 79, 245, .18);
+  --red: #FF453A;
+  --green: #30D158;
+  --orange: #FF9F0A;
+  --yellow: #FFD60A;
+  /* 预警色：比 --orange 更亮一点，用于「预警中」的底色/标记/阈值线（与 --chart-warn 一致） */
+  --amber: #FFB143;
+  --purple: #BF5AF2;
+  --teal: #64D2FF;
+  --pink: #FF375F;
+
+  /* 着色填充（标签 / 胶囊的底色） */
+  --blue-fill: rgba(56, 79, 245, .16);
+  --red-fill: rgba(255, 69, 58, .16);
+  --green-fill: rgba(48, 209, 88, .16);
+  /* 半透明底色再补几档（以前散落在各 css 里写死，同一种红有 7 种透明度）：
+     faint 表格异常行 · strong 信号徽标 · heavy 重度看空 */
+  --blue-fill-hover: rgba(56, 79, 245, .26);
+  --red-fill-faint: rgba(255, 69, 58, .08);
+  --red-fill-strong: rgba(255, 69, 58, .24);
+  --red-fill-heavy: rgba(255, 69, 58, .30);
+  --green-fill-strong: rgba(48, 209, 88, .24);
+  --amber-fill: rgba(255, 177, 67, .18);
+  /* 深色底上可读的浅色文字（胶囊里的买 / 卖 / 持仓字色） */
+  --red-text: #FF8B84;
+  --green-text: #7BE598;
+  --blue-text: #9DAEFF;
+  /* 悬停加深色 / 悬停底 / 滚动条 / 更深的蒙层 */
+  --blue-hover: #4E63F7;   /* #384FF5 的 hover 提亮态 */
+  --red-hover: #E03A30;
+  --surface-4: #393E45;   /* 第四档（hover 提亮），沿用冷蓝灰梯度 */
+  --hover-fill: var(--surface-2);   /* 列表行 / 日志行 hover 高亮：统一用二级卡色 #191C21 */
+  --scroll-thumb: rgba(235, 235, 245, .22);
+  --scroll-thumb-hover: rgba(235, 235, 245, .4);
+  --separator-faint: rgba(84, 84, 88, .3);
+  --scrim-strong: rgba(0, 0, 0, .8);
+  --orange-fill: rgba(255, 159, 10, .16);
+  --purple-fill: rgba(191, 90, 242, .16);
+  --gray-fill: rgba(235, 235, 245, .10);
+
+  /* A 股语义：红涨绿跌 */
+  --up: var(--red);
+  --down: var(--green);
+
+  /* 图表专用色（Canvas 读取时需要字面量，这里不嵌套 var） */
+  --chart-grid: rgba(235, 235, 245, .075);
+  --chart-zero: rgba(235, 235, 245, .22);
+  --chart-price: #FF9F0A;
+  --chart-flow: #0A84FF;
+  --chart-main: #BF5AF2;
+  --chart-vwap: rgba(235, 235, 245, .46);
+  --chart-ai-upper: #FFFFFF;
+  --chart-up: #FF453A;
+  --chart-down: #30D158;
+  --chart-warn: #FFB143;
+  --chart-axis: rgba(235, 235, 245, .62);
+  --chart-price-text: #FFB340;
+  --chart-flow-text: #5AA9FF;
+
+  /* 东财五档资金：越大的单越暖，越小的单越冷 */
+  --em-main: #BF5AF2;
+  --em-super: #FF453A;
+  --em-big: #FF9F0A;
+  --em-med: #FFD60A;
+  --em-small: #64D2FF;
+
+  /* 字体：数字用 MiSans Regular / Medium（见 fonts.css，只覆盖数字字形），其余走系统字体栈；
+     两个最大的读数另外用 MiSans Normal（radar-card.css 里单独指定） */
+  --font: "MiSans Num Text", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+          "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI",
+          system-ui, sans-serif;
+
+  /* 字号阶梯 */
+  --fs-caption: 11px;
+  --fs-small: 13px;      /* 表格 */
+  --fs-lead: 16px;       /* 列表里的名称 / 现价、账本数字 */
+  --fs-total: 20px;      /* 弹窗抬头总数 */
+  --fs-title-sm: 22px;   /* 窄屏下的 hero 名称 */
+  --fs-display-sm: 30px; /* 窄屏下的 hero 现价 */
+  --fs-stat: 32px;       /* 概览大数字 */
+  --fs-footnote: 12px;
+  --fs-callout: 14px;
+  --fs-body: 15px;
+  --fs-headline: 18px;
+  --fs-title: 26px;
+  --fs-display: 38px;
+
+  /* 圆角：大圆角体系，控件一律胶囊 */
+  --r-card: 28px;       /* 卡片 */
+  --r-panel: 24px;      /* 面板内的大块 */
+  --r-ctl: 18px;        /* 中等控件 / 列表行 */
+  --r-sm: 12px;         /* 小标签 */
+  --r-xs: 6px;          /* 表格里的小按钮 */
+  --r-tag: 4px;         /* 行内小标记 */
+
+  /* 层级：想加新浮层，从这里挑一档，不要再写魔法数字 */
+  --z-bar: 40;          /* 顶栏、分组下拉 */
+  --z-modal: 100;       /* 配置面板 */
+  --z-modal-top: 150;   /* 持仓账本（盖在配置面板之上） */
+  --z-toast: 200;       /* 提示条永远最上 */
+  --r-pill: 999px;      /* 按钮、输入框、胶囊 */
+
+  /* 控件高度 */
+  --h-ctl: 40px;        /* 按钮 / 图标按钮 */
+  --h-field: 44px;      /* 输入框 */
+
+  /* 间距（4pt 网格，留白优先） */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 40px;
+
+  /* 布局节奏：卡片间距 / 卡片内距 / 屏幕边距，改动只改这三个 */
+  --gap-card: 4px;
+  --pad-card: var(--sp-6);
+  --edge: 4px;
+
+  /* 动效：只用于颜色与透明度，时长克制 */
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --dur: 160ms;
+
+  /* 顶栏：--bar-h 是 logo 与右上角控件的统一高度，
+     顶栏总高 = 控件高 + 顶部 4px 留白（底部留白由卡片上方的 4px 承担） */
+  --bar-h: 52px;
+  --topbar-h: calc(var(--bar-h) + var(--edge));
+}
