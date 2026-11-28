@@ -1,19 +1,28 @@
 /* ============================================================
-   ui/radar-panel.js · 展开分时面板的加载态、触控 HUD 与五档资金条
+   ui/radar-panel.js · 展开分时面板：右上角主力意图胶囊 + 触控 HUD + 五档资金条
    ============================================================ */
 (function (R) {
   'use strict';
   var S = R.state, F = R.Fmt, $ = R.$;
   var el = {};
   var emptySince = 0, emptyCode = '', emptyTimer = 0;
+  var lastIntentDetail = '';
 
   function init() {
     ['expandPane', 'mLegend', 'mHud', 'mRtStrip', 'volScale', 'hudVol',
-     'hudChange', 'hudPrice', 'hudVwap', 'hudDark', 'hudMain',
+     'hudChange', 'hudPrice', 'hudVwap', 'hudDark', 'hudMain', 'hudBs',
+     'mainActionBadge', 'mainActionText',
      'chartLoading', 'chartLoadingText', 'chartRetry',
      'rtMainAmt', 'rtMainRatio', 'rtSuperAmt', 'rtSuperRatio',
      'rtBigAmt', 'rtBigRatio', 'rtMedAmt', 'rtMedRatio', 'rtSmallAmt', 'rtSmallRatio'
     ].forEach(function (id) { el[id] = $(id); });
+
+    if (el.mainActionBadge) {
+      el.mainActionBadge.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (lastIntentDetail && R.Toast && R.Toast.show) R.Toast.show(lastIntentDetail, 3800);
+      });
+    }
 
     if (el.chartRetry) {
       el.chartRetry.addEventListener('click', function () {
@@ -67,7 +76,7 @@
   function setTier(amtEl, ratioEl, amt, ratio) {
     if (!amtEl || !ratioEl) return;
     var has = amt !== null && amt !== undefined && isFinite(amt);
-    R.setText(amtEl, F.flowAuto(amt, true));
+    R.setText(amtEl, F.flowAuto(amt, false));
     R.setClass(amtEl, 'm-rt-v ' + (has ? F.valClass(amt) : 'val-flat'));
     R.setText(ratioEl, (ratio !== null && ratio !== undefined && isFinite(ratio)) ? F.pct(ratio, 1, false) : '-');
   }
@@ -87,6 +96,20 @@
       R.setText(el.volScale, (has && R.VolumeChart) ? '峰值 ' + F.volume(R.VolumeChart.scale(cache).peak) : '-');
     }
 
+    if (el.mainActionBadge) {
+      if (isEtf || !has || !R.MainForce) {
+        el.mainActionBadge.hidden = true;
+        lastIntentDetail = '';
+      } else {
+        var act = R.MainForce.evaluate(code);
+        el.mainActionBadge.hidden = false;
+        R.setClass(el.mainActionBadge, 'm-intent-pill m-flow-only ' + (act.cls || 'act-neutral'));
+        R.setText(el.mainActionText, act.shortLabel || act.label || '-');
+        lastIntentDetail = act.detail || '';
+        R.setAttr(el.mainActionBadge, 'title', lastIntentDetail);
+      }
+    }
+
     if (!isEtf) {
       setTier(el.rtMainAmt, el.rtMainRatio, q.mainWan, q.mainRatio);
       setTier(el.rtSuperAmt, el.rtSuperRatio, q.superWan, q.superRatio);
@@ -104,6 +127,7 @@
     if (el.mLegend) el.mLegend.hidden = !!active;
     if (el.mHud) el.mHud.hidden = !active;
     if (!active) {
+      if (el.hudBs) el.hudBs.hidden = true;
       if (el.hudVol) {
         var lastPt = (cache && cache.intraday && cache.intraday.length) ? cache.intraday[cache.intraday.length - 1] : null;
         R.setText(el.hudVol, (lastPt && lastPt.vol !== undefined) ? F.volume(lastPt.vol) : '-');
@@ -120,8 +144,20 @@
     R.setClass(el.hudChange, chgPct === null ? 'val-flat' : F.valClass(chgPct));
     R.setText(el.hudPrice, pt.price > 0 ? pt.price.toFixed(dp) : '-');
     R.setText(el.hudVwap, pt.vwap > 0 ? '均' + pt.vwap.toFixed(dp) : '-');
-    R.setText(el.hudDark, hasDark ? '明暗' + F.flowAuto(pt.darkWan, true) : '-');
-    R.setText(el.hudMain, cache.hasFlow ? '明' + F.flowAuto(pt.mainWan, true) : '-');
+    R.setText(el.hudDark, hasDark ? '明暗' + F.flowAuto(pt.darkWan, false) : '-');
+    R.setText(el.hudMain, cache.hasFlow ? '明' + F.flowAuto(pt.mainWan, false) : '-');
+
+    if (el.hudBs) {
+      var list = cache._tdxBs && cache._tdxBs.byBar && cache._tdxBs.byBar[idx];
+      if (list && list.length) {
+        el.hudBs.hidden = false;
+        R.setText(el.hudBs, list.map(function (m) { return m.label; }).join('·'));
+        el.hudBs.style.color = list[0].color;
+      } else {
+        el.hudBs.hidden = true;
+      }
+    }
+
     if (el.hudVol) R.setText(el.hudVol, pt.vol !== undefined ? F.volume(pt.vol) : '-');
   }
 

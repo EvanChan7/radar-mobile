@@ -1,6 +1,7 @@
 /* ============================================================
-   charts/trend-chart.js · 移动端分时主图
-   股价（橙） / VWAP 均价（白） / 主力净流入含暗盘（蓝） / 明盘主力（紫）
+   charts/trend-chart.js · 移动端分时主图（融入通达信 BS 主图指标）
+   股价（纯白高对比） / VWAP 均价（黄） / 明+暗主力（低透蓝） / 明主力（低透紫）
+   叠加：通达信 压力线/支撑线（柔和虚线） + 低吸/加仓/尝试买/卖出/减仓/尝试卖/拉/冲
    左轴 = 价格，右轴 = 资金（万元）
    ============================================================ */
 (function (R) {
@@ -14,6 +15,29 @@
     return (c && c.intraday && c.intraday.length) ? c : null;
   }
 
+  function pillBox(ctx, cx, cy, text, bgColor, textColor, dotColor) {
+    ctx.font = D.font(9, 600);
+    var tw = ctx.measureText(text).width;
+    var pw = tw + 8, ph = 13;
+    var x = Math.round(cx - pw / 2);
+    var y = Math.round(cy - ph / 2);
+    ctx.fillStyle = bgColor;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, pw, ph, 4);
+    else ctx.rect(x, y, pw, ph);
+    ctx.fill();
+    if (dotColor) {
+      ctx.strokeStyle = dotColor;
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+    }
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, cy + 0.5);
+    ctx.textBaseline = 'alphabetic';
+  }
+
   function drawBase(ctx, ch) {
     meta = null;
     var cache = current();
@@ -24,7 +48,12 @@
     var hasDark = hasFlow || !!(cache.darkInfo && cache.darkInfo.mode === 'truth');
     var i;
 
-    /* —— 量程：价格含 VWAP / 昨收；资金含 0 轴与两条线 —— */
+    /* —— 通达信分时 BS 指标计算（同步缓存供 HUD 悬停读取） —— */
+    var quote = (S.quotesMap && S.quotesMap[cache.code]) || {};
+    var tdx = (!cache.isEtf && R.TdxBs && R.TdxBs.compute) ? R.TdxBs.compute(cache, quote) : null;
+    cache._tdxBs = tdx;
+
+    /* —— 量程：价格含 VWAP / 昨收 / 支撑压力线 —— */
     var minP = Infinity, maxP = -Infinity, hasPrice = false, minF = 0, maxF = 0;
     for (i = 0; i < n; i++) {
       var pt = pts[i];
@@ -39,10 +68,14 @@
     }
     var pc = cache.preClose || 0;
     if (pc > 0 && hasPrice) { if (pc < minP) minP = pc; if (pc > maxP) maxP = pc; }
+    if (tdx && hasPrice) {
+      if (tdx.resist > 0) { if (tdx.resist > maxP) maxP = tdx.resist; if (tdx.resist < minP) minP = tdx.resist; }
+      if (tdx.support > 0) { if (tdx.support < minP) minP = tdx.support; if (tdx.support > maxP) maxP = tdx.support; }
+    }
 
     if (!hasPrice) { minP = 0; maxP = 1; }
     else if (minP === maxP) { minP -= 0.5; maxP += 0.5; }
-    else { var ps = maxP - minP; minP -= ps * 0.06; maxP += ps * 0.08; }
+    else { var ps = maxP - minP; minP -= ps * 0.10; maxP += ps * 0.12; }
 
     if (minF === maxF) { minF -= 1000; maxF += 1000; }
     else {
@@ -64,21 +97,39 @@
 
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
-    /* —— 曲线（VWAP → 明盘 → 含暗盘 → 股价） —— */
-    if (hasPrice) {
-      D.polyline(ctx, n, xAt, function (k) { return yP(pts[k].vwap); }, function (k) { return !(pts[k].vwap > 0); });
-      ctx.strokeStyle = P.vwap; ctx.lineWidth = 1; ctx.stroke();
+    /* —— 通达信压力线 / 支撑线（细虚线克制叠加，避免抢夺曲线焦点） —— */
+    var dp = cache.isEtf ? 3 : 2;
+    if (tdx && hasPrice) {
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.lineWidth = 0.85;
+      if (tdx.resist > 0) {
+        var yr = ch.snap(yP(tdx.resist));
+        ctx.strokeStyle = 'rgba(255, 79, 129, 0.36)';
+        ctx.beginPath(); ctx.moveTo(D.PAD_X, yr); ctx.lineTo(W - D.PAD_X, yr); ctx.stroke();
+      }
+      if (tdx.support > 0) {
+        var ys = ch.snap(yP(tdx.support));
+        ctx.strokeStyle = 'rgba(48, 209, 88, 0.36)';
+        ctx.beginPath(); ctx.moveTo(D.PAD_X, ys); ctx.lineTo(W - D.PAD_X, ys); ctx.stroke();
+      }
+      ctx.restore();
     }
+
+    /* —— 曲线层次（主力线低透细线 → VWAP 黄色细线 → 股价白色主线） —— */
     if (hasFlow) {
       D.polyline(ctx, n, xAt, function (k) { return yF(pts[k].mainWan); });
-      ctx.strokeStyle = P.main; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = P.main; ctx.lineWidth = 0.95; ctx.stroke();
     }
     if (hasDark) {
       D.polyline(ctx, n, xAt, function (k) { return yF(pts[k].darkWan); });
-      ctx.strokeStyle = P.flow; ctx.lineWidth = 1.75; ctx.stroke();
+      ctx.strokeStyle = P.flow; ctx.lineWidth = 1.05; ctx.stroke();
     }
     if (hasPrice) {
-      /* 股价线下方黄色不透明度渐变填充，突出分时主线 */
+      D.polyline(ctx, n, xAt, function (k) { return yP(pts[k].vwap); }, function (k) { return !(pts[k].vwap > 0); });
+      ctx.strokeStyle = P.vwap; ctx.lineWidth = 1.1; ctx.stroke();
+
+      /* 股价下方极淡白色渐变填充 */
       var firstX = -1, lastX = -1, bottomY = PAD_T + plotH;
       ctx.beginPath();
       for (i = 0; i < n; i++) {
@@ -93,19 +144,18 @@
         ctx.lineTo(firstX, bottomY);
         ctx.closePath();
         var grad = ctx.createLinearGradient(0, PAD_T, 0, bottomY);
-        grad.addColorStop(0, 'rgba(255, 159, 10, 0.22)');
-        grad.addColorStop(0.65, 'rgba(255, 159, 10, 0.06)');
-        grad.addColorStop(1, 'rgba(255, 159, 10, 0)');
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.11)');
+        grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.03)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.fillStyle = grad;
         ctx.fill();
       }
 
       D.polyline(ctx, n, xAt, function (k) { return yP(pts[k].price); }, function (k) { return !(pts[k].price > 0); });
-      ctx.strokeStyle = P.price; ctx.lineWidth = 1.75; ctx.stroke();
+      ctx.strokeStyle = P.price; ctx.lineWidth = 1.85; ctx.stroke();
     }
 
-    /* —— 坐标轴文字：左价格（橙）/ 右资金（蓝） —— */
-    var dp = cache.isEtf ? 3 : 2;
+    /* —— 坐标轴文字先于 BS 标签绘制，确保买卖点标签永远处于最上层不被数字遮挡 —— */
     ctx.font = D.font(11, 400); ctx.textBaseline = 'alphabetic';
     for (r = 0; r <= ROWS; r++) {
       var ratio = 1 - r / ROWS, ly = PAD_T + (r / ROWS) * plotH + (r === 0 ? 13 : -5);
@@ -118,6 +168,85 @@
     }
     D.timeAxis(ctx, W, H - 6);
 
+    /* —— 通达信 BS 买卖点 & 拉/冲标记（最上层 + 防重叠错层排布） —— */
+    if (tdx && tdx.markers && tdx.markers.length && hasPrice) {
+      var placedLow = [], placedHigh = [];
+      for (i = 0; i < tdx.markers.length; i++) {
+        var m = tdx.markers[i];
+        var dotX = xAt(m.i);
+        var pillX = Math.max(22, Math.min(W - 22, dotX));
+        var my = yP(pts[m.i].price > 0 ? pts[m.i].price : m.price);
+
+        if (m.side === 'mid') {
+          ctx.fillStyle = P.surface || '#1C1C1E';
+          ctx.beginPath(); ctx.arc(dotX, my, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = m.color;
+          ctx.beginPath(); ctx.arc(dotX, my, 2.3, 0, Math.PI * 2); ctx.fill();
+          ctx.font = D.font(9, 700);
+          ctx.textAlign = 'center';
+          ctx.fillText(m.label, pillX, Math.max(PAD_T + 10, my - 8));
+          continue;
+        }
+
+        var isLow = (m.side === 'low');
+        var list = isLow ? placedLow : placedHigh;
+        var rowShift = 0, clash = true;
+        while (clash && rowShift < 4) {
+          clash = false;
+          for (var j = 0; j < list.length; j++) {
+            if (list[j].row === rowShift && Math.abs(list[j].x - pillX) < 36) {
+              rowShift++;
+              clash = true;
+              break;
+            }
+          }
+        }
+        list.push({ x: pillX, row: rowShift });
+
+        var anchorY = isLow
+          ? Math.min(PAD_T + plotH - 9, my + 12 + rowShift * 14)
+          : Math.max(PAD_T + 9, my - 12 - rowShift * 14);
+
+        /* 细引导线从真实曲线坐标 (dotX, my) 连向防裁切胶囊 (pillX, anchorY) */
+        ctx.strokeStyle = m.color;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(dotX, my); ctx.lineTo(pillX, anchorY); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = P.surface || '#1C1C1E';
+        ctx.beginPath(); ctx.arc(dotX, my, 3.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = m.color;
+        ctx.beginPath(); ctx.arc(dotX, my, 2.2, 0, Math.PI * 2); ctx.fill();
+
+        pillBox(
+          ctx, pillX, anchorY, m.label,
+          'rgba(28, 28, 30, 0.94)',
+          m.color,
+          'rgba(255, 255, 255, 0.16)'
+        );
+      }
+
+      /* 压力 / 支撑内嵌微标签 + 远离均价警示 */
+      ctx.font = D.font(9, 500);
+      ctx.textAlign = 'center';
+      if (tdx.resist > 0) {
+        var yrL = yP(tdx.resist);
+        ctx.fillStyle = 'rgba(255, 110, 150, 0.65)';
+        ctx.fillText('压 ' + tdx.resist.toFixed(dp), W * 0.5, Math.max(PAD_T + 9, yrL - 4));
+      }
+      if (tdx.support > 0) {
+        var ysL = yP(tdx.support);
+        ctx.fillStyle = 'rgba(72, 224, 118, 0.65)';
+        ctx.fillText('撑 ' + tdx.support.toFixed(dp), W * 0.5, Math.min(PAD_T + plotH - 3, ysL + 10));
+      }
+      if (tdx.awayUp || tdx.awayDown) {
+        ctx.font = D.font(10, 600);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = tdx.awayUp ? '#FF7AA2' : '#30D158';
+        ctx.fillText(tdx.awayUp ? '↑远离均价' : '↓远离均价', W * 0.5, PAD_T + 10);
+      }
+    }
+
     meta = { minP: minP, rangeP: rangeP, minF: minF, rangeF: rangeF, hasFlow: hasFlow, hasDark: hasDark, plotH: plotH };
   }
 
@@ -129,8 +258,8 @@
     D.vline(ch, ctx, x, PAD_T, PAD_T + meta.plotH, P.axis);
     function yP(v) { return PAD_T + (1 - (v - meta.minP) / meta.rangeP) * meta.plotH; }
     function yF(v) { return PAD_T + (1 - (v - meta.minF) / meta.rangeF) * meta.plotH; }
-    if (meta.hasFlow) D.dot(ctx, x, yF(pt.mainWan), P.main);
-    if (meta.hasDark) D.dot(ctx, x, yF(pt.darkWan), P.flow);
+    if (meta.hasFlow) D.dot(ctx, x, yF(pt.mainWan), '#BF5AF2');
+    if (meta.hasDark) D.dot(ctx, x, yF(pt.darkWan), '#0A84FF');
     if (pt.price > 0) D.dot(ctx, x, yP(pt.price), P.price);
     D.timePill(ctx, ch.W, ch.H, x, pt.time);
   }

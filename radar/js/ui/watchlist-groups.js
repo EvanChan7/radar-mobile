@@ -275,6 +275,7 @@
     var g = R.App.activeGroup ? R.App.activeGroup() : null;
     var name = g ? g.name : C.DEFAULT_GROUP_NAME;
     R.setText(nameEl, name);
+    if (R.Overview && R.Overview.syncGlider) R.Overview.syncGlider();
     if (btn.title !== name) btn.title = name;
     R.setAttr(btn, 'aria-label', '当前分组「' + name + '」，点击切换或管理分组');
     if (!open) return;
@@ -294,6 +295,10 @@
 
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
+      if (R.Overview && R.Overview.isListTab && !R.Overview.isListTab()) {
+        R.Overview.switchTab('list');
+        return;
+      }
       if (Date.now() - lastClose < 350) return;   // 刚被「新建分组」关掉，这一下不要又打开
       setOpen(!open);
     });

@@ -16,6 +16,9 @@
   var PNL_LINE = 1500;
 
   R.Config = {
+    /* 实盘模式：关闭静态模拟数据，直连实时行情接口 */
+    USE_MOCK_DATA: false,
+
     STORAGE_SNAP_KEY: 'em_radar_real_snap_v7',
     STORAGE_SNAP_LEGACY: ['em_radar_real_snap_v6', 'em_radar_real_snap_v5'],
     /* 观察池带分组，v4 起存对象 {groups, activeGroupId, stocks, notes}；

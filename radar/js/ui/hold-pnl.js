@@ -1,6 +1,5 @@
 /* ============================================================
-   ui/hold-pnl.js · 顶栏两市量能比胶囊
-   （移动端已移除持仓/今日盈亏，仅保留大盘量能状态）
+   ui/hold-pnl.js · 顶栏两市状态胶囊（主力净流入 / 放量 / 涨跌家数）
    ============================================================ */
 (function (R) {
   'use strict';
@@ -12,6 +11,9 @@
     el.mktVolPill = R.$('mktVolPill');
     el.mktVolLabel = R.$('mktVolLabel');
     el.mktVolVal = R.$('mktVolVal');
+    el.mktBreadthPill = R.$('mktBreadthPill');
+    el.mktBreadthUp = R.$('mktBreadthUp');
+    el.mktBreadthDown = R.$('mktBreadthDown');
   }
 
   function renderMainFlow(S) {
@@ -23,14 +25,27 @@
       return;
     }
     if (el.mktMainPill.hidden) el.mktMainPill.hidden = false;
-    var sign = mainYi > 0 ? '+' : '';
-    R.setText(el.mktMainVal, sign + Number(mainYi).toFixed(2) + '亿');
+    R.setText(el.mktMainVal, Number(mainYi).toFixed(2) + '亿');
     R.setClass(el.mktMainVal, 'pnl-v num ' + R.Fmt.valClass(mainYi));
+  }
+
+  function renderBreadth(S) {
+    if (!el.mktBreadthPill || !el.mktBreadthUp || !el.mktBreadthDown) return;
+    var b = S.mktBreadth;
+    var has = !!(b && isFinite(b.adv) && isFinite(b.dec) && (b.adv > 0 || b.dec > 0));
+    if (!has) {
+      if (!el.mktBreadthPill.hidden) el.mktBreadthPill.hidden = true;
+      return;
+    }
+    if (el.mktBreadthPill.hidden) el.mktBreadthPill.hidden = false;
+    R.setText(el.mktBreadthUp, String(Math.round(b.adv)));
+    R.setText(el.mktBreadthDown, String(Math.round(b.dec)));
   }
 
   function render() {
     var S = R.state || {};
     renderMainFlow(S);
+    renderBreadth(S);
     if (!el.mktVolPill || !el.mktVolVal) return;
     var info = S.mktVolInfo;
     var hasDelta = !!(info && info.deltaYi !== null && info.deltaYi !== undefined && isFinite(info.deltaYi));
@@ -43,7 +58,7 @@
     if (hasDelta) {
       var d = Math.round(info.deltaYi);
       lbl = d >= 0 ? '放量' : '缩量';
-      vTxt = (d > 0 ? '' : '') + d + '亿';
+      vTxt = d + '亿';
       cls = 'pnl-v num ' + (d > 0 ? 'val-up' : (d < 0 ? 'val-down' : 'val-flat'));
     } else {
       lbl = vr < 0.88 ? '缩量' : (vr > 1.15 ? '放量' : '平量');

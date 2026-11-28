@@ -197,9 +197,9 @@
       }, 'cb', { priority: 'low', tag: tag });
     },
 
-    /* 沪深两市实时大盘概览（获取两市主力净流入 f62） */
+    /* 沪深两市实时大盘概览（获取两市主力净流入 f62 及上涨下跌平盘家数 f104/f105/f106） */
     marketOverview: function () {
-      var q = 'fltt=2&invt=2&fields=f2,f3,f6,f12,f62&secids=1.000001,0.399001&ut=' + C.EM_UT;
+      var q = 'fltt=2&invt=2&fields=f2,f3,f6,f12,f62,f104,f105,f106&secids=1.000001,0.399001&ut=' + C.EM_UT;
       return G.schedule('mkt_overview', function () {
         return HOST_PUSH2 + '/api/qt/ulist.np/get?' + q + '&_=' + Date.now();
       }, 'cb', { priority: 'low' });

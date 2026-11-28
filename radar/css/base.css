@@ -125,7 +125,8 @@ html { scrollbar-width: none; }                 /* Firefox：标准属性 */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  *:not(.m-tab-glider):not(.m-fab-add):not(.wl-row):not(.wl-expand):not(.wl-card-main):not(.wl-swipe-del):not(.wl-chevron),
+  *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
 /* —— 焦点：全站只画一圈 ——

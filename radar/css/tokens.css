@@ -8,12 +8,12 @@
 :root {
   color-scheme: dark;
 
-  /* 背景层级（由深到浅）：冷蓝灰三级递进
-     一级卡 --surface / 二级卡 --surface-2 / 三级卡 --surface-3 */
+  /* 背景层级（借鉴 Apple iOS 深色模式官方阶梯）：
+     纯黑底 --bg / 一级卡 --surface / 二级展开 --surface-2 / 三级悬浮 --surface-3 */
   --bg: #000000;
-  --surface: #111317;
-  --surface-2: #191C21;
-  --surface-3: #292D33;
+  --surface: #1C1C1E;
+  --surface-2: #2C2C2E;
+  --surface-3: #3A3A3C;
   --separator: rgba(84, 84, 88, .65);
   --hairline: rgba(235, 235, 245, .07);
   --scrim: rgba(0, 0, 0, .56);
@@ -23,12 +23,11 @@
   --label-2: rgba(235, 235, 245, .62);
   --label-3: rgba(235, 235, 245, .32);
 
-  /* 系统色 */
-  /* 高亮主题蓝：全站统一为 #384FF5，--blue 与 --blue-deep 同色（原 --blue 为 #0A84FF） */
-  --blue: #384FF5;
-  --blue-deep: #384FF5;
-  --blue-deep-hover: #4E63F7;
-  --blue-deep-fill: rgba(56, 79, 245, .18);
+  /* 系统色（遵循 Apple iOS Dark Mode HIG 高对比系统蓝 #0A84FF） */
+  --blue: #0A84FF;
+  --blue-deep: #0A84FF;
+  --blue-deep-hover: #409CFF;
+  --blue-deep-fill: rgba(10, 132, 255, .18);
   --red: #FF453A;
   --green: #30D158;
   --orange: #FF9F0A;
@@ -40,12 +39,11 @@
   --pink: #FF375F;
 
   /* 着色填充（标签 / 胶囊的底色） */
-  --blue-fill: rgba(56, 79, 245, .16);
+  --blue-fill: rgba(10, 132, 255, .18);
   --red-fill: rgba(255, 69, 58, .16);
   --green-fill: rgba(48, 209, 88, .16);
-  /* 半透明底色再补几档（以前散落在各 css 里写死，同一种红有 7 种透明度）：
-     faint 表格异常行 · strong 信号徽标 · heavy 重度看空 */
-  --blue-fill-hover: rgba(56, 79, 245, .26);
+  /* 半透明底色再补几档：faint 表格异常行 · strong 信号徽标 · heavy 重度看空 */
+  --blue-fill-hover: rgba(10, 132, 255, .28);
   --red-fill-faint: rgba(255, 69, 58, .08);
   --red-fill-strong: rgba(255, 69, 58, .24);
   --red-fill-heavy: rgba(255, 69, 58, .30);
@@ -54,9 +52,9 @@
   /* 深色底上可读的浅色文字（胶囊里的买 / 卖 / 持仓字色） */
   --red-text: #FF8B84;
   --green-text: #7BE598;
-  --blue-text: #9DAEFF;
+  --blue-text: #64B5FF;
   /* 悬停加深色 / 悬停底 / 滚动条 / 更深的蒙层 */
-  --blue-hover: #4E63F7;   /* #384FF5 的 hover 提亮态 */
+  --blue-hover: #409CFF;
   --red-hover: #E03A30;
   --surface-4: #393E45;   /* 第四档（hover 提亮），沿用冷蓝灰梯度 */
   --hover-fill: var(--surface-2);   /* 列表行 / 日志行 hover 高亮：统一用二级卡色 #191C21 */
@@ -73,19 +71,19 @@
   --down: var(--green);
 
   /* 图表专用色（Canvas 读取时需要字面量，这里不嵌套 var） */
-  --chart-grid: rgba(235, 235, 245, .075);
-  --chart-zero: rgba(235, 235, 245, .22);
-  --chart-price: #FF9F0A;
-  --chart-flow: #0A84FF;
-  --chart-main: #BF5AF2;
-  --chart-vwap: rgba(235, 235, 245, .46);
+  --chart-grid: rgba(235, 235, 245, .07);
+  --chart-zero: rgba(235, 235, 245, .2);
+  --chart-price: #FFFFFF;
+  --chart-flow: rgba(10, 132, 255, .36);
+  --chart-main: rgba(191, 90, 242, .34);
+  --chart-vwap: #FFD60A;
   --chart-ai-upper: #FFFFFF;
   --chart-up: #FF453A;
   --chart-down: #30D158;
   --chart-warn: #FFB143;
   --chart-axis: rgba(235, 235, 245, .62);
-  --chart-price-text: #FFB340;
-  --chart-flow-text: #5AA9FF;
+  --chart-price-text: rgba(255, 255, 255, .72);
+  --chart-flow-text: rgba(90, 169, 255, .58);
 
   /* 东财五档资金：越大的单越暖，越小的单越冷 */
   --em-main: #BF5AF2;

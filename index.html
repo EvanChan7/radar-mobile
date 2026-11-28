@@ -37,71 +37,159 @@
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0 0-3L17.8 5a2.1 2.1 0 0 0-3 0L4 15.8V20z"/><path d="M13.6 6.2l4.2 4.2"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7.2 7l.8 11.4a1.6 1.6 0 0 0 1.6 1.5h4.8a1.6 1.6 0 0 0 1.6-1.5L16.8 7"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="4.8" rx="2.4" fill="currentColor" stroke="none"/><rect x="3.5" y="10.1" width="17" height="4.8" rx="2.4" fill="currentColor" stroke="none" opacity=".78"/><rect x="3.5" y="16.2" width="17" height="4.2" rx="2.1" fill="currentColor" stroke="none" opacity=".55"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none"/><rect x="12.9" y="3.5" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none" opacity=".82"/><rect x="3.5" y="12.9" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none" opacity=".66"/><rect x="12.9" y="12.9" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none" opacity=".48"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 16 16"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></symbol>
   </defs>
 </svg>
 
-<!-- ========== 移动端顶栏 ========== -->
+<!-- ========== 顶部悬浮胶囊栏（无 Logo，卡片可从下方穿过） ========== -->
 <header class="topbar">
-  <div class="brand">
-    <span class="brand-icon" aria-hidden="true">
-      <img src="radar/assets/logo.svg" alt="" width="40" height="40" decoding="async">
-    </span>
-  </div>
-  <div class="top-controls">
+  <div class="top-pills">
     <div class="pnl-pill" id="mktMainPill" hidden>
       <span class="pnl-k">主力</span><span class="pnl-v num val-flat" id="mktMainVal">-</span>
     </div>
     <div class="pnl-pill" id="mktVolPill" hidden>
-      <span class="pnl-k" id="mktVolLabel">两市量能</span><span class="pnl-v num val-flat" id="mktVolVal">-</span>
+      <span class="pnl-k" id="mktVolLabel">放量</span><span class="pnl-v num val-flat" id="mktVolVal">-</span>
     </div>
-    <div class="wl-group" id="wlGroup">
-      <button class="wl-group-btn" id="wlGroupBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="切换分组">
-        <span class="wl-group-name" id="wlGroupName">自选</span>
-        <svg class="ic wl-group-caret" aria-hidden="true"><use href="#i-chevron-down"/></svg>
-      </button>
-      <div class="wl-group-menu" id="wlGroupMenu" role="group" aria-label="分组列表" hidden></div>
+    <div class="pnl-pill" id="mktBreadthPill" hidden>
+      <span class="pnl-k">涨跌</span><span class="pnl-v num" id="mktBreadthVal"><span class="val-up" id="mktBreadthUp">-</span><span class="pnl-sep">/</span><span class="val-down" id="mktBreadthDown">-</span></span>
     </div>
   </div>
 </header>
 
-<!-- ========== 移动端主容器（单列卡片流） ========== -->
-<main class="mobile-shell" aria-label="股票池">
-  <div class="wl-add" id="wlAdd">
-    <div class="wl-search">
-      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-      <input class="field" id="addStockInput" type="text" placeholder="输入代码或名称搜索添加" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="添加股票或 ETF" aria-autocomplete="list" aria-controls="searchSuggest">
-      <button class="btn btn-filled" id="addStockBtn" type="button" aria-label="添加股票或 ETF">
-        <svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>
+<!-- ========== 移动端主容器 ========== -->
+<main class="mobile-shell">
+  <!-- 标签页 1：股票列表 -->
+  <section class="m-tab-pane" id="tabList" role="tabpanel" aria-label="行情列表">
+    <div class="wl-list" id="stockListContainer" role="list"></div>
+    <div class="m-list-tail" aria-hidden="true"></div>
+  </section>
+
+  <!-- 标签页 2：盘面概览（两列圆角矩形小卡片：两市核心 + 9 项全球与 A 股数据卡） -->
+  <section class="m-tab-pane" id="tabOverview" role="tabpanel" aria-label="盘面概览" hidden>
+    <div class="m-ov-grid" id="ovGrid">
+      <div class="m-ov-card">
+        <div class="m-ov-head"><span class="m-ov-k">两市主力净流入</span><span class="m-ov-tag">沪深</span></div>
+        <b class="m-ov-v num val-flat" id="ovMainFlow">-</b>
+        <span class="m-ov-sub num" id="ovSuperFlow">超大单 -</span>
+      </div>
+      <div class="m-ov-card">
+        <div class="m-ov-head"><span class="m-ov-k" id="ovVolLabel">较昨日同刻放量</span><span class="m-ov-tag">成交</span></div>
+        <b class="m-ov-v num val-flat" id="ovVolDelta">-</b>
+        <span class="m-ov-sub num" id="ovTotalAmt">两市成交 -</span>
+      </div>
+      <div class="m-ov-card" data-macro="nq">
+        <div class="m-ov-head"><span class="m-ov-k">纳指100期货</span><span class="m-ov-tag">NQ1!</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="kospi">
+        <div class="m-ov-head"><span class="m-ov-k">韩国综合指数</span><span class="m-ov-tag">KOSPI</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="n225">
+        <div class="m-ov-head"><span class="m-ov-k">日经225</span><span class="m-ov-tag">N225</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="twii">
+        <div class="m-ov-head"><span class="m-ov-k">台湾加权指数</span><span class="m-ov-tag">TWII</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="a50">
+        <div class="m-ov-head"><span class="m-ov-k">富时中国 A50</span><span class="m-ov-tag">A50期指</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="dxy">
+        <div class="m-ov-head"><span class="m-ov-k">美元指数（DXY）</span><span class="m-ov-tag">DXY</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="brent">
+        <div class="m-ov-head"><span class="m-ov-k">布伦特原油</span><span class="m-ov-tag">UKOIL</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="avg">
+        <div class="m-ov-head"><span class="m-ov-k">A股平均股价</span><span class="m-ov-tag">800005</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+      <div class="m-ov-card" data-macro="vix">
+        <div class="m-ov-head"><span class="m-ov-k">VIX恐慌指数</span><span class="m-ov-tag">VIX</span></div>
+        <b class="m-ov-v num val-flat" data-role="val">-</b>
+        <span class="m-ov-sub num" data-role="sub">-</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ========== 底部悬浮区：像素角色舞台（贴合 TabBar 顶部） + 液态玻璃 TabBar ========== -->
+<canvas class="m-stage-canvas" id="pixelArena" aria-hidden="true"></canvas>
+<div class="m-bottom-dock">
+  <div class="m-dock-spacer" aria-hidden="true"></div>
+  <nav class="m-bottom-bar m-liquid-glass" aria-label="底部导航">
+    <div class="m-tabs" id="bottomTabs" role="tablist">
+      <span class="m-tab-glider" id="tabGlider" aria-hidden="true"></span>
+      <div class="wl-group" id="wlGroup">
+        <button class="m-tab active" id="wlGroupBtn" type="button" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false" data-tab="list">
+          <svg class="ic m-tab-ic" aria-hidden="true"><use href="#i-layers"/></svg>
+          <span class="wl-group-name" id="wlGroupName">自选</span>
+          <svg class="ic wl-group-caret" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div class="wl-group-menu" id="wlGroupMenu" role="group" aria-label="分组列表" hidden></div>
+      </div>
+      <button class="m-tab" type="button" role="tab" aria-selected="false" data-tab="overview">
+        <svg class="ic m-tab-ic" aria-hidden="true"><use href="#i-grid"/></svg>
+        <span>概览</span>
       </button>
     </div>
+  </nav>
+  <button class="m-fab-add m-liquid-glass" id="fabAddBtn" type="button" aria-label="搜索添加股票或 ETF">
+    <svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>
+  </button>
+</div>
+
+<!-- ========== 悬浮搜索弹层（贴合键盘上方，联想选项向上展开） ========== -->
+<div class="m-search-overlay" id="searchOverlay" hidden>
+  <div class="m-search-backdrop" id="searchBackdrop"></div>
+  <div class="m-search-dock" id="wlAdd">
     <div class="wl-suggest scroll-y scroll-hidden" id="searchSuggest" role="listbox" hidden></div>
+    <div class="wl-search">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input class="field" id="addStockInput" type="text" placeholder="输入代码或名称搜索添加，回车加入" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="添加股票或 ETF" aria-autocomplete="list" aria-controls="searchSuggest">
+    </div>
   </div>
-
-  <div class="wl-list" id="stockListContainer" role="list"></div>
-
-  <!-- 底部趣味像素动画：奶龙斗牛 -->
-  <footer class="m-arena-footer" aria-hidden="true">
-    <canvas class="m-arena-canvas" id="pixelArena"></canvas>
-  </footer>
-</main>
+</div>
 
 <!-- 展开面板模板组件：随当前展开的股票卡片移动，保证同一时刻最多展开一张分时图 -->
 <div id="chartPark" hidden>
   <div class="wl-expand-inner" id="expandPane">
     <div class="m-chart-bar" id="mChartBar">
-      <div class="m-legend" id="mLegend">
-        <span class="legend-item"><i class="sw-line" style="--c:var(--chart-price)"></i>股价</span>
-        <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
-        <span class="legend-item m-flow-only"><i class="sw-line" style="--c:var(--chart-flow)"></i>明+暗主力</span>
-        <span class="legend-item m-flow-only"><i class="sw-line" style="--c:var(--chart-main)"></i>明主力</span>
+      <div class="m-chart-left">
+        <div class="m-legend" id="mLegend">
+          <span class="legend-item"><i class="sw-line" style="--c:var(--chart-price)"></i>股价</span>
+          <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
+          <span class="legend-item m-flow-only"><i class="sw-line" style="--c:var(--chart-flow)"></i>明暗</span>
+          <span class="legend-item m-flow-only"><i class="sw-line" style="--c:var(--chart-main)"></i>主力</span>
+        </div>
+        <div class="m-hud num" id="mHud" hidden>
+          <span id="hudChange">-</span>
+          <span id="hudPrice">-</span>
+          <span class="m-hud-vwap" id="hudVwap">-</span>
+          <span class="m-flow-only m-hud-dark" id="hudDark">-</span>
+          <span class="m-flow-only m-hud-main" id="hudMain">-</span>
+          <span class="m-hud-bs" id="hudBs" hidden>-</span>
+        </div>
       </div>
-      <div class="m-hud num" id="mHud" hidden>
-        <span id="hudChange">-</span>
-        <span id="hudPrice">-</span>
-        <span class="m-hud-vwap" id="hudVwap">-</span>
-        <span class="m-flow-only m-hud-dark" id="hudDark">-</span>
-        <span class="m-flow-only m-hud-main" id="hudMain">-</span>
-      </div>
+      <button class="m-intent-pill m-flow-only act-neutral" id="mainActionBadge" type="button" hidden aria-label="主力意图判断">
+        <span id="mainActionText">-</span>
+      </button>
     </div>
 
     <div class="chart-box h-trend" id="chartTrend">
@@ -139,7 +227,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<!-- 脚本：精简后的移动端依赖 -->
+<!-- 脚本 -->
 <script src="radar/js/core/namespace.js"></script>
 <script src="radar/js/core/config.js"></script>
 <script src="radar/js/core/time.js"></script>
@@ -149,9 +237,12 @@
 
 <script src="radar/js/data/request-guard.js"></script>
 <script src="radar/js/data/eastmoney-api.js"></script>
+<script src="radar/js/data/macro-quotes.js"></script>
 
 <script src="radar/js/model/auction-model.js"></script>
 <script src="radar/js/model/dark-model.js"></script>
+<script src="radar/js/model/main-force.js"></script>
+<script src="radar/js/model/tdx-bs.js"></script>
 <script src="radar/js/data/series-builder.js"></script>
 
 <script src="radar/js/charts/chart-kit.js"></script>
@@ -166,6 +257,7 @@
 <script src="radar/js/ui/watchlist.js"></script>
 <script src="radar/js/ui/watchlist-groups.js"></script>
 <script src="radar/js/ui/hold-pnl.js"></script>
+<script src="radar/js/ui/overview.js"></script>
 <script src="radar/js/ui/radar-panel.js"></script>
 <script src="radar/js/ui/pixel-arena.js"></script>
 

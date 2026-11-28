@@ -47,6 +47,7 @@
     R.Watchlist.render();
     if (R.WatchGroups) R.WatchGroups.render();
     if (R.HoldPnl) R.HoldPnl.render();
+    if (R.Overview) R.Overview.render();
 
     if (stk) {
       R.RadarPanel.update();
@@ -112,6 +113,10 @@
   }
 
   function fetchSnapshots(manual) {
+    if (C.USE_MOCK_DATA && R.MockData) {
+      R.MockData.populateAll();
+      return Promise.resolve();
+    }
     pollDark(manual);
     var list = App.groupStocks();
     var txIds = list.map(function (s) { return R.secId(s); });
@@ -161,6 +166,10 @@
 
   function fetchDetail(code, manual) {
     if (!code) return Promise.resolve();
+    if (C.USE_MOCK_DATA && R.MockData) {
+      R.MockData.ensureStock(findStock(code) || { code: code, market: R.marketId(code) });
+      return Promise.resolve();
+    }
     var stk = findStock(code) || { code: code, market: R.marketId(code) };
     var secid = R.secId(stk);
     var hi = { priority: manual ? 'high' : 'normal', urgent: manual, tag: code };
@@ -260,6 +269,7 @@
 
   var mktTs = 0;
   function ensureMarketSeries() {
+    if (C.USE_MOCK_DATA) return;
     var ttl = 45000;
     if (Date.now() - mktTs < ttl) return;
     mktTs = Date.now();
@@ -280,16 +290,20 @@
         }
         var ov = r[3] && r[3].data && r[3].data.diff;
         if (Array.isArray(ov) && ov.length) {
-          var mainSum = 0, hasMain = false;
+          var mainSum = 0, hasMain = false, advSum = 0, decSum = 0, flatSum = 0, hasBreadth = false;
           for (var i = 0; i < ov.length; i++) {
             var v = parseFloat(ov[i].f62);
             if (!isNaN(v)) { mainSum += v; hasMain = true; }
+            var upN = parseFloat(ov[i].f104), dnN = parseFloat(ov[i].f105), flN = parseFloat(ov[i].f106);
+            if (isFinite(upN) && isFinite(dnN) && (upN > 0 || dnN > 0)) {
+              advSum += upN; decSum += dnN; flatSum += (isFinite(flN) ? flN : 0);
+              hasBreadth = true;
+            }
           }
-          if (hasMain) {
-            S.mktFlowYi = mainSum / 1e8;
-            changed = true;
-          }
+          if (hasMain) { S.mktFlowYi = mainSum / 1e8; changed = true; }
+          if (hasBreadth) { S.mktBreadth = { adv: advSum, dec: decSum, flat: flatSum }; changed = true; }
         }
+        if (R.MacroQuotes && R.MacroQuotes.refresh) R.MacroQuotes.refresh(false);
         if (changed) App.renderSoon(0);
       })
       .catch(function () { mktTs = Date.now() - ttl + 10000; });
@@ -299,6 +313,7 @@
     if (R.Store.clearStaleIfNeeded && R.Store.clearStaleIfNeeded()) {
       detailTs = {};
       lastSig = '';
+      if (C.USE_MOCK_DATA && R.MockData) R.MockData.populateAll();
     }
     if (S.isRefreshing && !manual) return Promise.resolve();
     S.isRefreshing = true;
@@ -371,7 +386,6 @@
     R.Store.saveWatchlist();
     App.render(true);
     App.refresh(false);
-    R.Toast.show('已切到「' + g.name + '」');
     return true;
   };
 
@@ -540,6 +554,7 @@
   App.addStock = function (raw, preset) {
     if (preset && preset.code) {
       finishAdd(String(preset.code), String(preset.name || preset.code), preset.market | 0, preset.kind || '');
+      if (C.USE_MOCK_DATA && R.MockData) { R.MockData.ensureStock(findStock(preset.code)); App.render(true); }
       return;
     }
     var input = String(raw || '').trim();
@@ -549,8 +564,10 @@
     if (six) {
       var existed = inGroup(input, S.activeGroupId);
       finishAdd(input, input, R.marketId(input), R.isFundCode(input) ? 'etf' : '');
+      if (C.USE_MOCK_DATA && R.MockData) { R.MockData.ensureStock(findStock(input)); App.render(true); return; }
       if (!existed) addedGid = S.activeGroupId;
     }
+    if (C.USE_MOCK_DATA) { R.Toast.show('演示模式请输入 6 位代码或从列表选择'); return; }
 
     R.Api.search(input).then(function (res) {
       var list = (res && res.QuotationCodeTable && res.QuotationCodeTable.Data) || [];
@@ -597,6 +614,10 @@
     R.Palette.load();
     R.Store.loadSnapshot();
     R.Store.loadWatchlist();
+    if (C.USE_MOCK_DATA && R.MockData) {
+      R.MockData.seedWatchlist();
+      R.MockData.populateAll();
+    }
     S.selectedCode = '';
 
     R.Topbar.init();
@@ -604,6 +625,7 @@
     R.Watchlist.init();
     if (R.WatchGroups) R.WatchGroups.init();
     if (R.HoldPnl) R.HoldPnl.init();
+    if (R.Overview) R.Overview.init();
     R.RadarPanel.init();
     if (R.PixelArena) R.PixelArena.init();
     R.TrendChart.init($('chartTrend'));

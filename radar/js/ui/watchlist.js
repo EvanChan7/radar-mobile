@@ -9,7 +9,8 @@
   var rows = {}, listEl, countEl, emptyEl, expandPane, chartPark;
   var swipedCode = '';
   var suppressClickUntil = 0;
-  var suggestEl, addWrapEl, inputEl, suggestItems = [], suggestTimer = 0, suggestReqId = 0;
+  var collapseTimer = 0;
+  var suggestEl, addWrapEl, inputEl, overlayEl, fabEl, suggestItems = [], suggestTimer = 0, suggestReqId = 0;
 
   function closeSwiped(exceptCode) {
     if (!swipedCode || swipedCode === exceptCode) return;
@@ -41,8 +42,8 @@
             '<div class="wl-quote"><span class="wl-price num"></span><span class="wl-pill num"></span></div>' +
           '</div>' +
           '<div class="wl-flows">' +
-            '<div class="wl-flow"><span class="wl-flabel">主力净流入</span><span class="wl-fval num"></span></div>' +
-            '<div class="wl-flow"><span class="wl-flabel">含暗盘·估</span><span class="wl-fval num"></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">主力净流入</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">含暗盘·估</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
           '</div>' +
           '<span class="wl-chevron" aria-hidden="true">' +
             '<svg class="ic"><use href="#i-chevron-down"/></svg></span>' +
@@ -74,11 +75,16 @@
     if (r.kind.hidden !== !etf) r.kind.hidden = !etf;
     R.setText(r.code, R.marketPrefix(stk.code) + ' ' + stk.code);
     if (r.auc) {
-      var auc = (!etf && R.AuctionModel && R.AuctionModel.get) ? R.AuctionModel.get(stk.code) : null;
+      var auc = (!etf && C.USE_MOCK_DATA && S.auctionMap && S.auctionMap[stk.code])
+        ? S.auctionMap[stk.code]
+        : ((!etf && R.AuctionModel && R.AuctionModel.get) ? R.AuctionModel.get(stk.code) : null);
       if (r.auc.hidden !== !auc) r.auc.hidden = !auc;
       if (auc) {
         R.setText(r.auc, auc.shortTag);
         R.setClass(r.auc, 'wl-auc num is-' + auc.grade);
+        r.auc.__tip = auc.tip || auc.shortTag;
+      } else {
+        r.auc.__tip = '';
       }
     }
     R.setText(r.price, has ? q.price.toFixed(dp) : '-');
@@ -87,21 +93,30 @@
     R.setClass(r.pill, 'wl-pill num ' + (!has ? '' : (chg > 0 ? 'up' : (chg < 0 ? 'down' : ''))));
 
     var m = q.mainWan !== undefined ? q.mainWan : null, d = q.darkWan !== undefined ? q.darkWan : null;
-    R.setText(r.main, F.flowAuto(m, true));
-    R.setClass(r.main, 'wl-fval num ' + F.valClass(m));
-    R.setText(r.dark, F.flowAuto(d, true));
-    R.setClass(r.dark, 'wl-fval num ' + F.valClass(d));
+    function setFlow(valEl, v) {
+      var numEl = valEl.querySelector('.wl-fnum');
+      R.setText(numEl || valEl, F.flowAuto(v, false));
+      R.setClass(valEl, 'wl-fval num ' + F.valClass(v));
+    }
+    setFlow(r.main, m);
+    setFlow(r.dark, d);
 
     var active = stk.code === S.selectedCode;
+    var wasExpanded = r.el.classList.contains('is-expanded');
     var keepSwipe = !active && stk.code === swipedCode;
     if (active && stk.code === swipedCode) swipedCode = '';
     if (!keepSwipe && r.mainBtn.style.transform) r.mainBtn.style.transform = '';
+
+    if (active && expandPane) {
+      if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = 0; }
+      if (expandPane.parentNode !== r.expand) {
+        r.expand.appendChild(expandPane);
+        if (!wasExpanded) r.el.offsetHeight; // 先挂载再触发 0fr -> 1fr 展开过渡
+      }
+    }
+
     R.setClass(r.el, 'wl-row' + (active ? ' active is-expanded' : '') + (keepSwipe ? ' is-swiped' : '') + (etf ? ' is-etf' : ''));
     R.setAttr(r.mainBtn, 'aria-expanded', active ? 'true' : 'false');
-
-    if (active && expandPane && expandPane.parentNode !== r.expand) {
-      r.expand.appendChild(expandPane);
-    }
   }
 
   function ensureEmpty() {
@@ -125,8 +140,22 @@
     var alive = {};
     sorted.forEach(function (s) { alive[s.code] = 1; });
 
-    if ((!S.selectedCode || !alive[S.selectedCode]) && expandPane && chartPark && expandPane.parentNode !== chartPark) {
-      chartPark.appendChild(expandPane);
+    if (!S.selectedCode || !alive[S.selectedCode]) {
+      if (expandPane && chartPark && expandPane.parentNode !== chartPark) {
+        /* 如果是收起当前仍存在的卡片，等 280ms 向上收起动画播完再移回隐藏区 */
+        var parentRow = expandPane.parentNode && expandPane.parentNode.closest ? expandPane.parentNode.closest('.wl-row') : null;
+        var parentCode = parentRow ? parentRow.getAttribute('data-code') : '';
+        if (parentCode && alive[parentCode] && !collapseTimer) {
+          collapseTimer = setTimeout(function () {
+            collapseTimer = 0;
+            if (!S.selectedCode && expandPane && chartPark && expandPane.parentNode !== chartPark) {
+              chartPark.appendChild(expandPane);
+            }
+          }, 290);
+        } else if (!parentCode || !alive[parentCode]) {
+          chartPark.appendChild(expandPane);
+        }
+      }
     }
 
     Object.keys(rows).forEach(function (code) {
@@ -247,6 +276,13 @@
 
     listEl.addEventListener('click', function (e) {
       if (Date.now() < suppressClickUntil) return;
+      var aucTap = e.target.closest('.wl-auc');
+      if (aucTap && aucTap.__tip) {
+        e.stopPropagation();
+        closeSwiped();
+        if (R.Toast && R.Toast.show) R.Toast.show(aucTap.__tip.replace(/\n/g, ' · '), 4200);
+        return;
+      }
       var del = e.target.closest('.wl-swipe-del');
       if (del) {
         e.stopPropagation();
@@ -327,6 +363,10 @@
     function querySuggest(raw) {
       var q = String(raw || '').trim();
       if (!q) { hideSuggest(); return; }
+      if (C.USE_MOCK_DATA && R.MockData && R.MockData.search) {
+        renderSuggest(R.MockData.search(q), q);
+        return;
+      }
       var reqId = ++suggestReqId;
       if (R.Api && R.Api.search) {
         R.Api.search(q).then(function (res) {
@@ -353,15 +393,57 @@
 
     function pickSuggest(item) {
       if (!item) return;
-      R.App.addStock(item.code, item);
-      inputEl.value = '';
-      inputEl.blur();
-      hideSuggest();
+      if (C.USE_MOCK_DATA && R.MockData) {
+        R.App.addStock(item.code, item);
+        var stk = R.App.stockOf ? R.App.stockOf(item.code) : null;
+        if (stk) {
+          R.MockData.ensureStock(stk);
+          R.Store.saveWatchlist();
+          R.App.render(true);
+        }
+      } else {
+        R.App.addStock(item.code, item);
+      }
+      closeSearch();
     }
 
     inputEl = R.$('addStockInput');
     suggestEl = R.$('searchSuggest');
     addWrapEl = R.$('wlAdd');
+    overlayEl = R.$('searchOverlay');
+    fabEl = R.$('fabAddBtn');
+    var backdropEl = R.$('searchBackdrop');
+
+    function syncDockToKeyboard() {
+      if (!addWrapEl || !window.visualViewport) return;
+      var vv = window.visualViewport;
+      var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      addWrapEl.style.bottom = kb + 'px';
+    }
+
+    function openSearch() {
+      if (!overlayEl) return;
+      overlayEl.hidden = false;
+      syncDockToKeyboard();
+      if (inputEl) {
+        inputEl.focus();
+        if (String(inputEl.value || '').trim()) querySuggest(inputEl.value);
+      }
+    }
+
+    function closeSearch() {
+      if (inputEl) { inputEl.value = ''; inputEl.blur(); }
+      hideSuggest();
+      if (addWrapEl) addWrapEl.style.bottom = '0px';
+      if (overlayEl) overlayEl.hidden = true;
+    }
+
+    if (fabEl) fabEl.addEventListener('click', openSearch);
+    if (backdropEl) backdropEl.addEventListener('click', closeSearch);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncDockToKeyboard);
+      window.visualViewport.addEventListener('scroll', syncDockToKeyboard);
+    }
 
     function submit() {
       if (suggestItems.length && !suggestEl.hidden) {
@@ -369,22 +451,25 @@
         return;
       }
       R.App.addStock(inputEl.value);
-      inputEl.value = '';
-      inputEl.blur();
-      hideSuggest();
+      closeSearch();
     }
 
-    R.$('addStockBtn').addEventListener('click', submit);
+    var addBtnEl = R.$('addStockBtn');
+    if (addBtnEl) addBtnEl.addEventListener('click', submit);
     inputEl.addEventListener('input', function () {
       var val = inputEl.value;
       clearTimeout(suggestTimer);
       if (!String(val || '').trim()) { hideSuggest(); return; }
-      suggestTimer = setTimeout(function () { querySuggest(val); }, 220);
+      suggestTimer = setTimeout(function () { querySuggest(val); }, C.USE_MOCK_DATA ? 60 : 220);
     });
     inputEl.addEventListener('focus', function () {
+      syncDockToKeyboard();
       if (String(inputEl.value || '').trim()) querySuggest(inputEl.value);
     });
-    inputEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !R.isComposing(e)) submit(); });
+    inputEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeSearch(); return; }
+      if (e.key === 'Enter' && !R.isComposing(e)) submit();
+    });
 
     if (suggestEl) {
       suggestEl.addEventListener('click', function (e) {
@@ -394,9 +479,6 @@
         if (!isNaN(idx) && suggestItems[idx]) pickSuggest(suggestItems[idx]);
       });
     }
-    document.addEventListener('click', function (e) {
-      if (addWrapEl && !addWrapEl.contains(e.target)) hideSuggest();
-    });
   }
 
   R.Watchlist = { init: init, render: render };

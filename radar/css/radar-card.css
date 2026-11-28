@@ -2,26 +2,59 @@
    radar-card.css · 移动端展开分时图、触控 HUD 与五档资金条
    ============================================================ */
 .m-chart-bar {
-  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
-  height: 22px; margin-bottom: 6px; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  height: 24px; margin-bottom: 6px;
 }
+.m-chart-left {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
+}
+.m-chart-left::-webkit-scrollbar { display: none; }
 
 .m-legend {
-  display: flex; align-items: center; flex-wrap: nowrap; gap: 10px;
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
   font-size: var(--fs-caption); color: var(--label-2); white-space: nowrap;
 }
 .m-legend[hidden] { display: none; }
 .legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.sw-line { width: 12px; height: 2px; border-radius: 1px; background: var(--c); }
+.sw-line { width: 10px; height: 2px; border-radius: 1px; background: var(--c); }
 
 .m-hud {
-  display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
-  font-size: var(--fs-caption); font-weight: 600; color: var(--label); white-space: nowrap;
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
+  font-family: "MiSans Num Text", var(--font);
+  font-size: var(--fs-caption); font-weight: 400; color: var(--label); white-space: nowrap;
 }
 .m-hud[hidden] { display: none; }
-.m-hud-vwap { color: var(--label-2); }
-.m-hud-dark { color: var(--chart-flow-text); }
-.m-hud-main { color: var(--chart-main); }
+.m-hud-vwap { color: var(--chart-vwap); }
+.m-hud-dark { color: rgba(90, 169, 255, .86); }
+.m-hud-main { color: rgba(210, 130, 255, .86); }
+.m-hud-bs {
+  padding: 0 5px; border-radius: 4px; font-size: 10px; line-height: 15px;
+  background: var(--surface-3); color: var(--label);
+}
+.m-hud-bs[hidden] { display: none; }
+
+/* —— 右上角主力意图判断精简胶囊 —— */
+.m-intent-pill {
+  --tint: var(--label-2); --tint-fill: var(--surface-2);
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 20px; padding: 0 9px; border-radius: var(--r-pill);
+  background: var(--tint-fill); color: var(--tint);
+  font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.m-intent-pill[hidden] { display: none; }
+.m-intent-pill.act-neutral { --tint: rgba(255, 255, 255, .74); --tint-fill: rgba(255, 255, 255, .10); }
+.m-intent-pill.act-accumulate { --tint: var(--purple); --tint-fill: var(--purple-fill); }
+.m-intent-pill.act-pullup { --tint: var(--red); --tint-fill: var(--red-fill); }
+.m-intent-pill.act-wash { --tint: var(--orange); --tint-fill: var(--orange-fill); }
+.m-intent-pill.act-distribute { --tint: var(--red); --tint-fill: var(--red-fill-strong); }
+.m-intent-pill.act-dump { --tint: var(--green); --tint-fill: var(--green-fill); }
+.m-intent-pill.act-warn { --tint: var(--amber); --tint-fill: var(--amber-fill); }
+.m-intent-pill.act-bear { --tint: var(--red); --tint-fill: var(--red-fill-heavy); }
 
 /* —— 分时图容器 —— */
 .chart-box { position: relative; width: 100%; user-select: none; -webkit-user-select: none; }
@@ -73,7 +106,7 @@
 .m-rt-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .m-rt-k { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; font-size: 11px; color: var(--label-2); }
 .sw-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
-.m-rt-v { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-rt-r { font-size: 11px; color: var(--label-2); }
+.m-rt-v { font-family: "MiSans Num Text", var(--font); font-size: 13px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-rt-r { font-family: "MiSans Num Text", var(--font); font-size: 11px; font-weight: 400; color: var(--label-2); }
 
 .is-etf .m-flow-only { display: none !important; }
