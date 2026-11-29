@@ -57,6 +57,31 @@
 }
 .m-tab-pane[hidden] { display: none; }
 
+/* —— K 线标签页：全屏铺满内嵌同级 chip_lab_mobile_web（用透明度+可见性切换，保持 iframe 动效同步不卡顿） —— */
+.m-kline-pane {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--bg);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .24s ease, visibility 0s linear .24s;
+}
+.m-kline-pane.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity .24s ease, visibility 0s linear 0s;
+}
+.m-kline-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: var(--bg);
+}
+
 /* —— 概览标签页：一行两个圆角矩形小卡片（4px 间距） —— */
 .m-ov-grid {
   display: grid;
@@ -141,12 +166,15 @@
 }
 .m-tab {
   position: relative; z-index: 1;
-  height: 100%; min-width: 86px; padding: 0 14px;
+  height: 100%; min-width: 76px; padding: 0 12px;
   border-radius: var(--r-pill);
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .62);
   -webkit-tap-highlight-color: transparent;
   transition: color .24s var(--ease);
+}
+@media (max-width: 400px) {
+  .m-tab { min-width: 66px; padding: 0 10px; }
 }
 .m-tab.active {
   color: #FFFFFF;
@@ -178,4 +206,15 @@
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+/* —— K 线内嵌页打开搜索 / 自选浮层时，收起底部 TabBar 与像素舞台，保持与「分组」页一致的沉浸式遮罩层级 —— */
+body.m-kline-sheet-open .m-bottom-dock,
+body.m-kline-sheet-open .m-stage-canvas {
+  opacity: 0;
+  pointer-events: none;
+}
+.m-bottom-dock,
+.m-stage-canvas {
+  transition: opacity .18s ease;
+}
+
 .m-list-tail { height: 24px; flex-shrink: 0; }
