@@ -120,6 +120,7 @@
 }
 .wl-sug-act.is-added { background: var(--surface-3); color: var(--label-2); }
 .wl-sug-empty { padding: 14px 12px; text-align: center; font-size: var(--fs-footnote); color: var(--label-3); }
+.wl-sug-head { padding: 6px 14px 4px; font-size: 11px; font-weight: 600; color: var(--label-2); letter-spacing: .2px; }
 
 /* —— 空态 —— */
 .wl-empty {
