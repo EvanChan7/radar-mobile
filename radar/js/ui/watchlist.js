@@ -336,25 +336,50 @@
       });
     }
 
+    var searchMode = 'add';
+
+    function renderKlineHistory() {
+      if (!suggestEl) return;
+      var hist = Array.isArray(R.klineHistory) ? R.klineHistory : [];
+      if (!hist.length) { hideSuggest(); return; }
+      suggestItems = hist.slice(0, 8);
+      suggestEl.innerHTML = '<div class="wl-sug-head">最近查询</div>' + suggestItems.map(function (it, idx) {
+        var prefix = R.marketPrefix ? R.marketPrefix(it.code) : '';
+        return '<button class="wl-sug-item" type="button" role="option" data-sug-idx="' + idx + '">' +
+          '<span class="wl-sug-l">' +
+            '<span class="wl-sug-name">' + esc(it.name || it.code) + '</span>' +
+            '<span class="wl-sug-code num">' + prefix + ' ' + esc(it.code) + '</span>' +
+          '</span>' +
+          '<span class="wl-sug-act">查看</span>' +
+        '</button>';
+      }).join('');
+      suggestEl.hidden = false;
+    }
+
     function renderSuggest(items, query) {
       if (!suggestEl) return;
       suggestItems = items || [];
-      if (!query) { hideSuggest(); return; }
+      if (!query) {
+        if (searchMode === 'kline') renderKlineHistory();
+        else hideSuggest();
+        return;
+      }
       if (!suggestItems.length) {
         suggestEl.innerHTML = '<div class="wl-sug-empty">未找到匹配的股票或 ETF</div>';
         suggestEl.hidden = false;
         return;
       }
       suggestEl.innerHTML = suggestItems.map(function (it, idx) {
-        var added = inCurGroup(it.code);
+        var added = searchMode === 'add' && inCurGroup(it.code);
         var prefix = R.marketPrefix ? R.marketPrefix(it.code) : '';
+        var actTxt = searchMode === 'kline' ? '查看' : (added ? '已添加' : '+ 添加');
         return '<button class="wl-sug-item" type="button" role="option" data-sug-idx="' + idx + '">' +
           '<span class="wl-sug-l">' +
             '<span class="wl-sug-name">' + esc(it.name) + '</span>' +
             (it.kind === 'etf' ? '<span class="wl-sug-tag">ETF</span>' : '') +
             '<span class="wl-sug-code num">' + prefix + ' ' + esc(it.code) + '</span>' +
           '</span>' +
-          '<span class="wl-sug-act' + (added ? ' is-added' : '') + '">' + (added ? '已添加' : '+ 添加') + '</span>' +
+          '<span class="wl-sug-act' + (added ? ' is-added' : '') + '">' + actTxt + '</span>' +
         '</button>';
       }).join('');
       suggestEl.hidden = false;
@@ -362,7 +387,11 @@
 
     function querySuggest(raw) {
       var q = String(raw || '').trim();
-      if (!q) { hideSuggest(); return; }
+      if (!q) {
+        if (searchMode === 'kline') renderKlineHistory();
+        else hideSuggest();
+        return;
+      }
       if (C.USE_MOCK_DATA && R.MockData && R.MockData.search) {
         renderSuggest(R.MockData.search(q), q);
         return;
@@ -393,6 +422,11 @@
 
     function pickSuggest(item) {
       if (!item) return;
+      if (searchMode === 'kline') {
+        if (R.Overview && R.Overview.selectKlineStock) R.Overview.selectKlineStock(item.code);
+        closeSearch();
+        return;
+      }
       if (C.USE_MOCK_DATA && R.MockData) {
         R.App.addStock(item.code, item);
         var stk = R.App.stockOf ? R.App.stockOf(item.code) : null;
@@ -412,6 +446,7 @@
     addWrapEl = R.$('wlAdd');
     overlayEl = R.$('searchOverlay');
     fabEl = R.$('fabAddBtn');
+    var fabKlineEl = R.$('fabKlineSearchBtn');
     var backdropEl = R.$('searchBackdrop');
 
     function syncDockToKeyboard() {
@@ -421,13 +456,18 @@
       addWrapEl.style.bottom = kb + 'px';
     }
 
-    function openSearch() {
+    function openSearch(mode) {
       if (!overlayEl) return;
+      searchMode = mode === 'kline' ? 'kline' : 'add';
       overlayEl.hidden = false;
       syncDockToKeyboard();
       if (inputEl) {
+        inputEl.placeholder = searchMode === 'kline'
+          ? '输入代码、名称或拼音切换 K 线'
+          : '输入代码或名称搜索添加，回车加入';
         inputEl.focus();
         if (String(inputEl.value || '').trim()) querySuggest(inputEl.value);
+        else if (searchMode === 'kline') renderKlineHistory();
       }
     }
 
@@ -438,7 +478,8 @@
       if (overlayEl) overlayEl.hidden = true;
     }
 
-    if (fabEl) fabEl.addEventListener('click', openSearch);
+    if (fabEl) fabEl.addEventListener('click', function () { openSearch('add'); });
+    if (fabKlineEl) fabKlineEl.addEventListener('click', function () { openSearch('kline'); });
     if (backdropEl) backdropEl.addEventListener('click', closeSearch);
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncDockToKeyboard);
@@ -450,6 +491,14 @@
         pickSuggest(suggestItems[0]);
         return;
       }
+      if (searchMode === 'kline') {
+        var kw = String(inputEl.value || '').trim();
+        if (/^\d{6}$/.test(kw) && R.Overview && R.Overview.selectKlineStock) {
+          R.Overview.selectKlineStock(kw);
+          closeSearch();
+        }
+        return;
+      }
       R.App.addStock(inputEl.value);
       closeSearch();
     }
@@ -459,12 +508,17 @@
     inputEl.addEventListener('input', function () {
       var val = inputEl.value;
       clearTimeout(suggestTimer);
-      if (!String(val || '').trim()) { hideSuggest(); return; }
+      if (!String(val || '').trim()) {
+        if (searchMode === 'kline') renderKlineHistory();
+        else hideSuggest();
+        return;
+      }
       suggestTimer = setTimeout(function () { querySuggest(val); }, C.USE_MOCK_DATA ? 60 : 220);
     });
     inputEl.addEventListener('focus', function () {
       syncDockToKeyboard();
       if (String(inputEl.value || '').trim()) querySuggest(inputEl.value);
+      else if (searchMode === 'kline') renderKlineHistory();
     });
     inputEl.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { closeSearch(); return; }

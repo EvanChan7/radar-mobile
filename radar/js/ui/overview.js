@@ -32,7 +32,7 @@
   function switchTab(tab) {
     if (tab !== 'list' && tab !== 'overview' && tab !== 'kline') return;
     activeTab = tab;
-    var pList = $('tabList'), pOv = $('tabOverview'), pKline = $('tabKline'), fab = $('fabAddBtn');
+    var pList = $('tabList'), pOv = $('tabOverview'), pKline = $('tabKline'), fab = $('fabAddBtn'), fabKline = $('fabKlineSearchBtn');
     var topbar = document.querySelector('.topbar');
     if (pList) pList.hidden = (tab !== 'list');
     if (pOv) pOv.hidden = (tab !== 'overview');
@@ -42,6 +42,7 @@
     }
     if (topbar) topbar.hidden = (tab !== 'list');
     if (fab) fab.classList.toggle('is-hidden', tab !== 'list');
+    if (fabKline) fabKline.classList.toggle('is-hidden', tab !== 'kline');
     if (tab !== 'kline') document.body.classList.remove('m-kline-sheet-open');
     syncKlineFrame(tab === 'kline');
     if (tab !== 'list' && R.WatchGroups && R.WatchGroups.close) R.WatchGroups.close();
@@ -89,8 +90,11 @@
       });
     }
     window.addEventListener('message', function (e) {
-      if (e && e.data && e.data.type === 'kline-sheet-open') {
+      if (!e || !e.data) return;
+      if (e.data.type === 'kline-sheet-open') {
         document.body.classList.toggle('m-kline-sheet-open', !!(e.data.open && activeTab === 'kline'));
+      } else if (e.data.type === 'kline-history' && Array.isArray(e.data.items)) {
+        R.klineHistory = e.data.items;
       }
     });
   }
@@ -158,8 +162,18 @@
     }
   }
 
+  function selectKlineStock(code) {
+    var frame = $('klineFrame');
+    if (!frame || !frame.contentWindow || !code) return;
+    try {
+      frame.contentWindow.postMessage({ type: 'kline-select-stock', code: String(code) }, '*');
+    } catch (e) {}
+  }
+
   R.Overview = {
     init: init, render: render, switchTab: switchTab, syncGlider: syncGlider,
-    isListTab: function () { return activeTab === 'list'; }
+    selectKlineStock: selectKlineStock,
+    isListTab: function () { return activeTab === 'list'; },
+    isKlineTab: function () { return activeTab === 'kline'; }
   };
 })(window.Radar);
