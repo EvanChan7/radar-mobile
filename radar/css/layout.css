@@ -208,13 +208,19 @@
 }
 /* —— K 线内嵌页打开搜索 / 自选浮层时，收起底部 TabBar 与像素舞台，保持与「分组」页一致的沉浸式遮罩层级 —— */
 body.m-kline-sheet-open .m-bottom-dock,
+body.m-kline-sheet-open .m-bottom-dock > *,
 body.m-kline-sheet-open .m-stage-canvas {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 .m-bottom-dock,
 .m-stage-canvas {
-  transition: opacity .18s ease;
+  transition: opacity .18s ease, visibility 0s linear 0s;
+}
+body.m-kline-sheet-open .m-bottom-dock,
+body.m-kline-sheet-open .m-stage-canvas {
+  transition: opacity .18s ease, visibility 0s linear .18s;
 }
 
 .m-list-tail { height: 24px; flex-shrink: 0; }
