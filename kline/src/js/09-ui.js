@@ -339,9 +339,9 @@ function setSearchOpen(on){
   if(!searchFab||!searchBox)return;
   searchFab.setAttribute('aria-expanded',String(!!on));
   searchBox.hidden=!on;
-  if(on){setTimeout(()=>q.focus(),0);}
-  else{hideDropdown();q.value='';}
   syncSheetScrim();
+  if(on){q.focus();if(!q.value.trim())onSearchInput();}
+  else{q.blur();hideDropdown();q.value='';}
 }
 /* 任一浮层打开时压暗背景；两个都关掉才撤掉遮罩 */
 function syncSheetScrim(){
