@@ -1,0 +1,680 @@
+/* ============================================================
+ * chip_lab · 组件层
+ * 文件：src/css/02-components.css
+ * 内容：卡片 / 指标 / 评分条 / 资金流 / 图鉴 / 数据源徽标 / 帮助弹窗 / 响应式
+ * 加载顺序：01-base.css → 02-components.css（后者含 @media 覆盖）
+ * ============================================================ */
+.cardHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+h2{font-size:14px;font-weight:700;letter-spacing:.1px}
+h3{font-size:13px;font-weight:650;margin-bottom:7px}
+.muted{color:var(--muted)}.muted2{color:var(--muted2)}.tiny{font-size:11px}.small{font-size:12px}
+#period{color:var(--muted);font-size:11px;margin-bottom:5px}
+#verdict{font-size:21px;line-height:1.35;font-weight:750;letter-spacing:-.4px;margin:2px 0 7px}
+#verdictSub{font-size:12px;color:#c7c7cc;line-height:1.65}
+#statusRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 9px;background:var(--panel2);color:#d1d1d6;font-size:11px}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:14px}
+.metric{background:var(--panel2);border-radius:13px;padding:9px 10px;min-width:0}
+.metric .k{font-size:10px;color:var(--muted);white-space:nowrap}
+.metric .v{font-size:15px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.metric .sub{font-size:10px;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sectionTitle{font-size:12px;font-weight:700;margin:2px 0 10px;display:flex;align-items:center;justify-content:space-between}
+.scoreList{display:flex;flex-direction:column;gap:9px}
+.scoreRow{display:grid;grid-template-columns:92px minmax(50px,1fr) 34px;align-items:center;gap:9px;padding:3px 5px;border-radius:10px;cursor:pointer;transition:background .12s}
+.scoreRow:hover{background:#2b2b2e}
+.scoreRow.active{background:#303034}
+.scoreName{font-size:12px;color:#e5e5ea}
+.track{height:8px;background:#3a3a3c;border-radius:20px;overflow:hidden}
+.fill{height:100%;border-radius:20px;min-width:2px}
+.scoreVal{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:12px}
+.note{color:var(--muted);font-size:11px;line-height:1.6;margin-top:10px}
+.evidence{display:flex;flex-direction:column;gap:0}
+.ev{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0;padding-bottom:2px}
+.evName{font-size:12px;font-weight:650;display:flex;align-items:center;gap:7px}
+.evText{color:var(--muted);font-size:11px;line-height:1.55;margin-top:3px;max-width:290px}
+.evRight{text-align:right;white-space:nowrap}
+.evScore{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.evState{font-size:10px;color:var(--muted);margin-top:2px}
+.evMark{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.callout{background:#2c2c2e;border-radius:14px;padding:11px 12px;margin-top:11px;font-size:11px;color:#d1d1d6;line-height:1.7}
+.callout strong{color:var(--text)}
+#libText{font-size:12px;color:#d1d1d6;line-height:1.7}
+.learnList{display:grid;gap:7px;margin-top:10px}
+.learnItem{padding:9px 11px;background:var(--panel2);border-radius:12px;font-size:11px;color:#c7c7cc;line-height:1.6}
+.learnItem b{color:var(--text)}
+.badge{font-size:10px;border-radius:999px;padding:3px 7px;background:#303034;color:var(--muted);white-space:nowrap}
+#empty{padding:20px;color:var(--muted);font-size:12px;line-height:1.7}
+#footerNote{margin-top:9px;padding-top:0;border:0;font-size:10px;color:var(--muted2);line-height:1.6}
+
+.flowMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:0}
+.flowMetrics .metric{padding:8px 9px;border-radius:11px}
+.bucketList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px}
+.bucketRow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#c7c7cc}
+.bucketRow>span{display:flex;align-items:center;gap:6px}
+.flowBars{display:grid;gap:5px}
+.flowBar{display:grid;grid-template-columns:38px minmax(35px,1fr) 55px;gap:7px;align-items:center;font-size:10px;color:var(--muted)}
+.flowBar b{text-align:right;font-size:10px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.flowTrack{height:6px;border-radius:99px;background:#38383a;overflow:hidden}
+.flowTrack i{display:block;height:100%;border-radius:99px;min-width:2px}
+.indicatorHero{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:2px 0 10px}
+.indicatorScore{font-size:30px;line-height:1;font-weight:760;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.indicatorExplain{font-size:11px;color:var(--muted);line-height:1.6;max-width:220px;text-align:right}
+.indicatorTags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.indicatorTag{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:999px;background:var(--panel2);font-size:10px;color:#dedee3}
+.indicatorGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.indicatorGrid .metric{padding:8px 9px}
+.indicatorGrid .metric .v{font-size:13px}
+/* ===== 右侧五图综合判断（结论 → 策略 → 依据 → 风险） ===== */
+#res{padding:15px 16px 14px}
+.sigTop{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px}
+.sigHero{margin:8px 0 2px}
+.sigStars{font-size:12px;letter-spacing:2px;line-height:1}
+.sigAct{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.12;margin:4px 0 2px}
+.sigVerdict{font-size:12px;color:#c7c7cc}
+.sigChips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.sigChip{font-size:10px;padding:3px 8px;border-radius:999px;background:var(--panel2);color:#d1d1d6;font-variant-numeric:tabular-nums}
+/* 策略块：整张卡里唯一有左侧色条的区域，视觉上明确「这块是拿来执行的」 */
+.planCard{margin-top:12px;background:#252528;border-radius:14px;padding:12px 12px 11px;border-left:0}
+.planHead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.planHead b{font-size:13px;font-weight:700}
+.planGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+.planGrid>div{background:rgba(255,255,255,.045);border-radius:10px;padding:6px 8px;min-width:0}
+.planGrid span{display:block;font-size:9px;color:var(--muted2)}
+.planGrid b{display:block;font-size:12px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.planNote{margin-top:8px;font-size:10.5px;color:#a1a1a6;line-height:1.6}
+/* 五图依据：一行一图，状态词上色，依据右对齐，扫一列就能对上左边五张图 */
+.paneList{display:flex;flex-direction:column;gap:1px}
+.paneRow{display:grid;grid-template-columns:7px 42px 54px minmax(0,1fr);align-items:center;gap:6px;padding:5px 4px;border-radius:8px;font-size:11px}
+.paneRow:nth-child(odd){background:rgba(255,255,255,.025)}
+.paneRow>i{width:7px;height:7px;border-radius:50%}
+.paneRow>b{color:#e5e5ea;font-weight:600;font-size:11px}
+.paneState{font-weight:650;white-space:nowrap}
+.paneRow em{font-style:normal;color:var(--muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.riskBox{margin-top:11px;background:#2c2c2e;border-radius:12px;padding:9px 11px;line-height:1.6}
+.riskBox b{display:block;font-size:11px;color:var(--text);margin-bottom:4px}
+.riskBox ul{list-style:none;display:grid;gap:3px}
+.riskBox li{position:relative;padding-left:11px;color:#b8b8bd;font-size:10.5px}
+.riskBox li::before{content:"";position:absolute;left:0;top:.62em;width:4px;height:4px;border-radius:50%;background:var(--orange)}
+.sigLast{margin-top:10px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#detailToggle{width:100%;height:38px;color:var(--muted);font-size:12px;background:var(--panel);border-radius:20px;flex:none}
+#detailToggle:hover{background:#242426;color:var(--text)}
+#detail{display:flex;flex-direction:column;gap:4px}
+#detail[hidden]{display:none}
+@media(max-width:1100px){body{height:auto;min-height:100vh;overflow:auto}#app{height:auto;min-height:100vh}#workspace{grid-template-columns:minmax(0,1fr)}#chartPanel{height:65vh;min-height:440px}#side{overflow:visible;padding-right:0}.card{padding:13px 14px}}
+@media(max-width:600px){body{padding:4px}#top{gap:6px;padding:7px 8px;border-radius:16px}.search{flex:1;min-width:145px}#q{width:100%}.stockName{font-size:12px}.group{gap:3px}.groupLabel{display:none}.pill{padding:0 9px;height:28px;font-size:11px}#chartPanel{height:56vh;min-height:350px;border-radius:16px}#chartHead{padding:0 9px;gap:8px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#verdict{font-size:19px}.card{border-radius:16px;padding:12px}}
+
+#helpMask{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+#helpMask.on{display:flex}
+#helpBox{background:var(--panel);border-radius:20px;width:min(760px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;overflow:hidden}
+#helpHead{flex:none;display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}
+#helpHead h2{font-size:16px;color:#f5f5f7}
+#helpClose{width:28px;height:28px;border:0;border-radius:14px;background:var(--panel2);color:#f5f5f7;font-size:15px;cursor:pointer}
+#helpBody{overflow:auto;padding:4px 20px 20px;color:#d1d1d6;font-size:13px;line-height:1.7;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#helpBody h3{font-size:13px;color:#f5f5f7;margin:18px 0 6px}
+#helpBody p{margin:4px 0}
+#helpBody .hb{background:var(--panel2);border-radius:14px;padding:10px 14px;margin:8px 0}
+#helpBody table{width:100%;border-collapse:collapse;margin:6px 0}
+#helpBody td{padding:7px 8px;border-top:1px solid var(--panel3);vertical-align:top}
+#helpBody td:first-child{white-space:nowrap;width:1%;padding-right:14px;color:#f5f5f7;font-weight:600}
+#helpBody .r{color:#ff453a}#helpBody .g{color:#30d158}#helpBody .y{color:#ffd60a}#helpBody .p{color:#bf5af2}#helpBody .w{color:#f5f5f7}#helpBody .o{color:#ff9f0a}#helpBody .c{color:#64d2ff}
+#helpBody .warn{color:#ff9f0a}
+/* 数据源徽标：在线 / 代理 / 缓存 / 失败 四态 */
+.srcWrap{position:relative;flex:none}
+#srcBadge{height:31px;padding:0 12px;font-size:11px;white-space:nowrap}
+#srcBadge.src-online{background:#123a2a;color:#30d158}
+#srcBadge.src-proxy{background:#12314a;color:#64d2ff}
+#srcBadge.src-cache{background:#4a3210;color:#ff9f0a}
+#srcBadge.src-warn{background:#47400c;color:#ffd60a}
+#srcBadge.src-error{background:#4a1c1a;color:#ff453a}
+.srcPanel{position:absolute;right:0;top:38px;z-index:40;display:none;width:300px;max-width:calc(100vw - 24px);padding:12px 14px;background:#2c2c2e;border:1px solid #38383a;border-radius:14px;box-shadow:0 12px 32px #0009;color:#d1d1d6;font-size:11px;line-height:1.65}
+.srcPanel.on{display:block}
+.srcPanel h4{font-size:12px;color:#f5f5f7;margin-bottom:7px}
+.srcPanel .srcRow{display:flex;gap:8px;padding:3px 0;border-top:1px solid #38383a}
+.srcPanel .srcRow b{flex:none;width:52px;color:#98989f;font-weight:500}
+.srcPanel .srcRow span{word-break:break-all}
+.srcPanel label{display:flex;align-items:center;gap:7px;margin-top:9px;cursor:pointer;color:#f5f5f7}
+.srcPanel label input{accent-color:var(--blue)}
+.srcPanel button{height:27px;padding:0 11px;margin-top:9px;border:0;border-radius:9px;background:#38383a;color:#f5f5f7;font-size:11px}
+.srcPanel button:hover{background:#48484a}
+/* 刷新按钮：纯图标圆形，尺寸与「数据源」胶囊同高，视觉上属于同一排控件而不是另起一档。
+   图标用 currentColor，颜色只在这里定义一次；加载中整圈匀速转，别的状态一律不动。 */
+#refreshBtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:31px;height:31px;padding:0;border-radius:50%;background:var(--panel2);color:#c7c7cc;transition:background .15s,color .15s,transform .12s}
+#refreshBtn:hover{background:#424245;color:var(--text)}
+#refreshBtn:active{transform:scale(.93)}
+#refreshBtn:disabled{cursor:default;opacity:.5}
+#refreshBtn>svg{display:block;transform-origin:50% 50%}
+#refreshBtn.is-loading>svg{animation:refspin .85s linear infinite}
+@keyframes refspin{to{transform:rotate(360deg)}}
+/* 动效敏感的人把这个关掉时也别停转：只是改慢、不闪烁 */
+@media(prefers-reduced-motion:reduce){#refreshBtn.is-loading>svg{animation-duration:2.4s}}
+@media(max-width:600px){#refreshBtn{width:28px;height:28px}}
+
+/* ===== 信号符号（02b-glyph.js 的 DOM 版）=====
+   形状与颜色来自 GLYPH 表：--c 是颜色，类名是形状。画布上的同名符号用同一张表绘制，
+   所以「图上三角、文字里圆圈」这种不一致不会再出现。 */
+.gl{display:inline-block;flex:none;vertical-align:middle;box-sizing:border-box}
+.gl-bar{width:3px;border-radius:1.5px;background:var(--c);height:9px}
+.gl-tri-up{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid var(--c)}
+.gl-tri-down{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:9px solid var(--c)}
+.gl-diamond{width:7px;height:7px;background:var(--c);border-radius:1.5px;transform:rotate(45deg)}
+.gl-ring{width:8px;height:8px;border:2px solid var(--c);border-radius:50%}
+.gl-circle{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.gl-dot{width:6px;height:6px;border-radius:50%;background:var(--c)}
+/* 钻石：平顶宝石轮廓（顶部一条平边 + 两侧切角 + 底部收尖），与「菱形」区分开 */
+.gl-gem{width:11px;height:9px;background:var(--c);clip-path:polygon(31% 0,69% 0,100% 38%,50% 100%,0 38%)}
+/* 骷髅：内联 SVG，颜色吃 --c；眼窝由 evenodd 镂空 */
+.glSvg{display:inline-flex;align-items:center;justify-content:center;color:var(--c)}
+.glSvg svg{display:block}
+.glLabel{display:inline-flex;align-items:center;gap:7px}
+.glBox{display:inline-flex;align-items:center;justify-content:center;width:11px;flex:none}
+
+/* ===== 自选 ===== */
+#favBtn{flex:none;display:none;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted2);font-size:16px;line-height:1;transition:background .15s,color .15s}
+#favBtn:hover{background:var(--panel2);color:var(--text)}
+#favBtn.on{color:var(--yellow)}
+/* 自选：固定在右下角的悬浮件。收起＝一个圆形图标 + 数量角标；
+   展开＝图标上方弹出小卡片，再点图标收回。这样它永远不会盖住右侧的综合判断。 */
+#favDock{position:fixed;right:14px;bottom:14px;z-index:45;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#favCard{width:252px;max-height:min(52vh,420px);overflow:auto;flex:none;padding:11px 12px 10px;background:var(--panel);border:1px solid #2e2e31;border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.55);scrollbar-width:thin;scrollbar-color:#48484a transparent}
+#favCard[hidden]{display:none}
+#favCard .cardHead{margin-bottom:8px}
+#favCard .cardHead h2{font-size:13px}
+#favFab{position:relative;flex:none;width:44px;height:44px;padding:0;border:1px solid #303034;border-radius:50%;background:var(--panel);color:var(--yellow);font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 26px rgba(0,0,0,.5);transition:background .15s,transform .15s,border-color .15s}
+#favFab:hover{background:#242426;border-color:#424245;transform:translateY(-1px)}
+#favFab[aria-expanded="true"]{background:#242426;border-color:var(--blue)}
+#favFab i{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--blue);color:#fff;font:600 10px/17px 'MiSans Num',-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-style:normal;text-align:center}
+#favFab.empty i{display:none}
+.favList{display:flex;flex-direction:column;gap:1px;max-height:min(46vh,360px);overflow:auto;scrollbar-width:thin;scrollbar-color:#48484a transparent}
+.favRow{display:flex;align-items:center;gap:8px;padding:9px 6px 9px 10px;border-radius:12px;cursor:pointer;font-size:13px;outline:none}
+.favRow:hover,.favRow:focus-visible{background:#2b2b2e}
+.favRow.on{background:#303034}
+.favName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e5e5ea}
+.favCode{flex:none;color:var(--muted2);font-size:11px;font-variant-numeric:tabular-nums}
+.favDel{flex:none;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted2);font-size:11px;line-height:24px;opacity:.5;transition:.12s}
+.favRow:hover .favDel{opacity:1}
+.favDel:hover{background:#48484a;color:var(--text)}
+/* 窄屏：悬浮件贴边一点，卡片仍从图标上方弹出 */
+@media(max-width:1100px){#favDock{right:10px;bottom:10px}#favCard{max-height:min(58vh,380px)}}
+
+/* 图表工具条内的控件：比顶栏小一档，避免把画布挤矮 */
+#chartHead .group{gap:4px}
+#chartHead .groupLabel{font-size:11px;color:var(--muted2);margin-right:0}
+#chartHead .pill{height:24px;padding:0 9px;font-size:11px}
+/* 副图说明书：低存在感的圆形图标按钮，鼠标悬停才提示 */
+#helpBtn{flex:none;margin-left:auto;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:var(--muted);font:600 11px/20px 'MiSans Num',-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:center;cursor:pointer;transition:background .15s,color .15s}
+#helpBtn:hover{background:rgba(255,255,255,.14);color:var(--text)}
+
+
+/* ===== 本轮体验升级：桌面端五因子总览与图形化图例 ===== */
+.sigHero{margin:10px 0 0}
+.sigAct{font-size:31px;letter-spacing:-.7px;margin:3px 0 1px}
+.sigVerdict{font-size:12px;line-height:1.55;color:#d1d1d6}
+.sigChips{margin-top:8px}
+.scorePanel{margin-top:12px;padding:11px 12px 9px;background:#232326;border-radius:13px}
+.scoreReadout{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.scoreReadout>div{display:flex;align-items:baseline;gap:6px;min-width:0}
+.scoreReadout strong{font-size:29px;font-weight:780;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums}
+.scoreReadout span{font-size:10px;color:var(--muted)}
+.scoreReadout>b{font-size:10px;font-weight:650;white-space:nowrap}
+.scoreMeter{height:8px;display:flex;gap:2px;position:relative;border-radius:999px;margin:11px 2px 5px;overflow:visible;background:transparent}
+.scoreMeter>i{height:8px;display:block}
+.scoreMeter .scoreBear{width:40%;background:#30d158;border-radius:999px 0 0 999px}
+.scoreMeter .scoreNeutral{width:20%;background:#636366;border-radius:0}
+.scoreMeter .scoreBull{width:40%;background:#ff453a;border-radius:0 999px 999px 0}
+.scoreMeter>b{position:absolute;top:50%;transform:translate(-50%,-50%);width:5px;height:16px;border-radius:3px;background:var(--marker);border:0;transition:left .28s cubic-bezier(.2,.8,.2,1)}
+.scoreAxis,.scoreVotes{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9px;color:var(--muted2)}
+.scoreVotes{margin-top:7px;color:#b8b8bd;font-size:10px}
+.planHead b{font-size:12px}
+.planSub{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.45}
+.planGrid{margin-top:10px;gap:7px}
+.planGrid>div{background:#2c2c2e;border-radius:10px;padding:7px 8px}
+.planGrid span{font-size:9px;letter-spacing:.1px}
+.planGrid b{font-size:12px;margin-top:3px}
+.planNote{margin-top:9px;font-size:10px;line-height:1.6;color:#b0b0b7}
+.paneList{display:flex;flex-direction:column;gap:2px}
+.paneRow{display:grid;grid-template-columns:6px minmax(0,1fr) 72px;align-items:start;gap:8px;padding:8px 6px;border-radius:9px;font-size:11px}
+.paneRow:nth-child(odd){background:rgba(255,255,255,.025)}
+.paneRow>i{width:6px;height:6px;border-radius:50%;margin-top:5px}
+.paneMain{min-width:0}
+.paneMeta{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.paneMeta>b{font-size:11px;color:#f5f5f7;font-weight:650}
+.paneState{font-size:10px;font-weight:650;white-space:nowrap}
+.paneNote{margin-top:3px;font-size:10px;color:var(--muted);line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.paneScore{text-align:right;white-space:nowrap;padding-top:1px}
+.paneScore strong{display:block;font-size:12px;font-variant-numeric:tabular-nums}
+.paneScore small{display:block;font-size:9px;color:var(--muted2);margin-top:2px}
+.riskBox{background:#252528;border-radius:12px;padding:10px 11px}
+.riskBox li{font-size:10px;line-height:1.5}
+.sigLast{font-size:10px;margin-top:9px}
+
+/* 图例弹窗：用真实符号、柱体样式与刻度示意，降低纯文字阅读成本。 */
+#helpBox{width:min(900px,100%)}
+#helpBody{padding:8px 22px 22px;line-height:1.65}
+#helpBody h3{font-size:13px;margin:20px 0 9px;color:#f5f5f7}
+.guideIntro{background:#252528;border-radius:14px;padding:12px 14px;color:#d1d1d6;font-size:12px;line-height:1.7}
+.guideIntro b{color:#fff}
+.guideLegendGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 18px}
+.guideLegendItem{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:8px;padding:9px 2px;border-bottom:1px solid #303034;min-width:0}
+.guideLegendGlyph{width:28px;height:25px;display:flex;align-items:center;justify-content:center}
+.guideLegendGlyph .gl{transform-origin:center}
+.guideLegendText b{display:block;font-size:11px;color:#f5f5f7}
+.guideLegendText p{margin:2px 0 0;color:#98989f;font-size:10px;line-height:1.55}
+.guideScale{padding:12px 13px;background:#232326;border-radius:13px}
+.guideScaleTrack{height:12px;display:flex;overflow:hidden;border-radius:30px;gap:2px}
+.guideScaleTrack i{display:block;height:100%}
+.guideScaleTrack .weak{width:50%;background:#30d158}
+.guideScaleTrack .mid{width:12%;background:#ff9f0a}
+.guideScaleTrack .qualified{width:28%;background:#ff6961}
+.guideScaleTrack .strong{width:10%;background:#ff453a}
+.guideScaleLabels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:9px}
+.guideScaleLabels b{display:block;font-size:11px;color:#f5f5f7}
+.guideScaleLabels span{display:block;font-size:10px;color:#98989f;margin-top:2px}
+.guideWeightGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.guideWeight{background:#252528;border-radius:11px;padding:9px 8px;text-align:center}
+.guideWeight b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.guideWeight span{display:block;font-size:10px;color:#98989f;margin-top:2px}
+.guideHistGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.guideHist{background:#252528;border-radius:11px;padding:9px;text-align:center;min-width:0}
+.guideHist i{display:block;width:12px;height:25px;margin:0 auto 7px;border-radius:2px}
+.guideHist .redSolid{background:#ff453a}
+.guideHist .redHollow{border:2px solid #ff453a;background:transparent}
+.guideHist .cyanSolid{background:#64d2ff}
+.guideHist .pinkSolid{background:#ff2d95;width:16px}
+.guideHist b{display:block;font-size:10px;color:#f5f5f7}
+.guideHist span{display:block;font-size:9px;color:#98989f;margin-top:3px;line-height:1.4}
+.guideNote{margin-top:9px;padding:9px 11px;border-radius:10px;background:#252528;color:#a1a1a6;font-size:10px;line-height:1.65}
+.guideMiniTable{width:100%;border-collapse:collapse;margin:8px 0}
+.guideMiniTable td{padding:8px;border-top:1px solid #303034;font-size:10px;color:#a1a1a6;vertical-align:top}
+.guideMiniTable td:first-child{width:135px;color:#f5f5f7;font-weight:650;white-space:nowrap}
+@media(max-width:760px){
+  .guideLegendGrid{grid-template-columns:1fr}
+  .guideWeightGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .guideHistGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .guideScaleLabels{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #helpBody{padding:6px 14px 16px}
+}
+@media(min-width:1101px){
+  #side{scrollbar-gutter:stable}
+  #res{padding:16px 16px 15px}
+}
+
+.gl-star{width:13px;height:13px;background:var(--c);clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)}
+.gl-burst{width:13px;height:13px;background:var(--c);clip-path:polygon(50% 0%,60% 28%,85% 15%,72% 40%,100% 50%,72% 60%,85% 85%,60% 72%,50% 100%,40% 72%,15% 85%,28% 60%,0% 50%,28% 40%,15% 15%,40% 28%)}
+
+.gl-square{width:9px;height:9px;background:var(--c);border-radius:1px}
+.gl-hexagon{width:11px;height:10px;background:var(--c);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+
+/* 桌面端：为右侧核心结论增加一点横向空间，副图与文字因子可以同时快速扫读。 */
+@media(min-width:1101px){
+  #workspace{grid-template-columns:minmax(0,1fr) minmax(370px,min(31vw,440px))}
+  #chartHead{min-height:39px;gap:5px 15px;padding:4px 14px}
+  #res{padding:17px 18px 16px}
+  .sigAct{font-size:36px}
+  .paneRow{padding:9px 7px}
+  .paneNote{font-size:10.5px;line-height:1.5}
+}
+.guideScaleTrack .sellHigh{width:20%;background:#30d158}
+.guideScaleTrack .sellMid{width:20%;background:#8fdc9f}
+.guideScaleTrack .zero{width:20%;background:#636366}
+.guideScaleTrack .buyLow{width:20%;background:#ff9f0a}
+.guideScaleTrack .buyStrong{width:20%;background:#ff453a}
+.guideScaleFive{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:760px){.guideScaleFive{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 波段信号灯融合式副图说明：评分曲线 + KDJ 色带 + 共振事件标记。 */
+.guideKdj{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(190px,1fr);gap:14px;align-items:stretch}
+.guideKdjPlot{position:relative;min-height:150px;border-radius:12px;background:#171719;overflow:hidden;padding:8px 10px}
+.guideKdjZone{position:absolute;left:0;right:0;pointer-events:none}
+.guideKdjZone.high{top:0;height:20%;background:rgba(255,69,58,.09)}
+.guideKdjZone.low{bottom:0;height:20%;background:rgba(10,132,255,.09)}
+.guideKdjRef{position:absolute;left:0;right:0;height:0;border-top:1px dashed #4a4a50;z-index:1}
+.guideKdjRef span{position:absolute;right:8px;top:-9px;padding:1px 5px;background:#202024;border-radius:4px;color:#a1a1a8;font-size:9px}
+.guideKdjRef.r90{top:10%;border-color:#80504c}.guideKdjRef.r50{top:50%;border-top-style:solid}.guideKdjRef.r10{top:90%;border-color:#385f70}
+.guideKdjPlot svg{position:absolute;left:8px;right:8px;top:12px;width:calc(100% - 16px);height:calc(100% - 34px);z-index:2}
+.guideKdjAxis{position:absolute;z-index:3;left:10px;bottom:7px;display:flex;align-items:center;gap:5px;color:#9999a0;font-size:9px}
+.guideKdjAxis b:first-child{color:#ff453a}.guideKdjAxis b:nth-of-type(2){color:#ffd60a}
+.guideKdjAxis i{display:inline-block;width:12px;height:2px;background:#ff453a}.guideKdjAxis i:nth-of-type(2){background:#30d158}
+.guideKdjKeys{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.guideKdjKeys>div{padding:8px 10px;border-radius:10px;background:#232326;display:flex;flex-direction:column;gap:3px}
+.guideKdjKeys b{font-size:11px;color:#f5f5f7}.guideKdjKeys span{font-size:10px;color:#a1a1a8;line-height:1.5}
+.guideKdjKeys .highTxt{color:#ff8b80}.guideKdjKeys .lowTxt{color:#64d2ff}
+@media(max-width:720px){.guideKdj{grid-template-columns:1fr}.guideKdjPlot{min-height:132px}}
+
+
+/* ===== 选股面板（右侧首屏） =====
+   结构：头部（标题 / 数据日期 / 说明）→ 输入 → 条件胶囊 → 命中摘要 → 结果列表 → 提示。
+   列表自己滚，卡片不滚：下面的「详细数据」按钮必须一直够得着。
+   所有间距取 4 的倍数，圆角与 .panel 的 20px / 内层 999px 胶囊保持一致。 */
+#screenCard{position:relative;flex:none;display:flex;flex-direction:column;padding:12px 12px 11px;overflow:hidden}
+#scListCard{flex:1 1 auto;min-height:150px;display:flex;flex-direction:column;padding:4px 6px 7px;overflow:hidden}
+.scHead{display:flex;align-items:center;gap:7px;flex:none}
+.scHead h2{margin:0;font-size:13px;font-weight:650;letter-spacing:.2px}
+.scStamp{font-size:11px;color:var(--muted);background:var(--panel2);border-radius:999px;padding:3px 8px;font-variant-numeric:tabular-nums}
+.scStamp.warn{color:var(--orange);background:rgba(255,159,10,.12)}
+.scStamp.err{color:var(--red);background:rgba(255,69,58,.12)}
+.scInfo{margin-left:auto;flex:none;width:21px;height:21px;border-radius:50%;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1;transition:background .15s,color .15s}
+.scInfo:hover{background:#424245;color:var(--text)}
+.scBar{height:2px;border-radius:2px;background:var(--panel2);overflow:hidden;margin:7px 0 0;flex:none}
+.scBar i{display:block;height:100%;width:0;background:var(--blue);border-radius:2px;transition:width .35s ease}
+
+.scInput{display:flex;align-items:stretch;gap:6px;margin-top:9px;flex:none}
+.scBoxWrap{position:relative;flex:1;min-width:0;display:flex}
+#scQ{flex:1;min-width:0;min-height:44px;max-height:88px;resize:none;border:1px solid #303034;outline:none;border-radius:14px;background:var(--panel2);padding:7px 24px 7px 11px;font:inherit;font-size:12px;line-height:1.45;color:var(--text);transition:background .16s,border-color .16s}
+#scQ::placeholder{color:var(--muted2);font-size:11px}
+#scQ:focus{background:#242426;border-color:#48484c}
+#scQ.busy{opacity:.6}
+#scClear{position:absolute;right:6px;top:6px;width:16px;height:16px;padding:0;border-radius:50%;background:rgba(255,255,255,.1);color:var(--muted);font-size:9px;line-height:16px;text-align:center}
+#scClear:hover{background:rgba(255,255,255,.2);color:var(--text)}
+.scActions{display:flex;flex-direction:column;gap:4px;flex:none}
+#scGo{flex:1;min-height:26px;padding:0 13px;border-radius:12px;background:var(--blue);color:#fff;font-size:12px;font-weight:600;transition:background .15s,opacity .15s}
+#scGo:hover{background:#2a90ff}
+#scGo:active{background:#0874e0}
+#scGo[disabled],#scAiBtn[disabled]{opacity:.45;cursor:default}
+#scAiBtn{height:20px;padding:0 8px;border-radius:10px;background:rgba(191,90,242,.16);color:#d79aff;font-size:10px;font-weight:600;white-space:nowrap;transition:background .15s}
+#scAiBtn:hover{background:rgba(191,90,242,.28);color:#fff}
+
+.scQuick{display:flex;align-items:center;gap:4px;margin-top:6px;overflow-x:auto;scrollbar-width:none;flex:none;padding-bottom:1px}
+.scQuick::-webkit-scrollbar{display:none}
+.scQuick .sq{flex:none;font-size:10px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.05);color:#b8b8bd;cursor:pointer;white-space:nowrap;transition:background .14s,color .14s}
+.scQuick .sq:hover{background:#38383c;color:#fff}
+.scQuick .sq.ai{color:#d79aff;background:rgba(191,90,242,.12)}
+.scQuick .sq.ai:hover{background:rgba(191,90,242,.24);color:#fff}
+
+.scParseBar{display:flex;align-items:center;gap:6px;margin-top:6px;padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.035);font-size:10px;color:#b8b8bd;line-height:1.45;flex:none}
+.scParseBar .pbTag{flex:none;padding:1px 6px;border-radius:999px;font-size:9px;font-weight:600}
+.scParseBar .pbTag.ai{background:rgba(191,90,242,.18);color:#d79aff}
+.scParseBar .pbTag.rules{background:rgba(10,132,255,.16);color:#8ac0ff}
+.scParseBar .pbTxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.scParseBar .pbRetry{flex:none;color:#d79aff;cursor:pointer;font-size:10px;white-space:nowrap}
+.scParseBar .pbRetry:hover{text-decoration:underline}
+
+.scChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;flex:none}
+.scChip{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 8px;border-radius:999px;background:var(--panel2);font-size:11px;color:#e5e5ea;white-space:nowrap}
+.scChip.sig{color:#ff8a80;background:rgba(255,69,58,.14)}
+.scChip.sig.macd{color:#ffd60a;background:rgba(255,214,10,.12)}
+.scChip.sig.green{color:#8fdc9f;background:rgba(48,209,88,.12)}
+.scChip.sig.cyan{color:#7ae0ff;background:rgba(100,210,255,.12)}
+.scChip.sig.purple{color:#d79aff;background:rgba(191,90,242,.15)}
+.scChip.neg{color:#a1a1a6;background:rgba(142,142,147,.14);border:1px solid rgba(255,255,255,.08)}
+.scChip.neg .negBadge{color:#ff9f0a;font-weight:600;margin-right:1px}
+.scChip.or{color:#f5f5f7;background:rgba(100,210,255,.11);border:1px solid rgba(100,210,255,.22)}
+.scChip.win{color:#ffd60a;background:rgba(255,214,10,.1);cursor:pointer;border:1px solid rgba(255,214,10,.2)}
+.scChip.win:hover{background:rgba(255,214,10,.18)}
+.scChip.board{color:#9fc7ff;background:rgba(10,132,255,.12);cursor:pointer}
+.scChip.board:hover{background:rgba(10,132,255,.22)}
+.scChip .scopeTag{font-size:9px;color:var(--muted);background:rgba(255,255,255,.08);border-radius:6px;padding:0 4px;line-height:15px}
+.scChip .flagLbl{cursor:pointer}
+.scChip .opBtn{cursor:pointer;padding:0 3px;border-radius:5px;opacity:.85;font-weight:600}
+.scChip .opBtn:hover{background:rgba(255,255,255,.12);opacity:1}
+.scChip b{font-weight:600;font-variant-numeric:tabular-nums}
+.scChip input{width:34px;height:100%;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:center;outline:none;font-variant-numeric:tabular-nums;padding:0}
+.scChip input:focus{background:rgba(255,255,255,.10);border-radius:7px}
+.scChip .x{color:var(--muted2);cursor:pointer;padding:0 1px;font-size:10px;transition:color .14s}
+.scChip .x:hover{color:var(--text)}
+.scChip.add{color:var(--muted);background:transparent;border:1px dashed #48484a;cursor:pointer}
+.scChip.add:hover{color:var(--text);border-color:#636366}
+.scChip.clr{color:var(--muted2);background:transparent;cursor:pointer;padding:0 6px;font-size:10px}
+.scChip.clr:hover{color:var(--text)}
+
+.scSum{display:flex;align-items:center;gap:6px;margin-top:9px;padding-top:8px;border-top:1px solid #2b2b2e;flex:none;font-size:11px;color:var(--muted)}
+.scSum b{font-size:15px;color:var(--text);font-weight:650;font-variant-numeric:tabular-nums;line-height:1}
+.scSum .took{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:var(--muted2);font-variant-numeric:tabular-nums}
+.scSum select{background:var(--panel2);color:#d1d1d6;border:0;border-radius:999px;padding:3px 7px;font-size:11px;outline:none}
+#scSortDir{width:21px;height:21px;padding:0;border-radius:50%;background:var(--panel2);color:#d1d1d6;font-size:11px;line-height:21px;text-align:center;cursor:pointer}
+#scSortDir:hover{background:#424245;color:#fff}
+
+.scList{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#48484a transparent;outline:none}
+.scList.empty{display:grid;place-items:center}
+.scList:focus-visible{box-shadow:inset 0 0 0 1px #3a3a3c;border-radius:12px}
+.scHeadRow{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px 32px;gap:6px;padding:4px 7px 5px;font-size:10px;color:var(--muted2);position:sticky;top:0;background:var(--panel);z-index:1}
+.scRow{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px 32px;gap:6px;align-items:center;padding:6px 7px;border-radius:10px;cursor:pointer;transition:background .12s}
+.scRow:hover{background:#2b2b2e}
+.scRow.on{background:#343439;box-shadow:inset 3px 0 0 var(--blue)}
+.scRow.on .scName{color:#fff;font-weight:600}
+.scRow.on .scName i{color:var(--muted)}
+.scName{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scName i{font-style:normal;color:var(--muted2);font-size:10px;margin-left:5px;font-variant-numeric:tabular-nums}
+.scAgo{font-size:10px;color:var(--muted);text-align:right;white-space:nowrap}
+.scPct,.scScore{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.scEmpty{display:flex;flex-direction:column;align-items:center;gap:9px;padding:22px 10px;text-align:center}
+.scEmpty p{margin:0;font-size:11px;color:var(--muted);line-height:1.7;max-width:280px}
+.scEmpty p.scSub{font-size:10px;color:var(--muted2);margin-top:-3px}
+.scEmpty p.scWhy{font-size:10px;color:var(--muted2);line-height:1.65;max-width:270px;margin-top:2px;opacity:.85}
+.scEmpty .scPresets{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.scEmpty .scPresets span{font-size:11px;color:#d1d1d6;background:var(--panel2);border-radius:999px;padding:5px 10px;cursor:pointer;transition:background .15s}
+.scEmpty .scPresets span:hover{background:#424245;color:#fff}
+.scEmpty .scPresets span[data-relax]{color:#9fc7ff;background:rgba(10,132,255,.14)}
+.scEmpty .scPresets span[data-relax]:hover{background:rgba(10,132,255,.24);color:#fff}
+.scHint{margin-top:5px;padding:0 5px;font-size:10px;color:var(--muted2);line-height:1.55;flex:none;min-height:15px}
+.scHint.warn{color:var(--orange)}
+.scSkel{height:26px;border-radius:10px;background:linear-gradient(90deg,#242426,#2c2c2e,#242426);background-size:200% 100%;animation:scShimmer 1.2s infinite linear;margin-bottom:5px}
+@keyframes scShimmer{from{background-position:0 0}to{background-position:-200% 0}}
+
+/* 条件选择菜单：点「＋ 加条件」时贴着按钮展开，支持搜索与副图分类筛选 */
+.scMenu{position:absolute;z-index:30;left:8px;right:8px;top:110px;background:#262629;border:1px solid #38383c;border-radius:14px;padding:0;box-shadow:0 16px 38px #000b;display:none;flex-direction:column;overflow:hidden}
+.scMenu.on{display:flex}
+.scMenuTop{flex:none;padding:8px 8px 6px;background:#2c2c30;border-bottom:1px solid #38383c;display:flex;flex-direction:column;gap:6px}
+.scMenuSearch{width:100%;height:28px;border:1px solid #3a3a3f;border-radius:9px;background:#1c1c1e;padding:0 9px;color:var(--text);font-size:11px;outline:none}
+.scMenuSearch:focus{border-color:var(--blue)}
+.scMenuTabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.scMenuTabs::-webkit-scrollbar{display:none}
+.scMenuTab{flex:none;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);font-size:10px;cursor:pointer;white-space:nowrap}
+.scMenuTab.on{background:var(--blue);color:#fff;font-weight:600}
+.scMenuBody{flex:1 1 auto;min-height:0;overflow:auto;padding:5px 6px 6px;scrollbar-width:thin}
+.scMenuBody div.mi{display:flex;align-items:center;gap:5px;padding:6px 9px;border-radius:8px;font-size:11.5px;color:#e5e5ea;cursor:pointer}
+.scMenuBody div.mi .lbl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scMenuBody div.mi .sub{font-size:9.5px;color:var(--muted2);margin-left:4px}
+.scMenuBody div.mi .n{flex:none;font-size:11px;color:var(--muted2);font-variant-numeric:tabular-nums;min-width:24px;text-align:right}
+.scMenuBody div.mi.rare .n{color:var(--orange);font-weight:600}
+.scMenuBody div.mi.zero{opacity:.45}
+.scMenuBody .tagslot{flex:none;width:34px;display:flex;justify-content:flex-end}
+.scMenuBody .tag{flex:none;font-style:normal;font-size:9px;color:var(--orange);background:rgba(255,159,10,.14);border-radius:999px;padding:1px 5px;line-height:1.5}
+.scMenuBody div.mi:hover{background:#3a3a3e}
+.scMenuBody .grp{display:flex;align-items:baseline;justify-content:space-between;padding:7px 9px 3px;font-size:10px;color:var(--muted2);cursor:default}
+.scMenuBody .grp i{font-style:normal;font-size:9px;opacity:.75}
+.scMenuBody .grp:hover{background:transparent}
+.scWinMenu{position:absolute;z-index:31;background:#2c2c30;border:1px solid #3a3a3f;border-radius:12px;padding:5px;box-shadow:0 12px 30px #000b;display:flex;flex-direction:column;gap:2px;min-width:136px}
+.scWinMenu div{padding:6px 10px;border-radius:8px;font-size:11.5px;color:#e5e5ea;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.scWinMenu div:hover{background:#3a3a3e}
+.scWinMenu div.on{color:var(--blue);font-weight:600}
+
+/* 换股时的顶部进度条：右侧已经不放「正在读取」，这一条是主图区唯一的加载反馈 */
+#chartPanel{position:relative}
+#chartPanel.is-loading::after{content:'';position:absolute;z-index:9;left:0;top:0;height:2px;width:38%;border-radius:0 2px 2px 0;background:var(--blue);animation:chartLoading 1.15s infinite ease-in-out;pointer-events:none}
+@keyframes chartLoading{0%{left:-38%;width:38%}55%{left:100%;width:52%}100%{left:100%;width:38%}}
+
+/* ============================================================
+ * 手机版专用覆盖（chip_lab_mobile）
+ * 单列铺满 / 大圆角卡片 / 4pt 网格 / 纯色无渐变无描边 / 语义色沿用 Apple 系统色。
+ * 放在文件最末尾，覆盖前面桌面版与 @media 的规则。
+ * ============================================================ */
+html{-webkit-text-size-adjust:100%}
+body{height:100vh;overflow:auto;padding:4px;-webkit-overflow-scrolling:touch}
+/* 宽屏预览时限宽居中，模拟手机视口；真机上天然铺满 */
+#app{height:auto;min-height:calc(100vh - 8px);max-width:520px;margin:0 auto;gap:4px;padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+html.is-embed #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.panel{border-radius:20px;background:var(--panel)}
+
+/* --- 顶栏已移除：股票名在结论卡里，收藏按钮也移进结论卡右上角 --- */
+#top{display:none}
+#favBtn{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:17px;background:var(--panel2);color:var(--muted);font-size:20px;line-height:1;transition:background .15s,color .15s,transform .12s}
+#favBtn.on{color:var(--yellow)}
+#favBtn:hover{background:#3a3a3c;color:var(--yellow)}
+#favBtn:active{transform:scale(.88)}
+
+/* --- 主工作区：单列 --- */
+#workspace{display:flex;flex-direction:column;gap:4px}
+/* 图表卡：给足高度让「主图 + 四个副图」都有形状可读，同时保持紧凑少滚动 */
+#chartPanel{height:max(860px,calc(100dvh * 1.12));min-height:860px;max-height:1060px;border-radius:20px;background:var(--panel)}
+#cv{touch-action:pan-y}
+/* 工具条固定一行：主图口径下拉 + 周期下拉 + 筹码开关 + 说明书。
+   所有控件统一 30px 高度，视觉基线完全对齐。 */
+#chartHead{flex:none;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:10px 18px 6px;min-height:0}
+#chartHead .chRow{display:flex;align-items:center;gap:6px;min-width:0}
+#chartHead .groupLabel{display:none}
+#chartHead .pill{height:30px;padding:0 12px;border-radius:15px;font-size:12px;font-weight:600;flex:none;color:#c7c7cc}
+#chartHead .pill.on{color:#fff}
+#chartHead .pill:active{transform:scale(.96)}
+
+/* --- 自定义下拉：主图口径 / K 线周期 ---
+   触发器是一枚带箭头的胶囊，菜单贴在下方浮起；选中项用蓝色药丸，
+   其余项 hover / active 都有明确反馈。菜单用 hidden 属性控制，收起时彻底让出点击。 */
+.mSelect{position:relative;flex:none}
+.mSelectBtn{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 13px;border-radius:15px;background:var(--panel2);color:#f2f2f7;font-size:12px;font-weight:650;letter-spacing:.1px;white-space:nowrap;transition:background .16s,color .16s,transform .12s}
+.mSelectBtn:hover{background:#3a3a3c}
+.mSelectBtn:active{background:#48484a;transform:scale(.97)}
+.mSelectVal{line-height:1}
+.mSelChevron{flex:none;color:#8e8e93;transition:transform .2s cubic-bezier(.2,.8,.2,1),color .2s}
+.mSelect.open .mSelChevron{transform:rotate(180deg);color:var(--blue)}
+.mSelect.open .mSelectBtn{background:#3a3a3c}
+.mSelectMenu{position:absolute;top:calc(100% + 7px);left:0;z-index:70;display:flex;flex-direction:column;gap:2px;min-width:100%;padding:5px;border-radius:14px;background:#2c2c2e;box-shadow:none;animation:mSelIn .16s cubic-bezier(.2,.8,.2,1)}
+.mSelectMenu[hidden]{display:none}
+@keyframes mSelIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.mSelectMenu .pill{height:34px;padding:0 11px;border-radius:10px;font-size:12px;font-weight:600;color:#d1d1d6;text-align:left;white-space:nowrap;transition:background .13s,color .13s}
+.mSelectMenu .pill:hover{background:#3a3a3c}
+.mSelectMenu .pill:active{transform:none;background:#48484a}
+.mSelectMenu .pill.on,.mSelectMenu .pill.on:hover,.mSelectMenu .pill.on:active{background:var(--blue);color:#fff}
+#helpBtn{width:30px;height:30px;flex:none;margin-left:0;border-radius:15px;background:var(--panel2);color:var(--muted);font-size:12px;font-weight:600;line-height:30px;text-align:center}
+#helpBtn:hover{background:#3a3a3c;color:var(--text)}
+#helpBtn:active{background:#48484a;transform:scale(.96)}
+/* 筹码开关：靠右，把「筹码 开/关」做成一枚胶囊 */
+.chip-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.chip-toggle b{min-width:14px;font-size:10.5px;font-weight:700;color:var(--muted2);text-align:center}
+.chip-toggle.on b{color:#fff}
+
+/* --- 置顶结论卡：股票名 + 结论 + 评分（首屏核心），收藏按钮在右上角 --- */
+#heroCard{position:relative;padding:18px 18px 18px;border-radius:20px;background:var(--panel)}
+/* 让位给右上角星标的只有标题行；评分区（数字 / 分歧标签 / 刻度条）必须铺满整张卡，
+   之前整块 body 都缩 40px，评分条和「多空分歧」右边空出一大截。 */
+.heroTop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:42px}
+.heroStock{min-width:0}
+.heroName{font-size:21px;font-weight:700;letter-spacing:-.4px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.heroCode{font-size:11px;color:var(--muted2);margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.heroStance{flex:none;font-size:11px;font-weight:600;letter-spacing:.2px;padding:5px 11px;border-radius:999px;background:var(--panel2);color:#c7c7cc}
+.heroAct{font-size:29px;font-weight:800;letter-spacing:-.8px;line-height:1.15;margin-top:14px}
+.heroHeadline{font-size:12.5px;color:#c7c7cc;line-height:1.5;margin-top:6px;letter-spacing:.1px}
+.heroScoreRow{display:flex;align-items:flex-end;gap:12px;margin-top:14px}
+.heroScore{display:flex;align-items:baseline;gap:4px}
+.heroScore strong{font-size:34px;line-height:1;font-weight:800;letter-spacing:-1.2px;font-variant-numeric:tabular-nums}
+.heroScore span{font-size:11px;color:var(--muted);letter-spacing:.2px}
+.heroScoreMeta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-left:auto;padding-bottom:2px}
+.heroScoreMeta b{font-size:11px;font-weight:650;color:#c7c7cc}
+.heroScoreMeta span{font-size:10px;color:var(--muted2);font-variant-numeric:tabular-nums}
+#heroCard .scoreMeter{margin-top:10px}
+#heroCard .scoreMeter>b{box-shadow:0 0 0 2px var(--panel)}
+.heroVotes{display:flex;justify-content:space-between;gap:8px;margin-top:9px;font-size:10.5px;color:#b8b8bd}
+.heroVotes span:last-child{color:var(--muted2);white-space:nowrap}
+.heroProv{margin-top:10px;font-size:10.5px;color:var(--orange);background:rgba(255,159,10,.12);border-radius:10px;padding:7px 10px}
+
+/* 侧栏只剩一个隐藏容器，底部 58px 的「悬浮件留白」会把页面撑出一条黑边 */
+#side{padding:0;gap:0}
+/* --- 详细数据按需求不在前端展示：折叠按钮与折叠区全部隐藏 --- */
+#detailToggle{display:none}
+#detail{display:none}
+/* --- 展开详细数据按钮：整宽胶囊，紧跟在结论卡下面（保留样式以防旧代码引用） --- */
+#detailToggle{display:none;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:14px;background:var(--panel2);color:#c7c7cc;font-size:13px;font-weight:600;transition:background .15s,color .15s,transform .12s}
+#detailToggle:hover{background:#3a3a3c;color:#fff}
+#detailToggle:active{background:#48484a;transform:scale(.99)}
+#detailToggle[aria-expanded="true"]{color:var(--blue)}
+.dtArrow{font-size:14px;line-height:1;color:var(--muted2);transition:transform .2s}
+#detailToggle[aria-expanded="true"] .dtArrow{color:var(--blue)}
+#detail{gap:8px}
+#detail .card{border-radius:20px;padding:16px;background:var(--panel)}
+/* 详细卡里的三格价位在窄屏会被截断（如「站稳 27.00 / …」），改为更宽的排列 */
+.planGrid{grid-template-columns:1fr 1fr;gap:7px}
+.planGrid>div:first-child{grid-column:1 / -1}
+.planGrid b{white-space:normal;font-size:13px}
+#res .note{font-size:10.5px}
+
+/* --- 搜索 / 自选：与 radar_split_mobile 保持完全一致的贴底浮层与卡片规范 --- */
+#searchDock,#favDock{position:fixed;z-index:60;bottom:0;display:block;pointer-events:none}
+#searchDock{left:0;right:0;max-width:560px;margin:0 auto;padding:8px 4px max(10px,env(safe-area-inset-bottom,0px))}
+#favDock{left:16px;right:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:59;align-items:flex-start}
+#searchBox{position:relative;z-index:1;display:flex;flex-direction:column;gap:8px;width:100%;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:auto}
+#searchBox[hidden]{display:none}
+#searchBox .searchField{order:2;position:relative;display:flex;width:100%;min-width:0;border-radius:999px;overflow:hidden}
+#searchBox .searchIcon{position:absolute;left:18px;top:50%;transform:translateY(-50%);color:rgba(235,235,245,.62);pointer-events:none;z-index:1}
+#searchBox #dd{order:1}
+#q{width:100%;height:52px;border:0;outline:none;box-shadow:none;border-radius:999px;background:rgba(68,68,74,.68);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);padding:0 20px 0 46px;font-size:16px;color:#fff;transition:background .16s}
+#q:focus{border:0;outline:none;box-shadow:none;background:rgba(68,68,74,.76)}
+#q::placeholder{color:rgba(235,235,245,.32)}
+/* 候选 / 最近查询列表：与 radar_split_mobile .wl-suggest 一致（#2c2c2e、20px 圆角、6px 内距） */
+#dd{position:relative;top:auto;left:auto;width:100%;max-height:44vh;padding:6px;overflow-y:auto;background:var(--panel2);border:0;border-radius:20px;box-shadow:none;overscroll-behavior:contain}
+#dd:empty{display:none}
+#dd .ddHead{padding:6px 14px 4px;color:rgba(235,235,245,.62);font-size:11px;font-weight:600;letter-spacing:.2px}
+#dd div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;transition:background-color .16s}
+#dd div.active,#dd div:hover,#dd div:active{background:var(--panel3)}
+#dd .ddName{font-size:15px;font-weight:600;color:#fff}
+#dd .ddCode{font-size:12px;color:rgba(235,235,245,.62)}
+#dd .ddNote{padding:12px 14px;font-size:12px;line-height:1.5;color:rgba(235,235,245,.32);justify-content:center}
+
+/* --- 自选面板：与 radar_split_mobile 分组/联想卡片规范一致（#2c2c2e、20px 圆角、无描边、无虚化） --- */
+#favCard{width:min(280px,calc(100vw - 16px));max-height:calc(100dvh - 140px);display:flex;flex-direction:column;overflow:hidden;padding:6px;background:var(--panel2);border:0;border-radius:20px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:auto}
+#favCard .favList{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;gap:2px}
+#favCard .cardHead{flex:none;padding:8px 10px 6px;margin-bottom:2px}
+#favCard .favRow{padding:12px 14px;border-radius:14px}
+#favCard .favRow:hover,#favCard .favRow:focus-visible,#favCard .favRow.on{background:var(--panel3)}
+
+/* --- 右下角悬浮操作栈：收藏在上、搜索在最下面 ---
+   与 radar_split_mobile 底部「+」按钮统一：极简磨砂玻璃态（rgba(68,68,74,.52)、无描边、无投影、52×52 圆形）。 */
+#fabStack{position:fixed;right:calc(4px + env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));z-index:50;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:auto;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .24s ease}
+html.is-embed #fabStack{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+html.is-embed.kline-active #fabStack{transform:translateX(0);opacity:1;pointer-events:auto}
+/* 任一浮层打开时按钮栈平滑淡出，避免和贴底面板抢位置 */
+body.sheetOpen #fabStack,html.is-embed.kline-active body.sheetOpen #fabStack{opacity:0;pointer-events:none}
+#fabStack.away,html.is-embed.kline-active #fabStack.away{transform:translateX(84px);opacity:0;pointer-events:none}
+#fabStack button{flex:none;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(68,68,74,.52);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:none;transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s,color .16s}
+#fabStack button:active{transform:scale(.88)}
+#favFab{position:relative;width:52px;height:52px;color:rgba(255,255,255,.78);font-size:20px;line-height:1}
+#favFab:not(.empty){color:#ffd60a}
+#favFab[aria-expanded="true"]{background:rgba(88,88,96,.68);color:#ffd60a}
+/* 自选数量角标：右上角显示只数，蓝底白字，深色描边让它在图表上不糊 */
+#favFab i{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--blue);color:#fff;border:2px solid #1c1c1e;font-size:9px;font-style:normal;font-weight:700;line-height:13px;text-align:center;font-variant-numeric:tabular-nums}
+#favFab.empty i{display:none}
+/* 搜索：线性放大镜 + 极简磨砂玻璃圆底，尺寸与图标颜色对齐 radar_split_mobile 的「+」按钮 */
+#searchFab{width:52px;height:52px;color:#FFFFFF}
+#searchFab:hover{background:rgba(88,88,96,.64);color:#FFFFFF}
+#searchFab[aria-expanded="true"]{background:var(--blue);color:#FFFFFF}
+
+/* --- 浮层打开时的遮罩：与 radar_split_mobile 一致，纯半透明暗底不做虚化 --- */
+#app::after{content:'';position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .2s ease}
+body.sheetOpen #app::after{opacity:1}
+
+
+/* --- 加载中：无嵌套矩形，马里奥 0%→100% 跳跃越障进度动画 --- */
+.marioLoader{margin-top:14px}
+.marioStage{position:relative;height:62px;overflow:hidden}
+.marioGround{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.1)}
+.marioProg{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--blue);animation:marioProg 2.6s linear infinite}
+.marioObs{position:absolute;bottom:2px;image-rendering:pixelated}
+.marioMush{left:26%;width:16px;height:16px;animation:marioMush 2.6s steps(1,end) infinite}
+.marioPipeWrap{left:54%;width:22px;height:32px}
+.marioPipe{position:absolute;left:2px;bottom:0;width:18px;height:18px;image-rendering:pixelated}
+.marioPlant{position:absolute;left:3px;bottom:14px;width:16px;height:16px;image-rendering:pixelated;animation:marioPlant 1.1s ease-in-out infinite}
+.marioBlock{left:80%;bottom:26px;width:16px;height:16px;animation:marioBump 2.6s ease-out infinite}
+.marioCoin{position:absolute;left:80%;bottom:44px;width:12px;height:12px;margin-left:2px;image-rendering:pixelated;opacity:0;animation:marioCoin 2.6s ease-out infinite}
+.marioRunner{position:absolute;left:0;bottom:2px;width:24px;height:24px;animation:marioX 2.6s linear infinite}
+.marioJump{width:24px;height:24px;animation:marioY 2.6s ease-in-out infinite}
+.marioSprite{width:24px;height:24px;image-rendering:pixelated}
+.marioSprite .poseA{animation:marioPoseA .22s steps(1,end) infinite}
+.marioSprite .poseB{animation:marioPoseB .22s steps(1,end) infinite}
+.marioStatus{margin-top:8px;font-size:12px;color:#98989f}
+@keyframes marioProg{0%{width:0%}100%{width:100%}}
+@keyframes marioX{0%{left:0%}92%{left:calc(100% - 24px);opacity:1}100%{left:calc(100% - 24px);opacity:0}}
+@keyframes marioY{
+  0%,18%{transform:translateY(0)}
+  25%{transform:translateY(-14px)}
+  33%,44%{transform:translateY(0)}
+  54%{transform:translateY(-32px)}
+  64%,73%{transform:translateY(0)}
+  80%{transform:translateY(-20px)}
+  88%,100%{transform:translateY(0)}
+}
+@keyframes marioPlant{0%,100%{transform:translateY(2px)}50%{transform:translateY(-4px)}}
+@keyframes marioMush{0%,24%{opacity:1;transform:scale(1)}26%,100%{opacity:0;transform:scale(1.2)}}
+@keyframes marioBump{0%,79%,87%,100%{transform:translateY(0)}82%{transform:translateY(-4px)}}
+@keyframes marioCoin{0%,79%{opacity:0;transform:translateY(0)}82%{opacity:1;transform:translateY(-10px)}90%{opacity:0;transform:translateY(-16px)}100%{opacity:0}}
+@keyframes marioPoseA{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes marioPoseB{0%,49%{opacity:0}50%,100%{opacity:1}}

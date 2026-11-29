@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<title>股势信号灯</title>
+<!-- 图标：src/assets 下由设计提供的图标。logo.svg → 顶栏品牌位；favicon.png（由 logo.svg 生成） → 标签页；apple-touch-icon.png → iOS 主屏 -->
+<link rel="icon" type="image/png" href="src/assets/favicon.png?v=2">
+<link rel="apple-touch-icon" href="src/assets/apple-touch-icon.png">
+<!-- 行情与搜索都来自东方财富在线接口（日K / 资金流 / suggest 代码·名称·拼音联想）；本地只保留 localStorage 缓存与查询历史 -->
+<!-- 样式：01 基础 → 02 组件，顺序不可颠倒（后者含 @media 覆盖） -->
+<link rel="stylesheet" href="src/css/01-base.css">
+<link rel="stylesheet" href="src/css/02-components.css">
+<script>
+if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
+  document.documentElement.classList.add('is-embed');
+  window.addEventListener('message',function(e){
+    if(e&&e.data&&e.data.type==='kline-tab-active'){
+      document.documentElement.classList.toggle('kline-active',!!e.data.active);
+    }
+  });
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <main id="workspace">
+    <!-- 手机版首屏第一张卡：股票名 + 综合判断结论 + 评分 + 自选按钮。
+         顶栏已移除（与结论卡重复），收藏按钮移进本卡右上角。 -->
+    <section class="panel card" id="heroCard">
+      <div id="heroBody"></div>
+      <button id="favBtn" type="button" aria-pressed="false" aria-label="加入自选" title="加入自选">☆</button>
+    </section>
+    <section class="panel" id="chartPanel">
+      <!-- 图表工具条：主图模式 / 周期 / 筹码开关 / 说明书；视野通过双指缩放与单指滑动调整 -->
+      <div id="chartHead">
+        <!-- 主图口径 + K 线周期同一行；筹码开关 / 说明书靠右。
+             菜单容器仍保留 #gm / #gp 与 data-m / data-p，绘制与数据链路不变。 -->
+        <div class="chRow">
+          <div class="mSelect" id="modeSel">
+            <button class="mSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="切换主图口径">
+              <span class="mSelectVal" id="modeSelVal">慧眼</span>
+              <svg class="mSelChevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"/></svg>
+            </button>
+            <div class="mSelectMenu" id="gm" role="listbox" hidden>
+              <button class="pill on" data-m="huiyan" role="option" aria-selected="true" title="慧眼K线：多空变色 + 主力成本/生命线/牛熊线 + 信号">慧眼</button>
+              <button class="pill" data-m="simple" role="option" aria-selected="false" title="均线图：MA5/10/20/60">均线</button>
+              <button class="pill" data-m="bbi" role="option" aria-selected="false" title="布林波段叠加BBI：BBI(3,5,8,13) 白线 + 通道位置上穿阈值提示 B、回落进上轨提示 S">布林BBI</button>
+            </div>
+          </div>
+          <div class="mSelect" id="periodSel">
+            <button class="mSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="切换K线周期">
+              <span class="mSelectVal" id="periodSelVal">日K</span>
+              <svg class="mSelChevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"/></svg>
+            </button>
+            <div class="mSelectMenu" id="gp" role="listbox" hidden>
+              <button class="pill on" data-p="day" role="option" aria-selected="true">日K</button>
+              <button class="pill" data-p="m5" role="option" aria-selected="false">5分</button>
+              <button class="pill" data-p="m15" role="option" aria-selected="false">15分</button>
+              <button class="pill" data-p="m30" role="option" aria-selected="false">30分</button>
+              <button class="pill" data-p="m60" role="option" aria-selected="false">60分</button>
+            </div>
+          </div>
+          <button id="chipToggle" class="pill chip-toggle" type="button" aria-pressed="false" title="显示 / 隐藏估算筹码分布">筹码<b>关</b></button>
+          <button id="helpBtn" type="button" aria-label="副图说明书" title="副图说明书">?</button>
+        </div>
+      </div>
+      <!-- 四个副图全部常驻显示（切换会丢掉「五个维度一起看」的价值）。
+           手机版按「主图 + 四副图」重新分配高度与字号，不是把桌面版整体缩小。 -->
+      <canvas id="cv"></canvas>
+    </section>
+    <aside id="side">
+      <!-- 需求：详细数据不在前端显示。折叠区整体移除，仅保留隐藏容器避免旧代码空指针。 -->
+      <div id="detail" hidden>
+        <section class="panel card" id="stageCard"></section>
+        <section class="panel card" id="flowCard"><div class="cardHead"><h2>资金流向 · 东方财富</h2><span class="badge">连接中</span></div><div class="note">正在读取历史资金流数据…</div></section>
+        <section class="panel card" id="indicatorCard"><div class="cardHead"><h2>通达信综合指标</h2><span class="badge">等待行情</span></div><div class="note">读取日 K 后计算原公式。</div></section>
+        <section class="panel card" id="ev"></section>
+        <section class="panel card" id="lib"></section>
+        <section class="panel card" id="res"></section>
+      </div>
+    </aside>
+  </main>
+  <!-- 右下角悬浮操作栈：收藏在上、搜索在最下面（主操作色）。
+       两个浮层面板（#searchDock / #favDock）贴在它们上方，打开时按钮栈自动让位。 -->
+  <div id="fabStack">
+    <button id="favFab" type="button" aria-expanded="false" aria-controls="favCard" title="展开自选" aria-label="展开自选"><span>★</span><i id="favCount">0</i></button>
+    <button id="searchFab" type="button" aria-expanded="false" aria-controls="searchBox" aria-label="搜索股票" title="搜索股票">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.7" cy="10.7" r="6.3" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M15.3 15.3 20.3 20.3" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <!-- 手机版搜索：右下角圆形悬浮按钮，点击后才展开搜索框，选完股自动收回 -->
+  <!-- 搜索 / 自选面板都是贴底的浮层（入口按钮在图表工具栏里），
+       顺序刻意是「候选在上、输入框贴底」：键盘弹出时输入框就在拇指下方。 -->
+  <div id="searchDock">
+    <div class="search" id="searchBox" hidden>
+      <div id="dd"></div>
+      <div class="searchField">
+        <svg class="searchIcon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" placeholder="代码 / 名称 / 拼音" title="支持 6 位代码、股票名称、拼音首字母，例如 600779、水井坊、sjf" autocomplete="off" enterkeyhint="search">
+      </div>
+    </div>
+  </div>
+  <div id="favDock">
+    <section class="panel card" id="favCard" hidden></section>
+  </div>
+</div>
+
+<!-- 副图说明书（保持 DOM 在脚本之前解析） -->
+<div id="helpMask"><div id="helpBox" role="dialog" aria-modal="true" aria-label="使用说明书">
+  <div id="helpHead"><h2>使用说明书 · 主图 / 波段信号灯 / MACD / 量能 / BOLL</h2><button id="helpClose" type="button" aria-label="关闭">✕</button></div>
+  <div id="helpBody">
+    <div class="guideIntro"><b>先看形状，再读结论。</b> 这套工具把主图趋势、波段信号灯、MACD、成交量和 BOLL 五个维度放在一起。波段信号灯保留原版融合式设计：评分曲线、KDJ 红绿色带、90/50/10 参考线画在同一张图里；主升共振与真底反转不再插进评分区，而是集中到底部事件带最上面一行。零轴以上显示正向评分与 KDJ 位置，零轴以下显示负向卖出压力评分；KDJ 色带只表达 K、D 的相对位置，不是另一份评分。红绿一律取主图的涨跌色（#ff453a / #30d158），五张图语义一致。任何单一信号都不是自动买卖指令。</div>
+
+    <h3>一、信号符号图例 · 形状就是等级</h3>
+    <div class="guideLegendGrid">
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="mainRise"></i></span><div class="guideLegendText"><b>主升共振 · 最高级别</b><p>黄色钻石，画在事件带最上面的「信号」行。趋势多头、平台突破/KDJ/正向评分共振、MACD 零上动能加速、放量阳线同时满足。BOLL 张口另行观察，不是原公式的必要条件。不是单一指标触发。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="macdStrong"></i></span><div class="guideLegendText"><b>MACD 强势金叉</b><p>金色五角星。水上金叉之外，还必须有 MA60 多头结构、波段评分≥62、KDJ 多头与零上柱体继续加速。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="macdGold"></i></span><div class="guideLegendText"><b>MACD 普通水上金叉</b><p>金色菱形。DIFF 在零轴上方上穿 DEA，代表趋势内动能转强；但没有通过全部强势条件，所以不升级为星形。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="macdWater"></i></span><div class="guideLegendText"><b>MACD 水下金叉</b><p>青色正三角。DIFF 在零轴下方上穿 DEA，更接近超跌反弹信号，不能直接理解为中期趋势反转。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="macdDeath"></i></span><div class="guideLegendText"><b>MACD 死叉</b><p>绿色小骷髅。DIFF 下穿 DEA，代表短期动能转弱；如果同时出现零下青柱延长，需重视下行压力。骷髅比三角更「像警告」，在密集柱体里也更容易一眼扫到。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="macdTwice"></i></span><div class="guideLegendText"><b>水下二次金叉</b><p>洋红菱形。DEA 仍在零轴下方，本轮第二次 DIFF 上穿 DEA；稀缺度较高，但级别仍低于水上强势金叉。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="diverge"></i></span><div class="guideLegendText"><b>MACD 底背离</b><p>黄色空心圆。价格波段低点更低，但 DIFF 波段低点抬高，表示下跌动能可能减弱；必须等待价格确认。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="res1"></i></span><div class="guideLegendText"><b>波段副图共振</b><p>青色六边形。平台突破、KDJ 多头、正向买入评分达到 62 且阶段底部未过热，属于主升共振的前置条件。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="trueBottom"></i></span><div class="guideLegendText"><b>真底反转 · 派生信号</b><p>紫色圆点，和主升共振同在「信号」行。近 6 日出现 WR 超界或阶段底部低于 15；近 2 日 KDJ 金叉且买入评分≥68或上行条件分≥75；同时零下 MACD 拐头、放量阳线涨幅超过 1.5%。这是原模型中的派生共振条件。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="gold"></i></span><div class="guideLegendText"><b>KDJ 金叉 / 死叉</b><p>红色正三角表示 K 上穿 D；绿色倒三角表示 D 上穿 K。它们只描述短周期摆动方向，不单独代表买点或卖点。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="brk"></i></span><div class="guideLegendText"><b>平台突破</b><p>白色方块。收盘价突破前 20 根 K 线高点且涨幅超过 2%；没有量能和趋势配合时，仍可能是假突破。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="strike"></i></span><div class="guideLegendText"><b>阶段底部出击</b><p>红色正三角。阶段底部指标上穿 0，表示从警戒区走出；增强出击会叠加紫色菱形，代表同时放量且 MA5 在 MA10 上方。</p></div></div>
+      <div class="guideLegendItem"><span class="guideLegendGlyph"><i data-glyph="buy"></i></span><div class="guideLegendText"><b>BOLL 买入 / 卖出提示</b><p>红色正三角为买入类轨道事件，绿色倒三角为卖出类轨道事件；大三角代表事件权重更高。它们与 MACD 金叉是不同体系。</p></div></div>
+    </div>
+
+    <h3>二、主图三套口径 · 慧眼K线 / 均线图 / 布林BBI</h3>
+    <div class="guideNote">工具栏最左边的「主图」可以在<b>慧眼</b>、<b>均线</b>、<b>布林BBI</b>之间切换：慧眼是通达信主图指标的复刻（多空变色 + 主力成本 / 生命线 / 牛熊线 + 信号文字）；均线是原来的 MA5/10/20/60 图；布林BBI是「布林波段叠加BBI」主图指标的复刻（白色 BBI 线 + B / S 提示）。切换只是换画法，不重新取数，副图与右侧结论都不受影响，选择会记住。</div>
+    <table class="guideMiniTable">
+      <tr><td>K 线三态</td><td>涨停＝整根紫色（实体与上下影线同色）；主力牛线在买卖线上方＝红；在下方＝青。<b>阳线（收≥开）画实心、阴线画空心</b>，空腔是真留白 —— 上下影线到实体边缘就停，不会有一根线穿过中间的矩形；均线口径同一套读法。</td></tr>
+      <tr><td>主力成本线 · 黄粗</td><td>(3C+L+O+H)/6 的 20 日加权均值（权重 20→1，分母 210，原公式跳过 REF(MID,19)）。它上穿/下穿两日均值的买卖线，就是多空的切换点。</td></tr>
+      <tr><td>资金生命线 · 红细</td><td>主力成本线的 5 日均值。价格在黄线之上、红线同步抬升，说明短期资金还在，回踩容易止住。</td></tr>
+      <tr><td>牛线 · 蓝粗</td><td>21 日「最低收盘 ×1.1」：把近月的最低点抬高 10%。它一路上移，说明底部在抬升；价格站上它，说明近一月买入的人普遍浮盈。</td></tr>
+      <tr><td>熊线 · 绿粗</td><td>21 日「最高收盘 ×0.9」：把近月的最高点往下留 10%。两条线的相对顺序才是重点：熊线翻到牛线之上＝区间向上扩张（强势），牛线跌到熊线之下＝区间收敛（风险）。</td></tr>
+      <tr><td>买卖箭头</td><td>红上三角＝主力成本线上穿买卖线（画在最低价下方）；绿下三角＝下穿（画在最高价上方）。它只描述这条主线的拐点，不等于全系统买点。</td></tr>
+      <tr><td>信号标注</td><td>原公式有 14 类提示，主图上只默认显示 <b>3 类决策级信号：买入 / 满仓进场 / 清仓</b>（原「需要清仓」并入「清仓」，动作相同，没必要分成两个词）。标签固定在主图顶部的两条轨道上，横向对齐自己的 K 线，并用虚线连回 K 线上的空心定位点 —— 标签不会在价格区里漂移，K 线也不会被文字压住。标签不写日期，顶部读数行已经给了时间。<br>其余信号（反弹 / 留1成仓 / 半仓 / 减7成 / 加7成 / 逢高出局·卖 / 等待主升 / 满仓持股 / 开始大涨 / 量价齐升 / 主力线金叉死叉 / 20日最高量）平时只保留同色空心圆点，<b>鼠标划过那根 K 线才展开当天全部信号名</b>。<br>轨道空间有限时以光标为准：<b>当前划过的那条永远优先</b>（就地占位并高亮，白字 + 同色底），只有被它实际压住的默认标签才暂时隐藏，鼠标移开立刻恢复；远处标签的位置与数量都不受悬停影响（隐藏只发生在真正重叠的地方，没有「总数上限」这种规则）。</td></tr>
+      <tr><td>20 日最高量</td><td>最新一根成交量创 20 日新高时，在 K 线下方标注。原公式用 DYNAINFO 只在实时那根触发，所以历史 K 线上本来就不显示。</td></tr>
+      <tr><td>布林BBI · 白线</td><td>BBI＝(MA3+MA5+MA8+MA13)/4，四条短均线的平均，比单条均线更钝、更少假拐点。价格在它上方＝短线偏强。不足 13 根时不画（不从 0 起笔）。</td></tr>
+      <tr><td>布林BBI · B（黄）</td><td>布林通道位置 <b>BOLLB=(收−下轨)/(上轨−下轨)</b> 自下向上穿过阈值 <b>WIDTH=0.6×(上轨−下轨)/中轨</b>。这里严格按通达信 <b>STD(C,20)</b> 估算标准差计算，不复用副图 BOLL 的总体标准差。位置从通道底部回到阈值之上，黄色 B 锚定在最低价约 2% 下方；图例显示「位置」与「阈值」。</td></tr>
+      <tr><td>布林BBI · S（绿）</td><td>前一根 BOLLB&gt;1（收在上轨之外）、当前 BOLLB&lt;1（回到轨内）＝冲高回落，绿色 S 画在最高价上方。它与 B 是一对方向相反的通道位置事件，不是完整的买卖系统。</td></tr>
+      <tr><td>时点口径</td><td>MA / STD / 上穿判断只使用当日及之前的收盘价，<b>没有未来函数</b>。最后一根会使用数据源返回的当前周期最新 K 线计算；当前版本不会逐笔自动轮询，盘中需要点击右上角刷新后才会重新计算（14:57 的自动请求仅服务于当日信号存档锁定），刷新频率受行情接口限制。</td></tr>
+    </table>
+    <div class="guideNote">⚠️ ZIG 折线是「事后确认」：一个拐点要等价格反向走够 5% / 10% / 20% 才成立，所以历史标签天然带一点点「事后」信息，只能用来理解结构，<b>不要拿它统计胜率或做回测</b>。跌幅很深、反弹始终不够 5%（或 10%/20%）的长单边段，最后一腿会把<b>段内最低/最高点</b>当作临时拐点。另外涨停全紫只在日线生效（与原公式 PERIOD=5 的限制一致），分钟图里没有这一态。</div>
+    <div class="guideNote">🔒 <b>信号存档（已给出的结论不会被抹掉）</b>：ZIG 用最新价重算时，前几天明明显示过的信号可能因为「又创了新低」而整体消失——通达信也是这样，但对看盘的人等于事后改口。所以这里多了一层存档：<b>只要某个交易日的信号在收盘之后被算出来过，就写进本地存档，以后每次计算都取并集，只增不减</b>。<br>入档时机：早于今天的交易日一律入档；<b>当天那根</b>在 15:05 之前不入档（盘中随价格变化是正常的），收盘之后再加载就当场入档。<br>分钟周期不存档。存档可以随时在「数据源详情」里查看条数并清除（清除后按当前算法重算）。指标数值本身一个都没改，存档只影响标记的显示。</div>
+    <div class="guideNote">💾 <b>数据存在哪里</b>：行情缓存、自选、查询历史、信号存档默认都在浏览器里（localStorage）。用 <code>node server.js</code> 起服务、从 <code>http://127.0.0.1:8787/</code> 打开时，同一份数据会再写一遍到项目文件夹的 <code>data/store.json</code>，每次改动前留一份带时间戳的备份（<code>data/backup/</code>，保留最近 60 份）。这样浏览器清缓存、换浏览器、无痕窗口都动不了硬盘那份。<br>启动时两边对账：<b>信号存档取并集</b>（只增不减，谁都不会把对方的结论冲掉），其它键比时间戳，谁新用谁；行情缓存比数据本身的抓取时间。写入是「先写 .tmp 再整体替换」，不会出现写了一半的存档。<br>双击 index.html 打开（file://）时写不了项目文件夹，行为与以前完全一致 —— 这一层只是多一份更耐丢的副本，不影响任何既有功能。</div>
+
+    <h3>三、波段信号灯副图 · 一张图看懂三个信息层</h3>
+    <div class="guideKdj">
+      <div class="guideKdjPlot" aria-label="波段评分、KDJ色带和事件标记融合示意图">
+        <div class="guideKdjZone high" style="top:2%;height:10%;background:rgba(255,69,58,.10)"></div>
+        <div class="guideKdjZone low" style="top:53%;height:10%;background:rgba(100,210,255,.09)"></div>
+        <div class="guideKdjRef" style="top:10%;border-color:#ff7a6e"><span>90 · 逆顶线</span></div>
+        <div class="guideKdjRef" style="top:34%;border-top-style:solid;border-color:#9a9aa2"><span>50 · 中轴线</span></div>
+        <div class="guideKdjRef" style="top:58%;border-color:#64d2ff"><span>10 · 抄底线</span></div>
+        <div class="guideKdjRef" style="top:64%;border-top-style:solid;border-color:#85868d"><span>0 · 正负分界</span></div>
+        <div class="guideKdjRef" style="top:82%;border-color:#45464b"><span>-50 · 风险观察</span></div>
+        <svg viewBox="0 0 560 116" preserveAspectRatio="none" role="img" aria-label="KDJ红绿填充带、正负评分曲线与信号行标记">
+          <g opacity=".86">
+            <rect x="2" y="33" width="10" height="11" fill="#ff453a"/><rect x="24" y="28" width="10" height="13" fill="#ff453a"/><rect x="46" y="22" width="10" height="15" fill="#ff453a"/><rect x="68" y="25" width="10" height="12" fill="#30d158"/><rect x="90" y="18" width="10" height="16" fill="#ff453a"/><rect x="112" y="14" width="10" height="18" fill="#ff453a"/><rect x="134" y="20" width="10" height="12" fill="#30d158"/><rect x="156" y="26" width="10" height="14" fill="#30d158"/><rect x="178" y="31" width="10" height="12" fill="#30d158"/><rect x="200" y="37" width="10" height="13" fill="#30d158"/><rect x="222" y="34" width="10" height="12" fill="#ff453a"/><rect x="244" y="29" width="10" height="12" fill="#ff453a"/><rect x="266" y="23" width="10" height="14" fill="#ff453a"/><rect x="288" y="17" width="10" height="15" fill="#ff453a"/><rect x="310" y="21" width="10" height="13" fill="#30d158"/><rect x="332" y="27" width="10" height="12" fill="#30d158"/><rect x="354" y="34" width="10" height="14" fill="#30d158"/><rect x="376" y="40" width="10" height="13" fill="#30d158"/><rect x="398" y="36" width="10" height="12" fill="#ff453a"/><rect x="420" y="30" width="10" height="13" fill="#ff453a"/><rect x="442" y="24" width="10" height="13" fill="#ff453a"/><rect x="464" y="28" width="10" height="12" fill="#30d158"/><rect x="486" y="35" width="10" height="14" fill="#30d158"/><rect x="508" y="31" width="10" height="12" fill="#ff453a"/><rect x="530" y="26" width="10" height="12" fill="#ff453a"/><rect x="552" y="22" width="8" height="13" fill="#ff453a"/>
+          </g>
+          <path d="M0 56 L28 50 L56 43 L84 38 L112 31 L140 35 L168 44 L196 53 L224 48 L252 39 L280 31 L308 27 L336 33 L364 43 L392 50 L420 46 L448 38 L476 31 L504 37 L532 46 L560 51" fill="none" stroke="#ff453a" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+          <path d="M300 64 L326 72 L352 80 L378 91 L404 96 L430 88 L456 84 L482 94 L508 103 L534 96 L560 90" fill="none" stroke="#30d158" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          <path d="M0 64 H560" stroke="#85868D" stroke-width="1" stroke-dasharray="4 4" opacity=".7" vector-effect="non-scaling-stroke"/>
+          <path d="M296.2 3.5 L303.8 3.5 L306 7.9 L300 14.5 L294 7.9 Z" fill="#ffd60a"/>
+          <circle cx="430" cy="9" r="4.4" fill="#bf5af2"/>
+        </svg>
+        <div class="guideKdjAxis"><b style="color:#ff453a">评分曲线</b><i style="background:#ff453a"></i><span style="color:#30d158">负向评分</span><i style="background:#30d158"></i><span>信号行：◆ 主升共振 / ● 真底反转</span></div>
+      </div>
+      <div class="guideKdjKeys">
+        <div><b style="color:#ff453a">① AI 评分曲线</b><span>红色为正向买入评分，绿色为负向卖出压力评分；零轴以上和以下分别表示两条不同评分路径。</span></div>
+        <div><b>② KDJ 红绿色带</b><span>K&gt;D 显示红色，K&lt;D 显示绿色。色带在零轴以上的 0–100 区间，帮助同时判断位置与动能方向。</span></div>
+        <div><b style="color:#ffd60a">③ 事件带最上面一行「信号」</b><span>黄色钻石＝主升共振，紫色圆点＝真底反转。它们不再画进评分区，所以曲线和色带不会被插满竖柱；下面三行继续记录阶段、共振与量能事件。</span></div>
+      </div>
+    </div>
+    <div class="guideNote">90 是高位观察线，50 是中轴，10 是低位观察线；它们主要用于理解 KDJ 的自身位置，不代表股价绝对压力位或支撑位。0 是正负评分分界，-50 是负向风险观察线。色带不参与额外加分，KDJ 在 AI 评分里只按原模型计算一次。正向买入评分 = 上行条件分×40% + 60日低位位置×30% + 距60日高点的上行空间×30%；阶段底部&gt;230 或 KDJ 死叉时，模型切换为负向卖出压力评分。主升延续补偿仍按原模型的突破 / MACD、MA60、MA5/MA10、KDJ 和阶段底部条件执行。</div>
+
+    <h3>四、MACD 柱体 · 先判断零轴，再判断长短</h3>
+    <div class="guideHistGrid">
+      <div class="guideHist"><i class="redSolid"></i><b>零上加速</b><span>红柱为正且高于平滑柱，动能继续增强。</span></div>
+      <div class="guideHist"><i class="redHollow"></i><b>零上衰竭</b><span>仍在零轴上方，但柱体开始缩短。</span></div>
+      <div class="guideHist"><i class="cyanSolid"></i><b>零下杀跌</b><span>青柱为负且继续走弱，下行动能释放。</span></div>
+      <div class="guideHist"><i class="pinkSolid"></i><b>零下拐头</b><span>负柱开始收敛，跌势放缓但尚未翻正。</span></div>
+    </div>
+    <div class="guideNote">为什么有时没有金色星星？因为星星不是普通金叉：只有 DIFF 在零轴上方上穿 DEA，同时主图处于多头结构、波段正向评分≥62、KDJ 多头、MACD 零上柱体为正且高于前一根柱体、不低于平滑柱体，并继续增强，才会出现。条件不齐时仍会显示普通水上金叉（金菱形）或水下金叉（青三角），不会把反弹信号伪装成强势信号。</div>
+
+    <h3>五、五图综合判断 · 总分必须和方向票数一起看</h3>
+    <div class="guideWeightGrid">
+      <div class="guideWeight"><b>25%</b><span>主图趋势</span></div>
+      <div class="guideWeight"><b>20%</b><span>波段信号灯</span></div>
+      <div class="guideWeight"><b>25%</b><span>MACD 动能</span></div>
+      <div class="guideWeight"><b>10%</b><span>成交量</span></div>
+      <div class="guideWeight"><b>20%</b><span>BOLL 通道</span></div>
+    </div>
+    <table class="guideMiniTable">
+      <tr><td>综合方向分</td><td>每个因子先换算为 −1（偏空）到 +1（偏多）的方向值，0 为中性；再按权重加权，计算 50 + 50×加权方向均值，并限制在 0–100。50 是方向均衡点，不是 50% 上涨概率。</td></tr>
+      <tr><td>因子贡献</td><td>每行右侧的“贡献分”表示它把总分从 50 推高或压低了多少；五行贡献相加约等于总分−50。设定权重是模型基础比例，有因子缺失时会按可用权重重新归一，因此同时显示“有效权重”。</td></tr>
+      <tr><td>多空票数</td><td>显示有多少因子偏多、偏空或中性。总分高但空方因子也多，说明内部存在冲突；“同向”是多数方向因子数 / 可用因子数，包含中性因子在分母中。</td></tr>
+      <tr><td>同向性</td><td>看多或看空的多数因子占可用因子的比例；同向性越低，越不应该只盯着总分。</td></tr>
+      <tr><td>因子可用数</td><td>成交量或指标预热数据缺失时，该因子不会被当成中性票；总分按可用权重归一化，同时降低结论可靠性。</td></tr>
+      <tr><td>动作结论</td><td>买入：方向分≥76、至少4个偏多、主图方向≥0.8、MACD方向≥0.4；持有：分≥62、至少3个偏多、主图方向≥0.25；减仓：分≤39、至少3个偏空、主图转弱；卖出：分≤24、至少4个偏空、主图方向≤−0.8。其余为观望。若 BOLL 下轨位置 pb<0.12、中轨斜率<−0.004 且近3根带宽扩大超过8%，会在证据充足时额外提示“别抄底”。结构支撑、失效参考、上方参考是估算锚点，需人工核验。</td></tr>
+    </table>
+    <div class="guideNote">当前是可解释的规则加权模型，不是经过历史样本外验证的统计预测器。五个技术因子之间仍有相关性（例如波段评分、MACD 和主图趋势），因此“同向票数”只表示条件一致程度，不代表独立证据数量或未来胜率。少于 4/5 因子可用时，系统强制回到“观望 · 证据不足”；缺失值不会被伪装成中性。</div>
+
+    <h3>六、成交量与 BOLL 怎么配合</h3>
+    <table class="guideMiniTable">
+      <tr><td>量能均线</td><td>面板里的白线是 5 日均量、黄线是 10 日均量（与价格 MA5/MA10 同色系）。柱子高于线＝当日比近期节奏更活跃；柱子在两条线下方且两线同时下弯＝持续缩量。</td></tr>
+      <tr><td>放量上攻</td><td>成交量超过 5 日均量 1.3 倍且收阳；用于确认突破，不等于大资金身份被识别。</td></tr>
+      <tr><td>放量下跌</td><td>成交量超过 5 日均量 1.3 倍且收阴；属于负向量价配合。</td></tr>
+      <tr><td>BOLL 中轨</td><td>20 日均线，是通道中轴。站上且中轨抬升偏强；跌破且中轨下弯偏弱。</td></tr>
+      <tr><td>BOLL 上下轨</td><td>中轨 ± 2 倍标准差。上轨附近可能是趋势加速，也可能短线乖离；下轨附近不自动等于底部。</td></tr>
+    </table>
+    <div class="guideNote">右侧「估算筹码」永远只画一根 K 线那天的分布：鼠标移到哪天，标题就变成哪天，图形同步换成那天的结构，不叠加别的日期，也不含未来数据。红柱＝低于当天收盘价（获利盘），蓝柱＝高于收盘价（套牢盘）。</div>
+
+    <h3>七、手机版手势与说明</h3>
+    <div class="guideNote">👆 <b>缩放、平移与读数</b>：主图与副图上<b>双指张开 / 捏合</b>即可放大缩小 K 线视野，以两指中点为锚点；单指左右滑动可平移历史 K 线；点按或长按后左右拖动可唤醒十字光标并逐根查看详细读数与次要信号。</div>
+    <div class="guideNote">🎯 <b>筹码图</b>：默认关闭，点图表工具条上的「筹码」胶囊即可开启 / 关闭。开启后右侧切出估算筹码走廊，红柱为低于当前价的获利盘、蓝柱为高于当前价的套牢盘，只画光标所在那一天的分布。</div>
+    <div class="guideNote">🔍 <b>搜索与自选</b>：右下角圆形放大镜按钮点开后出现搜索框，支持输入 6 位代码、股票名称或拼音首字母，选完股自动收起。自选列表在右下角 ☆ 按钮中，结论卡右上角可一键收藏 / 取消收藏。</div>
+
+    <h3>八、读图时的三个边界</h3>
+    <div class="guideNote">① 日线最后一根 K 线在收盘前仍会变化，盘中信号标记为临时。② MACD 使用百分比口径 PPO，与绝对值 MACD 不能直接对照；DIFF = (EMA12−EMA26)/EMA26×100，DEA = EMA(DIFF,9)。③ 真底反转按模型文件第八节的复合条件触发；五图倾向分尚未经过本项目回测，不构成投资建议。</div>
+  </div></div>
+
+<!-- 脚本：classic script 共享全局作用域，编号即依赖顺序，不可随意调整。
+     模块职责与导出清单见各文件头部注释；新增模块时在此追加一行即可。 -->
+<script src="src/js/01-core.js"></script>
+<script src="src/js/02-cache.js"></script>
+<script src="src/js/02b-glyph.js"></script>
+<script src="src/js/03-indicators.js"></script>
+<script src="src/js/03b-huiyan.js"></script>
+<script src="src/js/04-metrics.js"></script>
+<script src="src/js/04b-signal.js"></script>
+<script src="src/js/05-render.js"></script>
+<script src="src/js/06-chart.js"></script>
+<script src="src/js/07-api.js"></script>
+<script src="src/js/07b-source.js"></script>
+<script src="src/js/08-loader.js"></script>
+<script src="src/js/09-ui.js"></script>
+<script src="src/js/10-boot.js"></script>
+</body>
+</html>
