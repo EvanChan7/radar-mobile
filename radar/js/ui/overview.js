@@ -21,15 +21,29 @@
     glider.style.transform = 'translateX(' + (br.left - tr.left) + 'px)';
   }
 
+  function syncKlineFrame(isKline) {
+    var frame = $('klineFrame');
+    if (!frame || !frame.contentWindow) return;
+    try {
+      frame.contentWindow.postMessage({ type: 'kline-tab-active', active: !!isKline }, '*');
+    } catch (e) {}
+  }
+
   function switchTab(tab) {
-    if (tab !== 'list' && tab !== 'overview') return;
+    if (tab !== 'list' && tab !== 'overview' && tab !== 'kline') return;
     activeTab = tab;
-    var pList = $('tabList'), pOv = $('tabOverview'), fab = $('fabAddBtn');
+    var pList = $('tabList'), pOv = $('tabOverview'), pKline = $('tabKline'), fab = $('fabAddBtn');
     var topbar = document.querySelector('.topbar');
     if (pList) pList.hidden = (tab !== 'list');
     if (pOv) pOv.hidden = (tab !== 'overview');
+    if (pKline) {
+      pKline.classList.toggle('is-active', tab === 'kline');
+      pKline.setAttribute('aria-hidden', tab === 'kline' ? 'false' : 'true');
+    }
     if (topbar) topbar.hidden = (tab !== 'list');
     if (fab) fab.classList.toggle('is-hidden', tab !== 'list');
+    if (tab !== 'kline') document.body.classList.remove('m-kline-sheet-open');
+    syncKlineFrame(tab === 'kline');
     if (tab !== 'list' && R.WatchGroups && R.WatchGroups.close) R.WatchGroups.close();
     var btns = document.querySelectorAll('#bottomTabs .m-tab');
     for (var i = 0; i < btns.length; i++) {
@@ -68,6 +82,17 @@
     }
     requestAnimationFrame(syncGlider);
     window.addEventListener('resize', syncGlider);
+    var frame = $('klineFrame');
+    if (frame) {
+      frame.addEventListener('load', function () {
+        syncKlineFrame(activeTab === 'kline');
+      });
+    }
+    window.addEventListener('message', function (e) {
+      if (e && e.data && e.data.type === 'kline-sheet-open') {
+        document.body.classList.toggle('m-kline-sheet-open', !!(e.data.open && activeTab === 'kline'));
+      }
+    });
   }
 
   function renderMacroCard(key, q, unit) {
