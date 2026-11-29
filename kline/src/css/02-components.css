@@ -620,7 +620,8 @@ html.is-embed #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 /* --- 右下角悬浮操作栈：收藏在上、搜索在最下面 ---
    与 radar_split_mobile 底部「+」按钮统一：极简磨砂玻璃态（rgba(68,68,74,.52)、无描边、无投影、52×52 圆形）。 */
 #fabStack{position:fixed;right:calc(4px + env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));z-index:50;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:auto;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .24s ease}
-html.is-embed #fabStack{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+html.is-embed #fabStack{bottom:calc(max(10px,env(safe-area-inset-bottom,0px)) + 60px);transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+html.is-embed #searchFab{display:none}
 html.is-embed.kline-active #fabStack{transform:translateX(0);opacity:1;pointer-events:auto}
 /* 任一浮层打开时按钮栈平滑淡出，避免和贴底面板抢位置 */
 body.sheetOpen #fabStack,html.is-embed.kline-active body.sheetOpen #fabStack{opacity:0;pointer-events:none}
