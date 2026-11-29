@@ -39,6 +39,7 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7.2 7l.8 11.4a1.6 1.6 0 0 0 1.6 1.5h4.8a1.6 1.6 0 0 0 1.6-1.5L16.8 7"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="4.8" rx="2.4" fill="currentColor" stroke="none"/><rect x="3.5" y="10.1" width="17" height="4.8" rx="2.4" fill="currentColor" stroke="none" opacity=".78"/><rect x="3.5" y="16.2" width="17" height="4.2" rx="2.1" fill="currentColor" stroke="none" opacity=".55"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none"/><rect x="12.9" y="3.5" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none" opacity=".82"/><rect x="3.5" y="12.9" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none" opacity=".66"/><rect x="12.9" y="12.9" width="7.6" height="7.6" rx="2.6" fill="currentColor" stroke="none" opacity=".48"/></symbol>
+    <symbol id="i-kline" viewBox="0 0 24 24"><rect x="4.8" y="4.8" width="1.8" height="3.2" rx=".9" fill="currentColor" stroke="none" opacity=".52"/><rect x="3.2" y="8" width="5" height="8" rx="1.8" fill="currentColor" stroke="none" opacity=".82"/><rect x="4.8" y="16" width="1.8" height="3.2" rx=".9" fill="currentColor" stroke="none" opacity=".52"/><rect x="11.1" y="3.2" width="1.8" height="2.6" rx=".9" fill="currentColor" stroke="none" opacity=".62"/><rect x="9.5" y="5.8" width="5" height="11.2" rx="1.8" fill="currentColor" stroke="none"/><rect x="11.1" y="17" width="1.8" height="3.8" rx=".9" fill="currentColor" stroke="none" opacity=".62"/><rect x="17.4" y="4.2" width="1.8" height="2.8" rx=".9" fill="currentColor" stroke="none" opacity=".48"/><rect x="15.8" y="7" width="5" height="8.6" rx="1.8" fill="currentColor" stroke="none" opacity=".66"/><rect x="17.4" y="15.6" width="1.8" height="3.4" rx=".9" fill="currentColor" stroke="none" opacity=".48"/></symbol>
     <symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></symbol>
     <symbol id="i-arrow-down" viewBox="0 0 16 16"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></symbol>
   </defs>
@@ -127,6 +128,11 @@
       </div>
     </div>
   </section>
+
+  <!-- 标签页 3：K 线（内嵌项目内 kline/ 模块，预加载以保证切换零滞后） -->
+  <section class="m-tab-pane m-kline-pane" id="tabKline" role="tabpanel" aria-label="K 线" aria-hidden="true">
+    <iframe class="m-kline-frame" id="klineFrame" title="K 线信号" src="kline/index.html?embed=1"></iframe>
+  </section>
 </main>
 
 <!-- ========== 底部悬浮区：像素角色舞台（贴合 TabBar 顶部） + 液态玻璃 TabBar ========== -->
@@ -147,6 +153,10 @@
       <button class="m-tab" type="button" role="tab" aria-selected="false" data-tab="overview">
         <svg class="ic m-tab-ic" aria-hidden="true"><use href="#i-grid"/></svg>
         <span>概览</span>
+      </button>
+      <button class="m-tab" type="button" role="tab" aria-selected="false" data-tab="kline">
+        <svg class="ic m-tab-ic" aria-hidden="true"><use href="#i-kline"/></svg>
+        <span>K线</span>
       </button>
     </div>
   </nav>
