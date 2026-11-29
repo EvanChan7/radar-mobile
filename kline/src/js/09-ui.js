@@ -273,9 +273,24 @@ function drawDropdown(items,{head='',note=''}={}){
   dd.style.display='block';
 }
 function hideDropdown(){dd.style.display='none';ddActive=-1;}
+function syncParentHistory(){
+  if(window.parent&&window.parent!==window){
+    try{window.parent.postMessage({type:'kline-history',items:recentItems().slice(0,8)},'*');}catch(e){}
+  }
+}
 function chooseStock(code){
   if(!/^\d{6}$/.test(String(code||'')))return;
   hideDropdown();q.value='';q.blur();setSearchOpen(false);load(code);
+  setTimeout(syncParentHistory,600);
+}
+if(window.parent&&window.parent!==window){
+  setTimeout(syncParentHistory,400);
+  window.addEventListener('message',e=>{
+    if(e&&e.data&&e.data.type==='kline-select-stock'&&e.data.code){
+      setFavDock(false);
+      chooseStock(e.data.code);
+    }
+  });
 }
 function moveActive(step){
   if(dd.style.display!=='block'||!ddItems.length)return;
