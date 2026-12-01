@@ -223,6 +223,73 @@ async function fetchIndexKline(period='day'){
   indexKlineCache.set(period,{at:Date.now(),map});
   return map;
 }
+/* ===== 暗盘历史资金（含暗盘 m8，与股票卡片【主力资金】同源） =====
+   quotederivates.eastmoney.com 支持按 date=YYYYMMDD 查询单只个股的 m8（含暗盘总额）。
+   历史交易日结果永久缓存在 localStorage，仅最新一天实时刷新；分批并发拉取后回调刷新画布。 */
+const DARK_HOST='https://quotederivates.eastmoney.com/datacenter/darktrade';
+const darkMemCache=new Map();
+function darkMarketOf(code){
+  const c=String(code||'');
+  if(c.startsWith('6')||c.startsWith('5'))return '1';
+  if(c.startsWith('9')&&!c.startsWith('92'))return '1';
+  return '0';
+}
+function loadDarkCache(code){
+  if(darkMemCache.has(code))return darkMemCache.get(code);
+  const map=new Map();
+  try{
+    const raw=localStorage.getItem('dark_hist:'+code);
+    if(raw){const obj=JSON.parse(raw);Object.entries(obj).forEach(([k,v])=>{if(Number.isFinite(+v))map.set(k,+v);});}
+  }catch(e){}
+  darkMemCache.set(code,map);
+  return map;
+}
+function saveDarkCache(code,map){
+  try{
+    const obj={};
+    const entries=[...map.entries()].slice(-180);
+    entries.forEach(([k,v])=>{obj[k]=v;});
+    localStorage.setItem('dark_hist:'+code,JSON.stringify(obj));
+  }catch(e){}
+}
+async function fetchDarkOneDay(code,dateStr){
+  const ymd=dateStr.replace(/-/g,'');
+  if(!/^\d{8}$/.test(ymd))return null;
+  const q=`version=100&date=${ymd}&NumPerPage=20&sortflag=6&desc=1&market=${darkMarketOf(code)}&label=${encodeURIComponent('个股')}&StartPage=1&code=${code}`;
+  const url=`${DARK_HOST}?${q}&_=${Date.now()}`;
+  let j=null;
+  try{
+    const r=await fetch(url,{mode:'cors'});
+    if(r.ok)j=await r.json();
+  }catch(e){}
+  if(!j){
+    try{j=await jsonp(url,'cb');}catch(e){return null;}
+  }
+  if(!j||j.errid!==0||!Array.isArray(j.data))return null;
+  const row=j.data.find(x=>String(x['4']||'').replace(/\D/g,'')===code);
+  if(!row)return null;
+  const m8=+row['8'];
+  return Number.isFinite(m8)?m8:null;
+}
+async function fetchDarkHistory(code,dates,onBatch){
+  const map=loadDarkCache(code);
+  const lastDate=dates.length?dates[dates.length-1]:'';
+  const todo=dates.filter(d=>d===lastDate||!map.has(d)).reverse();
+  if(!todo.length)return map;
+  const CONC=6;
+  for(let i=0;i<todo.length;i+=CONC){
+    if(st.code!==code||isMinutePeriod())break;
+    const chunk=todo.slice(i,i+CONC);
+    const res=await Promise.all(chunk.map(d=>fetchDarkOneDay(code,d).then(v=>[d,v])));
+    let changed=false;
+    res.forEach(([d,v])=>{if(v!=null){map.set(d,v);changed=true;}});
+    if(changed){
+      saveDarkCache(code,map);
+      if(typeof onBatch==='function')onBatch(map);
+    }
+  }
+  return map;
+}
 function parseFlowResponse(json){
   const rows=json?.data?.klines||json?.data?.daykline||json?.data?.items||[];
   if(!Array.isArray(rows))return [];

@@ -27,16 +27,15 @@ const STAGE=[
  {id:'neutral',name:'震荡 / 证据不足',color:'#8e8e93'}
 ];
 /* sel：当前聚焦读数位置（最新一根 K 线） */
-const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,jcdy:null,jcdyNetBuy:null,indexMap:null,mainMode:'huiyan'};
+const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,jcdy:null,jcdyNetBuy:null,indexMap:null,darkMap:null,mainMode:'huiyan'};
 /* 周期：day 为日线，其余为分钟线（值为该周期包含的分钟数）。
    分钟线只用于看图：阶段诊断 / 资金流 / 筹码都是日频概念，切到分钟周期时按 st.period 降级。 */
 const PERIODS=['day','m5','m15','m30','m60'];
 const PERIOD_LABEL={day:'日K',m5:'5分K',m15:'15分K',m30:'30分K',m60:'60分K'};
 const PERIOD_SPAN={day:0,m5:5,m15:15,m30:30,m60:60};
 /* 单次加载的 K 线上限（日线与各分钟周期统一）。
-   300 根已覆盖最长指标窗口（MA60 / 60 日高低位）与默认视图（120 根）所需的预热区间，
-   再多只是无谓的数据量与请求体；东财 lmt、腾讯 param 与 build() 的裁剪都以此为准。 */
-const KLINE_BARS=300;
+   580 根可满足 SUM(VOL,480) + MA20 + MA10 预热及默认 60 根视图，保证主力控盘/主力状态F与客户端一致。 */
+const KLINE_BARS=580;
 const isMinutePeriod=()=>!!st.period&&st.period!=='day';
 const periodLabel=()=>PERIOD_LABEL[st.period]||'日K';
 /* 换股后把「选区 / 视野 / 悬停」夹到新 K 线范围内。

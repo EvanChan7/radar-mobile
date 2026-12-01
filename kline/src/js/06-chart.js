@@ -199,7 +199,7 @@ function draw(){
     lo=Math.min(lo,K[i].l);hi=Math.max(hi,K[i].h);vm=Math.max(vm,K[i].v);
     if(BB&&Number.isFinite(BB.bbi[i])){lo=Math.min(lo,BB.bbi[i]);hi=Math.max(hi,BB.bbi[i]);}
     if(ZY){
-      [ZY.duoKong[i],ZY.niuLine[i],ZY.xiongLine[i],ZY.hhjB[i],ZY.hhjC[i]].forEach(v=>{
+      [ZY.duoKong[i],ZY.niuLine[i],ZY.xiongLine[i]].forEach(v=>{
         if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}
       });
     }
@@ -263,17 +263,14 @@ function draw(){
     }else{
       legendLeft=L;
       st.g.legendLeft=legendLeft;
-      const biasV=ZY.bias[pi];
-      const items=MOBILE
-        ?[['辅助',ZY.hhjB[pi],'#ffd60a'],['牛',ZY.niuLine[pi],'#ff453a'],['熊',ZY.xiongLine[pi],'#30d158'],['乖离',biasV,'#98989f','%']]
-        :[['HHJSJDB',ZY.hhjB[pi],'#ffd60a'],['HHJSJDC',ZY.hhjC[pi],'#ff453a'],['多空',ZY.duoKong[pi],'#f5f5f7'],['牛线',ZY.niuLine[pi],'#ff453a'],['熊线',ZY.xiongLine[pi],'#30d158'],['乖离率',biasV,'#98989f','%']];
+      const items=[['多空',ZY.duoKong[pi],'#f5f5f7'],['牛线',ZY.niuLine[pi],'#ff453a'],['熊线',ZY.xiongLine[pi],'#30d158']];
       let lx=L;
-      items.forEach(([t,v,c,suf])=>{
-        const txt=t+(fin(v)?' '+v.toFixed(2)+(suf||''):' —');
+      items.forEach(([t,v,c])=>{
+        const txt=t+(fin(v)?' '+v.toFixed(2):' —');
         if(lx+11+g.measureText(txt).width>kx)return;
         g.fillStyle=c;g.beginPath();g.arc(lx+3,infoY-3.8,3.1,0,Math.PI*2);g.fill();
         g.fillStyle='#98989f';g.fillText(txt,lx+11,infoY);
-        lx+=11+g.measureText(txt).width+(MOBILE?7:10);
+        lx+=11+g.measureText(txt).width+(MOBILE?8:12);
       });
     }
   }else if(BB){
@@ -514,11 +511,9 @@ function draw(){
       if(!hollow){g.fillRect(x-zHalf,bt,zBodyW,bh);}
       else{g.lineWidth=clamp(bw*.14,1.1,1.6);g.strokeRect(x-zHalf,bt+.5,zBodyW,Math.max(1,bh-1));}
     }
-    polyline(g,ZY.duoKong,v0,v1,X,Y,'#f5f5f7',1.1);
+    polyline(g,ZY.duoKong,v0,v1,X,Y,'#f5f5f7',1.3);
     polyline(g,ZY.niuLine,v0,v1,X,Y,'#ff453a',1.7);
     polyline(g,ZY.xiongLine,v0,v1,X,Y,'#30d158',1.7);
-    polyline(g,ZY.hhjC,v0,v1,X,Y,'#ff6b6b',1.1);
-    polyline(g,ZY.hhjB,v0,v1,X,Y,'#ffd60a',1.9);
     g.font='700 10px '+CH_FONT;g.textAlign='center';
     for(let i=v0;i<=v1;i++){
       const x=X(i);
@@ -1080,8 +1075,9 @@ function draw(){
     g.fillText(tx1,hx,hy);hx+=g.measureText(tx1).width+8;
     if(fin(rNow)){
       const tx2='占比 '+(rNow>=0?'+':'')+rNow.toFixed(1)+'%';
-      g.fillStyle='#8e8e93';g.fillText(tx2,hx,hy);
+      g.fillStyle='#8e8e93';g.fillText(tx2,hx,hy);hx+=g.measureText(tx2).width+8;
     }
+    if(hx+46<pR){g.font='9px '+FF;g.fillStyle='#636366';g.fillText(NB.hasDark?'含暗盘':'明盘',hx,hy);}
   }else{
     g.font='10px '+FF;g.fillStyle='#6e6e73';
     g.fillText(isMinutePeriod()?'仅日K支持':'暂无资金流数据',hx,hy);

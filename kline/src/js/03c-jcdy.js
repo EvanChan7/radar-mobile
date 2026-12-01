@@ -99,13 +99,14 @@ function calcZhiyan(K) {
   return { valid: n >= 10, kup, kdn, bPoint, sPoint, zt1, zt2, duoKong, niuLine, xiongLine, hhjB, hhjC, bias };
 }
 
-/* ==================== 副图 5 · 主力净买额 (02_副图_主力净买额.txt) ==================== */
-function calcJcdyNetBuy(K, flowMap) {
+/* ==================== 副图 5 · 主力净买额 (含暗盘主力资金口径) ==================== */
+function calcJcdyNetBuy(K, flowMap, darkMap) {
   const n = K.length;
   const val = new Array(n).fill(NaN);
   const ratio = new Array(n).fill(NaN);
   const zt = new Array(n).fill(false);
   let hasAny = false;
+  let hasDark = false;
 
   for (let i = 0; i < n; i++) {
     const k = K[i];
@@ -113,20 +114,23 @@ function calcJcdyNetBuy(K, flowMap) {
       const pc = K[i - 1].c;
       if (pc > 0 && ((k.c - pc) * 100 / pc) >= (10 - 0.01 * 100 / pc)) zt[i] = true;
     }
-    if (!flowMap || isMinutePeriod()) continue;
-    const f = flowMap.get(k.d.slice(0, 10));
-    if (!f || !Number.isFinite(f.main)) continue;
+    if (isMinutePeriod()) continue;
+    const dKey = k.d.slice(0, 10);
+    const dm = darkMap ? darkMap.get(dKey) : undefined;
+    const f = flowMap ? flowMap.get(dKey) : undefined;
+    const yuan = Number.isFinite(dm) ? dm : (f && Number.isFinite(f.main) ? f.main : NaN);
+    if (!Number.isFinite(yuan)) continue;
+    if (Number.isFinite(dm)) hasDark = true;
     hasAny = true;
-    // 东财 main 单位为元 → 万元，与通达信主力净买额单位一致
-    const wan = f.main / 1e4;
+    const wan = yuan / 1e4;
     val[i] = wan;
-    if (Number.isFinite(f.mainPct)) {
-      ratio[i] = f.mainPct;
-    } else if (Number.isFinite(k.amount) && k.amount > 0) {
+    if (Number.isFinite(k.amount) && k.amount > 0) {
       ratio[i] = (wan / (k.amount / 1e4)) * 100;
+    } else if (!Number.isFinite(dm) && f && Number.isFinite(f.mainPct)) {
+      ratio[i] = f.mainPct;
     }
   }
-  return { hasAny, val, ratio, zt };
+  return { hasAny, hasDark, val, ratio, zt };
 }
 
 /* ==================== 副图 6 · 捕捞季节 (03_副图_捕捞季节.txt) ==================== */
@@ -204,16 +208,14 @@ function calcSailor(K) {
 /* ==================== 副图 8 · 主力状态F (05_副图_主力状态F.txt) ==================== */
 function calcMainState(K, indexMap) {
   const n = K.length;
-  const C = K.map(k => k.c), O = K.map(k => k.o), H = K.map(k => k.h), L = K.map(k => k.l);
+  const C = K.map(k => k.c), O = K.map(k => k.o), H = K.map(k => k.h), L = K.map(k => k.l), V = K.map(k => k.v);
   const xa1 = new Array(n).fill(0), xa3 = new Array(n).fill(0), xa4 = new Array(n).fill(0);
-  const turnRatio = new Array(n).fill(NaN);
 
   for (let i = 0; i < n; i++) {
     const o = O[i], c = C[i], h = H[i], l = L[i];
-    if (c < o) xa1[i] = (o - c) / o;
+    if (c < o) xa1[i] = (c - o) / o;
     xa3[i] = c > o ? (o - l) / o : (c - l) / o;
     xa4[i] = c > o ? (h - c) / o : (h - o) / o;
-    if (Number.isFinite(K[i].hsl) && K[i].hsl > 0) turnRatio[i] = K[i].hsl / 100;
   }
 
   const ma5 = hyMA(C, 5), ma20 = hyMA(C, 20), ma60 = hyMA(C, 60), ma240 = hyMA(C, 240);
@@ -221,6 +223,16 @@ function calcMainState(K, indexMap) {
   const xa9 = maL20.map(v => v * 1.1);
   const hhv21 = hyHHV(C, 21);
   const sumXa1_20 = jcdySUM(xa1, 20);
+  const sumV480 = jcdySUM(V, 480);
+  // XA_7:=IF(COUNT(CLOSE>0,250)<240,CAPITAL,SUM(VOL,480)/8);
+  const turnRatio = new Array(n).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    if (i + 1 >= 240 && Number.isFinite(sumV480[i]) && sumV480[i] > 0) {
+      turnRatio[i] = V[i] / (sumV480[i] / 8);
+    } else if (Number.isFinite(K[i].hsl) && K[i].hsl > 0) {
+      turnRatio[i] = K[i].hsl / 100;
+    }
+  }
   const maTurn20 = hyMA(turnRatio, 20);
 
   // 上证指数 INDEXC 对齐
@@ -299,11 +311,17 @@ function calcMainState(K, indexMap) {
 /* ==================== 副图 9 · 主力控盘（自制）(06_副图_主力控盘.txt) ==================== */
 function calcControl(K) {
   const n = K.length;
-  const C = K.map(k => k.c), O = K.map(k => k.o);
-  const x1 = K.map((k, i) => k.c < k.o ? (k.o - k.c) / k.o : 0);
-  const turnRatio = K.map(k => (Number.isFinite(k.hsl) && k.hsl > 0) ? k.hsl / 100 : NaN);
+  const C = K.map(k => k.c), V = K.map(k => k.v);
+  const x1 = K.map(k => k.c < k.o ? (k.c - k.o) / k.o : 0);
   const ma240 = hyMA(C, 240);
   const sumX1_20 = jcdySUM(x1, 20);
+  const sumV480 = jcdySUM(V, 480);
+  const turnRatio = K.map((k, i) => {
+    if (i + 1 >= 240 && Number.isFinite(sumV480[i]) && sumV480[i] > 0) {
+      return k.v / (sumV480[i] / 8);
+    }
+    return (Number.isFinite(k.hsl) && k.hsl > 0) ? k.hsl / 100 : NaN;
+  });
   const maTurn20 = hyMA(turnRatio, 20);
 
   const raw = new Array(n).fill(NaN);

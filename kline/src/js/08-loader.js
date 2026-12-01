@@ -150,6 +150,7 @@ async function load(code){
     $('indicatorCard').innerHTML=`<div class="cardHead"><h2>通达信综合指标</h2><span class="badge">无行情</span></div><div class="note">指标依赖 ${pLabel} 的 OHLCV；行情未获取成功，因此无法计算。请检查接口、网络或切换回日K。</div>`;
     return;
   }
+  if(!minute&&typeof loadDarkCache==='function')st.darkMap=loadDarkCache(code);
   try{build(raw);}catch(e){
     const hero=$('heroBody');
     if(hero)hero.innerHTML=`<div class="heroTop"><div class="heroStock"><div class="heroName">${escapeHTML(st.name||code)}</div><div class="heroCode">${escapeHTML(code)}</div></div></div><div class="heroAct" style="color:var(--red);font-size:20px">K线解析失败</div><div class="heroHeadline">${escapeHTML(e.message)}</div>`;
@@ -162,7 +163,7 @@ async function load(code){
     st.flowFromCache=!!fr.value.fromCache;
     if(st.flowFromCache)st.flowSource+=` · 本地缓存 ${fmtTime(fr.value.cachedAt)}`;
     st.flowRows.forEach(r=>st.flowMap.set(r.date,r));st.flowStatus='ready';
-    if(typeof calcJcdyNetBuy==='function')st.jcdyNetBuy=calcJcdyNetBuy(st.k,st.flowMap);
+    if(typeof calcJcdyNetBuy==='function')st.jcdyNetBuy=calcJcdyNetBuy(st.k,st.flowMap,st.darkMap);
   }else{
     // 分钟周期本来就不请求资金流，状态保持 na，不要标成 error（否则徽标会显示「获取失败」）
     st.flowStatus=minute?'na':'error';
@@ -178,6 +179,15 @@ async function load(code){
     // 手机默认视野＝近 3 个月（约 60 根日 K）；分钟周期保持 200 根
     setView(minute?200:60);
     analyze();
+    if(!minute&&!offlineMode&&typeof fetchDarkHistory==='function'){
+      const dates=st.k.slice(-120).map(k=>k.d.slice(0,10));
+      fetchDarkHistory(code,dates,map=>{
+        if(requestId!==st.loadId)return;
+        st.darkMap=map;
+        if(typeof calcJcdyNetBuy==='function')st.jcdyNetBuy=calcJcdyNetBuy(st.k,st.flowMap,st.darkMap);
+        requestDraw();
+      });
+    }
   }
   catch(e){
     // 兜底：渲染/计算抛错时必须给出可见反馈，否则用户无法判断发生了什么
