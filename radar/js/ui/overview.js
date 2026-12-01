@@ -138,7 +138,7 @@
       ? ('超大单 ' + Number(supYi).toFixed(2) + '亿')
       : '沪深两市合计');
 
-    /* 2. 较昨日同刻放量 */
+    /* 2. 较昨日同刻放量（只用真实金额；开盘前口径不成立时给「-」） */
     var info = S.mktVolInfo || {};
     if (info.deltaYi !== null && info.deltaYi !== undefined && isFinite(info.deltaYi)) {
       var d = Math.round(info.deltaYi);
@@ -146,7 +146,7 @@
       R.setText(el.ovVolDelta, d + '亿');
       R.setClass(el.ovVolDelta, 'm-ov-v num ' + F.valClass(d));
     } else {
-      R.setText(el.ovVolLabel, '较昨日同刻放量');
+      R.setText(el.ovVolLabel, '较昨日同刻');
       R.setText(el.ovVolDelta, '-');
       R.setClass(el.ovVolDelta, 'm-ov-v num val-flat');
     }

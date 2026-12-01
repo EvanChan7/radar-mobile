@@ -155,6 +155,16 @@
     return cachedPriceRes(code);
   }
 
+  /* 资金异常审计：环形缓冲 200 条，只记被拦下的异常帧，正常帧不占内存。
+     现场取证用：控制台执行 Radar.debugFlow() 就能看到每次跳变被拦的原因与幅度。 */
+  function auditFlow(code, rec) {
+    S.flowAudit = S.flowAudit || [];
+    rec.code = code; rec.t = Date.now();
+    S.flowAudit.push(rec);
+    if (S.flowAudit.length > 200) S.flowAudit.shift();
+  }
+  R.debugFlow = function () { return (S.flowAudit || []).slice(); };
+
   /* —— 观察池快照 —— */
   function ratioOf(raw, wanVal, amountYuan) {
     var r = parseFloat(raw);
@@ -165,6 +175,7 @@
   function ingestSnapshots(json) {
     if (!(json && json.data && json.data.diff)) return false;
     var inPre = T.isPre0915();
+    var active = T.isActive();
     for (var i = 0; i < json.data.diff.length; i++) {
       var d = json.data.diff[i], code = String(d.f12);
       if (!code) continue;
@@ -172,6 +183,43 @@
       var rawPrice = parseFloat(d.f2);
       var preClose = parseFloat(d.f18) || prev.preClose || 0;
       if (inPre && !(rawPrice > 0) && prev.price > 0) continue;
+
+      /* —— 数据归属交易日校验（2026-12-01）——
+         东财在开盘前、以及传输层抖动/回旧缓存时，会把「上一交易日的收盘快照」原样发回来
+         （f2/f62 都是昨天的，f124 时间戳也停在昨天 15:00 之后）。旧代码不看这一层，
+         于是把昨天的累计主力净流入当成今天的展示，出现「明明只流出一千多万，卡片却是几个亿」，
+         09:15 一开又突然掉回真值 —— 这就是用户说的「跳变」。
+         判据取 f124（行情最后更新时间）的北京自然日：
+           · 盘中拿到非当日快照 = 脏数据，整条丢弃，宁可画面停一帧也不写错值；
+           · 非盘中（盘前 / 隔日）= 只承接昨收价，资金与涨跌一律当作「无数据」。 */
+      var dataDay = T.ymdOfSec(d.f124);
+      /* 时间戳缺失时不能默认「是今天」——sameSessionDay('') 老实现直接放行，
+         而中转回旧值 / 部分上游节点恰恰就是不返 f124。这里只让价格继续用，
+         资金另由 flowOK 判死（见下）。 */
+      var dayOK = dataDay ? T.sameSessionDay(dataDay) : true;
+      if (!dayOK && active) continue;
+      if (!dayOK) {
+        var lastClose = rawPrice > 0 ? rawPrice : (prev.preClose > 0 ? prev.preClose : prev.price);
+        if (!(lastClose > 0)) continue;
+        var lastStk = S.stocks.find(function (s) { return s.code === code; });
+        if (lastStk && d.f14) lastStk.name = d.f14;
+        var lastBook = d._txBook || prev._txBook || null;
+        S.quotesMap[code] = {
+          code: code, name: d.f14 || prev.name || (lastStk ? lastStk.name : code),
+          market: d.f13 !== undefined ? d.f13 : R.marketId(code),
+          /* 昨收 = 上一交易日收盘价（f2），不是 f18（那是再前一天的收盘） */
+          price: lastClose, preClose: lastClose, open: lastClose,
+          changePct: 0, changeAmt: 0,
+          volume: 0, amount: 0, turnover: 0, volRatio: 0,
+          circMV: parseFloat(d.f21) || prev.circMV || 0,
+          mainWan: undefined, darkWan: undefined, darkDeltaWan: undefined,
+          superWan: undefined, bigWan: undefined, medWan: undefined, smallWan: undefined,
+          mainRatio: undefined, superRatio: undefined, bigRatio: undefined,
+          medRatio: undefined, smallRatio: undefined,
+          dataDay: dataDay, staleDay: true, _txBook: lastBook
+        };
+        continue;
+      }
 
       var price = rawPrice > 0 ? rawPrice : (prev.price > 0 ? prev.price : preClose);
       var changePct = rawPrice > 0 ? (parseFloat(d.f3) || 0) : (prev.changePct || 0);
@@ -182,10 +230,74 @@
       var openPx = parseFloat(d.f17);
       if (!(openPx > 0)) openPx = prev.open > 0 ? prev.open : 0;
 
-      var hasFlow = d.f62 !== '-' && d.f62 !== null && d.f62 !== undefined && (!inPre || rawPrice > 0);
+      /* 没有归属日的快照不采信资金（价格照常用）：盘前 / 中转回旧值时 f124 常常缺字段，
+         旧逻辑会把它当成今天的资金。 */
+      var flowOK = !!dataDay && dayOK;
+      var hasFlow = flowOK && d.f62 !== '-' && d.f62 !== null && d.f62 !== undefined && (!inPre || rawPrice > 0);
       function wanOf(raw, key) { return hasFlow ? (parseFloat(raw) || 0) / 10000 : prev[key]; }
       var mainWan = wanOf(d.f62, 'mainWan'), superWan = wanOf(d.f66, 'superWan'), bigWan = wanOf(d.f72, 'bigWan');
       var medWan = wanOf(d.f78, 'medWan'), smallWan = wanOf(d.f84, 'smallWan');
+
+      /* —— 资金可信管道（v2）——
+         现象：盘中卡片上的主力净流入会在「一千万」和「几个亿」之间来回跳。
+         根因不止是跨日（那层已被 dataDay 拦住）：
+           · 上游偶发地返回一帧换了口径 / 换了统计窗口的累计值，写进 quotesMap 就直接显示；
+           · 大票的成交额动辄几十亿，「净额 ≤ 成交额」这条量级校验对它几乎不设防
+             （茅台成交 70 亿，6 亿的主力净额完全"自洽"）；
+           · 单帧脏值只要 prev 没有基准（跨日清理后的第一帧、乱序旧帧）就会直接落地。
+         所以资金改成「两票制」：单帧异常不显示，连续两帧一致才认。
+         主力净额是分钟级慢变量，晚一个心跳周期确认不会丢信息，但卡片永远不会闪。
+
+         变化上限：主力净额是成交额切出来的一部分，两次快照之间它的变化不可能超过
+         这段时间新增的成交额（留 2% + 300 万给取整与时钟误差）。 */
+      var flowTs = Number(d.f124) || 0;
+      var flowAccepted = false, flowReason = '', flowUnconfOut = 0;
+      if (hasFlow && mainWan !== undefined) {
+        if (prev._flowUnconf) {
+          /* 首帧还没被第二帧验证过：这一帧直接以它为准（允许纠正一次）。
+             最坏情况是首帧恰好是脏值 —— 那它最多在屏上待一个心跳周期就被改回来，
+             而不是像以前那样被当成「可信基准」一直留在那儿。 */
+          flowAccepted = true; flowReason = 'settle';
+        } else if (prev.mainWan === undefined || !(prev._flowTs > 0)) {
+          /* 当日第一帧：没有可比基准，dataDay 已保证它属于今天，先显示出来 */
+          flowAccepted = true; flowReason = 'first'; flowUnconfOut = 1;
+        } else if (flowTs > 0 && flowTs < prev._flowTs) {
+          /* 乱序到达的旧帧：资金整帧丢弃，只留价格 */
+          flowAccepted = false; flowReason = 'out-of-order';
+        } else {
+          var baseAmt = prev._flowAmt !== undefined ? prev._flowAmt : (prev.amount || 0);
+          var dAmtWan = Math.max(0, amountYuan - baseAmt) / 1e4;
+          var flowCapWan = dAmtWan * 1.02 + 300;
+          var delta = mainWan - prev.mainWan;
+          if (Math.abs(delta) <= flowCapWan) {
+            flowAccepted = true; flowReason = 'ok';
+          } else {
+            var pend = prev._flowPending;
+            var tol = Math.max(Math.abs(pend && pend.v) * 0.1, 300);
+            if (pend && Math.abs(mainWan - pend.v) <= tol) {
+              flowAccepted = true; flowReason = 'confirmed';   // 连续两帧一致 → 真的变了
+            } else {
+              flowAccepted = false; flowReason = 'spike';
+            }
+          }
+        }
+      }
+
+      if (!flowAccepted) {
+        if (hasFlow) {
+          /* 异常帧：保留上一次的可信值，候选值暂存等下一帧确认 */
+          var rawMain = mainWan;
+          if (flowReason === 'spike') prev._flowPending = { v: rawMain, ts: flowTs };
+          mainWan = prev.mainWan; superWan = prev.superWan; bigWan = prev.bigWan;
+          medWan = prev.medWan; smallWan = prev.smallWan;
+          hasFlow = false;
+          auditFlow(code, { r: flowReason, cur: Math.round(prev.mainWan), raw: Math.round(rawMain), amt: Math.round(amountYuan / 1e4), at: flowTs });
+        }
+      } else if (prev._flowPending) {
+        prev._flowPending = undefined;
+      }
+      var flowAmt = flowAccepted ? amountYuan : prev._flowAmt;
+      var flowTsOut = flowAccepted ? flowTs : prev._flowTs;
 
       var vwapEst = (parseFloat(d.f5) > 0 && amountYuan > 0) ? (amountYuan / (parseFloat(d.f5) * 100)) : price;
       if (!(vwapEst > 0) || Math.abs(vwapEst - price) / (price || 1) >= 0.25) vwapEst = price;
@@ -217,6 +329,8 @@
         bigRatio: hasFlow ? ratioOf(d.f75, bigWan, amountYuan) : prev.bigRatio,
         medRatio: hasFlow ? ratioOf(d.f81, medWan, amountYuan) : prev.medRatio,
         smallRatio: hasFlow ? ratioOf(d.f87, smallWan, amountYuan) : prev.smallRatio,
+        dataDay: dataDay, staleDay: false,
+        _flowAmt: flowAmt, _flowTs: flowTsOut, _flowPending: prev._flowPending, _flowUnconf: flowUnconfOut,
         _txBook: d._txBook || prev._txBook || null
       };
       if (R.AuctionModel && R.AuctionModel.record) {
@@ -385,7 +499,9 @@
     var lastPt = intraday[intraday.length - 1];
     var pcDate = (S.priceCache[code] && S.priceCache[code].dataDate) || '';
     var dLast = daily.length ? daily[daily.length - 1] : null;
-    var dTodayMatch = !!(dLast && ((pcDate && dLast.fullDate === pcDate) || (!pcDate && R.Session && R.Session.ymd && dLast.fullDate === R.Session.ymd(R.Time.beijingNow()))));
+    /* 序列本身也必须属于当下这一天：缓存里留着的上一交易日分时不能被当成今天的资金回填 */
+    var seriesDayOK = T.sameSessionDay(pcDate);
+    var dTodayMatch = !!(seriesDayOK && dLast && ((pcDate && dLast.fullDate === pcDate) || (!pcDate && R.Session && R.Session.ymd && dLast.fullDate === R.Session.ymd(R.Time.beijingNow()))));
 
     /* 若分时资金流暂缺、但盘后日线已有当日（或最新分时同日）汇总，立即回填进快照以便右侧汇总表展示 */
     if (!hasFlow && dTodayMatch && q && q.mainWan === undefined) {
@@ -398,13 +514,17 @@
       if (dLast.smallRatio !== null) q.smallRatio = dLast.smallRatio;
       q.darkDeltaWan = dLast.darkDeltaWan;
       q.darkWan = dLast.darkWan;
+      /* 日线回填的值同样要过管道：标记成「未确认」，下一帧快照一到就以快照为准。
+         否则日线（收盘口径）会被当成本轮基准，之后的真实快照全被判成跳变、翻身不得。 */
+      q._flowTs = 0; q._flowUnconf = 1;
     }
 
     var todayMain = (hasFlow && lastPt) ? lastPt.mainWan : ((q && q.mainWan !== undefined) ? q.mainWan : (dTodayMatch ? dLast.mainWan : null));
     var todayDark = (hasFlow && lastPt) ? lastPt.darkWan : ((q && q.darkWan !== undefined) ? q.darkWan : (dTodayMatch ? dLast.darkWan : null));
 
-    /* 休市后仅在确有分钟资金流时才用末值校准快照，绝不用无资金流的 0 值覆盖快照真实净额 */
-    if (q && lastPt && hasFlow && !T.isActive()) {
+    /* 休市后仅在确有分钟资金流、且这条序列就是当日序列时才用末值校准快照，
+       绝不用无资金流的 0 值、也不用上一交易日的序列覆盖快照真实净额 */
+    if (q && lastPt && hasFlow && !T.isActive() && seriesDayOK) {
       q.mainWan = todayMain; q.darkWan = todayDark; q.darkDeltaWan = lastPt.darkDeltaWan;
       q.superWan = lastPt.superWan; q.bigWan = lastPt.bigWan; q.medWan = lastPt.medWan; q.smallWan = lastPt.smallWan;
       if (lastPt.price > 0 && !(q.price > 0)) q.price = lastPt.price;
@@ -627,18 +747,24 @@
     }
     var curSlot = shParsed.list[shParsed.list.length - 1].slotIdx || 0;
     var totalVol = shVol + szVol;
-    var totalAmtYi = (shAmt + szAmt) / 1e8;
+    /* 盘前东财的 ndays=2 分时只含「上一交易日 + 再前一交易日」两天：
+       此时算出来的「较昨日同刻」其实是昨天 vs 前天，会凭空冒出一个放量/缩量数字。
+       只有这条分时确实属于当下这一天，量能口径才成立。 */
+    var mktDayOK = T.sameSessionDay(shParsed.dataDate);
+    var totalAmtYi = mktDayOK ? (shAmt + szAmt) / 1e8 : 0;
 
     /* 较昨日同刻放量/缩量金额（亿元） */
     var deltaYi = null;
-    var sh2 = splitTwoDaysAmt(shRaw, curSlot);
-    var sz2 = splitTwoDaysAmt(szRaw, curSlot);
-    if (sh2 && sz2) {
-      deltaYi = ((sh2.curAmt + sz2.curAmt) - (sh2.prevAmt + sz2.prevAmt)) / 1e8;
+    if (mktDayOK) {
+      var sh2 = splitTwoDaysAmt(shRaw, curSlot);
+      var sz2 = splitTwoDaysAmt(szRaw, curSlot);
+      if (sh2 && sz2) {
+        deltaYi = ((sh2.curAmt + sz2.curAmt) - (sh2.prevAmt + sz2.prevAmt)) / 1e8;
+      }
     }
 
     var ratio = null, prog = 0;
-    if (avgVol5d > 0 && curSlot >= 5) {
+    if (mktDayOK && avgVol5d > 0 && curSlot >= 5) {
       var sumSoFar = 0, sumAll = 0;
       for (var s = 0; s <= 240; s++) {
         var w = (R.SellModel && typeof R.SellModel.diurnalFactor === 'function')
@@ -658,6 +784,8 @@
     S.mktVolInfo = {
       ratio: ratio,
       deltaYi: deltaYi,
+      dataDay: shParsed.dataDate || '',
+      dayOK: mktDayOK,
       prog: prog,
       curSlot: curSlot,
       totalAmtYi: totalAmtYi,

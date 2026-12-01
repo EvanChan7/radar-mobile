@@ -619,6 +619,29 @@
     return !!prev;
   }
 
+  /* 存档里的「当日累计」字段一律丢弃：主力净流入 / 五档净额 / 净占比 / 涨跌额 / 成交量，
+     跨会话（甚至跨一次重启）就不再是同一个基准。旧版本把它们原样恢复，于是打开页面第一眼
+     看到的是上一次收盘时的几个亿，等真实快照回来再掉回真值 —— 用户看到的「主力资金跳变」
+     有一半来自这里。价格 / 名称保留，秒出图不受影响；昨收对齐到价格，盘前涨跌显示 0.00%。 */
+  var FLOW_KEYS = ['mainWan', 'darkWan', 'darkDeltaWan', 'superWan', 'bigWan', 'medWan', 'smallWan',
+    'mainRatio', 'superRatio', 'bigRatio', 'medRatio', 'smallRatio', '_flowAmt'];
+  function stripFlow(qm) {
+    Object.keys(qm).forEach(function (code) {
+      var q = qm[code];
+      if (!q || typeof q !== 'object') return;
+      for (var i = 0; i < FLOW_KEYS.length; i++) q[FLOW_KEYS[i]] = undefined;
+      q.changePct = 0;
+      q.changeAmt = 0;
+      q.volume = 0;
+      q.amount = 0;
+      q.turnover = 0;
+      q.volRatio = 0;
+      if (q.price > 0) q.preClose = q.price;
+      q.staleDay = true;
+    });
+    return qm;
+  }
+
   function loadSnapshot() {
     clearStaleIfNeeded();
     try {
@@ -630,6 +653,7 @@
         if (p[k] && typeof p[k] === 'object') state[k] = p[k];
       });
     } catch (e) {}
+    if (state.quotesMap) stripFlow(state.quotesMap);
   }
 
   /* —— 存档体检 + 手动备份 ——

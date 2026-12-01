@@ -151,8 +151,9 @@
         ctx.fill();
       }
 
+      /* 股价线：比均价线（1.1）明确粗一档，但不抢戏 —— 1.85 在高分屏上发糊、糊住了 BS 标记 */
       D.polyline(ctx, n, xAt, function (k) { return yP(pts[k].price); }, function (k) { return !(pts[k].price > 0); });
-      ctx.strokeStyle = P.price; ctx.lineWidth = 1.85; ctx.stroke();
+      ctx.strokeStyle = P.price; ctx.lineWidth = 1.5; ctx.stroke();
     }
 
     /* —— 坐标轴文字先于 BS 标签绘制，确保买卖点标签永远处于最上层不被数字遮挡 —— */

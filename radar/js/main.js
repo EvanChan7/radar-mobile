@@ -291,17 +291,45 @@
         var ov = r[3] && r[3].data && r[3].data.diff;
         if (Array.isArray(ov) && ov.length) {
           var mainSum = 0, hasMain = false, advSum = 0, decSum = 0, flatSum = 0, hasBreadth = false;
-          for (var i = 0; i < ov.length; i++) {
-            var v = parseFloat(ov[i].f62);
-            if (!isNaN(v)) { mainSum += v; hasMain = true; }
-            var upN = parseFloat(ov[i].f104), dnN = parseFloat(ov[i].f105), flN = parseFloat(ov[i].f106);
-            if (isFinite(upN) && isFinite(dnN) && (upN > 0 || dnN > 0)) {
-              advSum += upN; decSum += dnN; flatSum += (isFinite(flN) ? flN : 0);
-              hasBreadth = true;
-            }
+          /* 数据归属日校验：开盘前东财会把上一交易日的收盘概览原样发回来（f124 停在昨天），
+             不校验就会把昨天的两市主力净流入 / 涨跌家数当成今天的展示。 */
+          var dayOK = true, sawDay = false;
+          for (var di = 0; di < ov.length; di++) {
+            var dts = parseFloat(ov[di].f124);
+            if (dts > 0) { sawDay = true; if (!R.Time.sameSessionDay(R.Time.ymdOfSec(dts))) dayOK = false; }
           }
-          if (hasMain) { S.mktFlowYi = mainSum / 1e8; changed = true; }
-          if (hasBreadth) { S.mktBreadth = { adv: advSum, dec: decSum, flat: flatSum }; changed = true; }
+          if (sawDay && !dayOK) {
+            if (S.mktFlowYi !== null || S.mktBreadth) { S.mktFlowYi = null; S.mktBreadth = null; changed = true; }
+          } else {
+            for (var i = 0; i < ov.length; i++) {
+              var v = parseFloat(ov[i].f62);
+              if (!isNaN(v)) { mainSum += v; hasMain = true; }
+              var upN = parseFloat(ov[i].f104), dnN = parseFloat(ov[i].f105), flN = parseFloat(ov[i].f106);
+              if (isFinite(upN) && isFinite(dnN) && (upN > 0 || dnN > 0)) {
+                advSum += upN; decSum += dnN; flatSum += (isFinite(flN) ? flN : 0);
+                hasBreadth = true;
+              }
+            }
+            /* 两市主力同样做一次「突变确认」：45 秒才拉一次，正常波动可以有几十亿，
+               但 6 亿 → 60 亿 这种量级跳变必然是上游换口径。单帧异常不显示，
+               连续两轮一致才认，避免顶栏胶囊跟着闪。 */
+            if (hasMain) {
+              var nextYi = mainSum / 1e8, curYi = S.mktFlowYi;
+              var capYi = Math.max(Math.abs(isFinite(curYi) ? curYi : 0) * 0.8, 30);
+              if (curYi === null || curYi === undefined || !isFinite(curYi) || Math.abs(nextYi - curYi) <= capYi) {
+                S.mktFlowYi = nextYi; S._mktFlowPending = null; changed = true;
+              } else {
+                var pend = S._mktFlowPending;
+                var pendTol = Math.max(Math.abs(pend ? pend.v : 0) * 0.1, 5);
+                if (pend && Math.abs(nextYi - pend.v) <= pendTol) {
+                  S.mktFlowYi = nextYi; S._mktFlowPending = null; changed = true;
+                } else {
+                  S._mktFlowPending = { v: nextYi, t: Date.now() };
+                }
+              }
+            }
+            if (hasBreadth) { S.mktBreadth = { adv: advSum, dec: decSum, flat: flatSum }; changed = true; }
+          }
         }
         if (R.MacroQuotes && R.MacroQuotes.refresh) R.MacroQuotes.refresh(false);
         if (changed) App.renderSoon(0);

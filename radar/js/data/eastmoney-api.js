@@ -50,6 +50,14 @@
       /* 提取腾讯盘口五档（买一~买三 / 卖一~卖三），用于 9:15-9:25 竞价承接与挂单压力分析 */
       var bid1P = fn(9), bid1V = fn(10), bid2V = fn(12), bid3V = fn(14);
       var ask1P = fn(19), ask1V = fn(20), ask2V = fn(22), ask3V = fn(24);
+      /* 腾讯第 30 位是「行情时间」yyyyMMddHHmmss（北京时间）。转成东财 f124 同口径的秒级时间戳，
+         上层的「数据归属交易日」校验才能对这条兜底通道同样生效 —— 否则盘前腾讯给的也是
+         上一交易日收盘价，会被当成今天的涨跌展示。 */
+      var tag = String(f[30] || '').trim(), f124 = '-';
+      if (/^\d{14}$/.test(tag)) {
+        f124 = Math.floor(Date.UTC(+tag.slice(0, 4), +tag.slice(4, 6) - 1, +tag.slice(6, 8),
+          +tag.slice(8, 10) - 8, +tag.slice(10, 12), +tag.slice(12, 14)) / 1000);
+      }
       diff.push({
         f2: num(3), f3: num(32), f4: num(31), f5: num(36), f6: (f[37] !== undefined && !isNaN(parseFloat(f[37]))) ? parseFloat(f[37]) * 10000 : '-',
         /* 名称留空：GBK 解码偶尔会把中文弄乱，ingestSnapshots 会沿用观察池里已有的名字 */
@@ -57,10 +65,11 @@
         f15: num(33), f16: num(34), f17: num(5), f18: num(4),
         f20: yi(45), f21: yi(44),
         f62: '-', f66: '-', f69: '-', f72: '-', f75: '-', f78: '-', f81: '-', f84: '-', f87: '-', f184: '-',
+        f124: f124,
         _txBook: {
           bid1P: bid1P, bid1V: bid1V, bidSum3: bid1V + bid2V + bid3V,
           ask1P: ask1P, ask1V: ask1V, askSum3: ask1V + ask2V + ask3V,
-          timeTag: String(f[30] || '')
+          timeTag: tag
         }
       });
     });
@@ -197,9 +206,11 @@
       }, 'cb', { priority: 'low', tag: tag });
     },
 
-    /* 沪深两市实时大盘概览（获取两市主力净流入 f62 及上涨下跌平盘家数 f104/f105/f106） */
+    /* 沪深两市实时大盘概览（获取两市主力净流入 f62 及上涨下跌平盘家数 f104/f105/f106）
+       f124 = 这条行情最后更新时间，前端据此判断是不是「今天的」数据：
+       开盘前东财会原样返回上一交易日收盘快照，不校验就会把昨天的资金当今天展示。 */
     marketOverview: function () {
-      var q = 'fltt=2&invt=2&fields=f2,f3,f6,f12,f62,f104,f105,f106&secids=1.000001,0.399001&ut=' + C.EM_UT;
+      var q = 'fltt=2&invt=2&fields=f2,f3,f6,f12,f62,f104,f105,f106,f124&secids=1.000001,0.399001&ut=' + C.EM_UT;
       return G.schedule('mkt_overview', function () {
         return HOST_PUSH2 + '/api/qt/ulist.np/get?' + q + '&_=' + Date.now();
       }, 'cb', { priority: 'low' });

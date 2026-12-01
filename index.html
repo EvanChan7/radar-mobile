@@ -46,15 +46,16 @@
 </svg>
 
 <!-- ========== 顶部悬浮胶囊栏（无 Logo，卡片可从下方穿过） ========== -->
+<!-- 三枚胶囊常驻不隐藏：开盘前没有当日数据时由 "‑" 占位，避免顶栏忽隐忽现 -->
 <header class="topbar">
   <div class="top-pills">
-    <div class="pnl-pill" id="mktMainPill" hidden>
+    <div class="pnl-pill" id="mktMainPill">
       <span class="pnl-k">主力</span><span class="pnl-v num val-flat" id="mktMainVal">-</span>
     </div>
-    <div class="pnl-pill" id="mktVolPill" hidden>
+    <div class="pnl-pill" id="mktVolPill">
       <span class="pnl-k" id="mktVolLabel">放量</span><span class="pnl-v num val-flat" id="mktVolVal">-</span>
     </div>
-    <div class="pnl-pill" id="mktBreadthPill" hidden>
+    <div class="pnl-pill" id="mktBreadthPill">
       <span class="pnl-k">涨跌</span><span class="pnl-v num" id="mktBreadthVal"><span class="val-up" id="mktBreadthUp">-</span><span class="pnl-sep">/</span><span class="val-down" id="mktBreadthDown">-</span></span>
     </div>
   </div>

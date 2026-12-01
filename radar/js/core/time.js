@@ -60,6 +60,34 @@
     var hm = bj.getHours() * 100 + bj.getMinutes();
     return (hm >= 915 && hm <= 1132) || (hm >= 1300 && hm <= 1504);
   }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  /* 快照时间戳（秒）→ 北京自然日 YYYY-MM-DD；接口没给 / 非法值返回 ''。
+     东财 f124 就是「这条行情最后一次更新时间」，用它判断数据到底属于哪一天。 */
+  function ymdOfSec(sec) {
+    var n = Number(sec);
+    if (!(n > 0)) return '';
+    var d = new Date(n * 1000 + 8 * 3600000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function todayYmd() {
+    return (R.Session && R.Session.ymd) ? R.Session.ymd(beijingNow()) : '';
+  }
+
+  /* 这条快照能不能当成「当下这一天」的数据用：
+       · 数据日 == 今天                → 能（盘中 / 收盘后都是它）
+       · 今天休市（周末 / 节假日）      → 只认最近一个交易日（看到的就是上一收盘，不存在误导）
+       · 今天是交易日但数据不是今天的   → 不能（开盘前东财原样返回上一交易日收盘快照）
+     判断不通过时，资金 / 涨跌这类「当日累计」字段一律不可用，价格只认昨收。 */
+  function sameSessionDay(dataDay) {
+    if (!dataDay) return true;
+    var today = todayYmd();
+    if (dataDay === today) return true;
+    if (!R.Session || !R.Session.isTradingDay) return false;
+    if (!R.Session.isTradingDay(today)) return dataDay === R.Session.sessionNow();
+    return false;
+  }
+
   /* 市场阶段文案（顶栏已不再展示，保留给数据层/调试用） */
   function phaseLabel() {
     var bj = beijingNow(), day = bj.getDay();
@@ -73,6 +101,7 @@
 
   R.Time = {
     SLOTS: SLOTS, slotIdx: slotIdx, beijingNow: beijingNow, currentHHMM: currentHHMM,
-    isPre0915: isPre0915, isActive: isActive, phaseLabel: phaseLabel
+    isPre0915: isPre0915, isActive: isActive, phaseLabel: phaseLabel,
+    ymdOfSec: ymdOfSec, todayYmd: todayYmd, sameSessionDay: sameSessionDay
   };
 })(window.Radar);
