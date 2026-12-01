@@ -45,7 +45,8 @@
     var pts = cache.intraday, n = pts.length, W = ch.W, H = ch.H;
     var plotH = H - PAD_T - PAD_B;
     var hasFlow = cache.hasFlow;
-    var hasDark = hasFlow || !!(cache.darkInfo && cache.darkInfo.mode === 'truth');
+    /* 暗盘线只认东财真值：没有真值就不画，绝不画一条脱离真值的估算曲线 */
+    var hasDark = !!(cache.darkInfo && cache.darkInfo.mode === 'truth');
     var i;
 
     /* —— 通达信分时 BS 指标计算（同步缓存供 HUD 悬停读取） —— */

@@ -10,7 +10,7 @@
 
   function init() {
     ['expandPane', 'mLegend', 'mHud', 'mRtStrip', 'volScale', 'hudVol',
-     'hudChange', 'hudPrice', 'hudVwap', 'hudDark', 'hudMain', 'hudBs',
+     'legendDark', 'hudChange', 'hudPrice', 'hudVwap', 'hudDark', 'hudMain', 'hudBs',
      'mainActionBadge', 'mainActionText',
      'chartLoading', 'chartLoadingText', 'chartRetry',
      'rtMainAmt', 'rtMainRatio', 'rtSuperAmt', 'rtSuperRatio',
@@ -110,6 +110,12 @@
       }
     }
 
+    /* 明暗图例与曲线同命运：只有东财真值到达时才显示，无真值时连图例一起隐藏，
+       避免出现「图例写着明暗、图上却没这条线」的不一致。 */
+    if (el.legendDark) {
+      el.legendDark.hidden = !(cache && cache.darkInfo && cache.darkInfo.mode === 'truth');
+    }
+
     if (!isEtf) {
       setTier(el.rtMainAmt, el.rtMainRatio, q.mainWan, q.mainRatio);
       setTier(el.rtSuperAmt, el.rtSuperRatio, q.superWan, q.superRatio);
@@ -138,7 +144,7 @@
     var pt = cache.intraday[idx];
     var dp = cache.isEtf ? 3 : 2;
     var chgPct = (cache.preClose > 0 && pt.price > 0) ? ((pt.price - cache.preClose) / cache.preClose) * 100 : null;
-    var hasDark = !!(cache.hasFlow || (cache.darkInfo && cache.darkInfo.mode === 'truth'));
+    var hasDark = !!(cache.darkInfo && cache.darkInfo.mode === 'truth');
 
     R.setText(el.hudChange, chgPct === null ? '-' : F.pct(chgPct, 2, true));
     R.setClass(el.hudChange, chgPct === null ? 'val-flat' : F.valClass(chgPct));

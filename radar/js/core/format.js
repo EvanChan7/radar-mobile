@@ -62,6 +62,12 @@
     if (bad(v)) return 'val-flat';
     return v > 0 ? 'val-up' : (v < 0 ? 'val-down' : 'val-flat');
   }
+  /* 入参单位已经是「亿元」：千亿级取整，其余两位小数。
+     顶栏主力胶囊与放量胶囊、概览卡片共用，避免同一个金额在三处显示不同精度。 */
+  function yiMoney(v) {
+    if (bad(v)) return '-';
+    return (Math.abs(v) >= 1000 ? Math.round(v).toFixed(0) : Number(v).toFixed(2)) + '亿';
+  }
   function hhmm(str) {
     if (!str) return '';
     str = String(str).trim();
@@ -84,7 +90,7 @@
     return (withSign && wanVal > 0 ? '+' : '') + Math.round(wanVal).toLocaleString('en-US') + '万';
   }
 
-  R.Fmt = { wan: wan, flowAuto: flowAuto, yiOrWan: yiOrWan, emYuan: emYuan, emAxis: emAxis, volume: volume, volumeAxis: volumeAxis, pct: pct, valClass: valClass, hhmm: hhmm, ymd: ymd };
+  R.Fmt = { wan: wan, flowAuto: flowAuto, yiOrWan: yiOrWan, emYuan: emYuan, emAxis: emAxis, volume: volume, volumeAxis: volumeAxis, pct: pct, valClass: valClass, yiMoney: yiMoney, hhmm: hhmm, ymd: ymd };
 
   /* 证券代码 → 市场标识。5 开头是沪市基金（ETF/LOF），必须算沪市：
      之前只认 6/9，510300 会被拼成 0.510300，请求直接返回空。 */

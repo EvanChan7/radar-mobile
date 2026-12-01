@@ -127,7 +127,7 @@
     /* 1. 两市主力净流入 */
     var mainYi = S.mktFlowYi;
     if (mainYi !== null && mainYi !== undefined && isFinite(mainYi)) {
-      R.setText(el.ovMainFlow, Number(mainYi).toFixed(2) + '亿');
+      R.setText(el.ovMainFlow, F.yiMoney(mainYi));
       R.setClass(el.ovMainFlow, 'm-ov-v num ' + F.valClass(mainYi));
     } else {
       R.setText(el.ovMainFlow, '-');
@@ -141,9 +141,9 @@
     /* 2. 较昨日同刻放量（只用真实金额；开盘前口径不成立时给「-」） */
     var info = S.mktVolInfo || {};
     if (info.deltaYi !== null && info.deltaYi !== undefined && isFinite(info.deltaYi)) {
-      var d = Math.round(info.deltaYi);
+      var d = info.deltaYi;
       R.setText(el.ovVolLabel, d >= 0 ? '较昨日同刻放量' : '较昨日同刻缩量');
-      R.setText(el.ovVolDelta, d + '亿');
+      R.setText(el.ovVolDelta, F.yiMoney(d));
       R.setClass(el.ovVolDelta, 'm-ov-v num ' + F.valClass(d));
     } else {
       R.setText(el.ovVolLabel, '较昨日同刻');

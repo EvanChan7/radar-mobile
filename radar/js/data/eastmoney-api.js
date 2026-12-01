@@ -18,6 +18,7 @@
   var TREND_F2 = 'f51,f52,f53,f54,f55,f56,f57,f58';
   var HOST_PUSH2 = 'https://push2.eastmoney.com';
   var HOST_HIS = 'https://push2his.eastmoney.com'; // 历史资金流接口入口；与 push2 同属东财供应商，不作独立故障切换
+  var HOST_DARK = 'https://quotederivates.eastmoney.com'; // 暗盘榜单（CORS 全开 + 支持 code 单只过滤与 JSONP）
 
   /* opts 是调用方传进来的对象：复制一份再挂 proxy，免得同一个 opts 被复用后串味 */
   function safeQueryEncode(value) {
@@ -197,12 +198,16 @@
         .catch(function (e) { clearTimeout(timer); throw e; });
     },
 
-    /* 大盘指数 2 日分时（用于算沪深两市较昨日同刻放量/缩量金额） */
+    /* 大盘指数 2 日分时（用于算沪深两市较昨日同刻放量/缩量金额）。
+       必须走 push2his：push2 的 trends2 即使 ndays=2 也只回当天一天（实测 241 根），
+       昨日那一日缺失 → splitTwoDaysAmt 拿不到前一日累计额 → deltaYi 恒为空，
+       概览卡片大数字和顶栏放量胶囊会一起变成「-」，只剩小字里的当日成交总额。
+       push2his 同样支持 JSONP，ndays=2 实测回 482 根 / 两个交易日。 */
     marketTrends: function (secid, tag) {
       var q = 'secid=' + secid + '&fields1=' + TREND_F1 + '&fields2=' + TREND_F2 +
         '&iscr=0&ndays=2&ut=' + C.EM_UT_TRENDS;
       return G.schedule('mkt_trends_' + tag, function () {
-        return HOST_PUSH2 + '/api/qt/stock/trends2/get?' + q + '&_=' + Date.now();
+        return HOST_HIS + '/api/qt/stock/trends2/get?' + q + '&_=' + Date.now();
       }, 'cb', { priority: 'low', tag: tag });
     },
 
@@ -234,9 +239,51 @@
       }, 'cb', withProxy(opts, 'dayflow', q));
     },
 
-    /* 暗盘真值依赖本地服务聚合榜单，纯静态部署直接返回 null，自动由 DarkModel 客户端估算 */
-    dark: function () {
-      return Promise.resolve(null);
+    /* 暗盘真值：东财榜单接口 CORS 全开且支持 JSONP，静态部署也能直连取真值。
+       以前静态版直接返回 null → 全部走 DarkModel 客户端估算，那个「成交额×涨幅」模型
+       在大振幅个股上量纲会爆炸（荣联科技估出 -31亿，真值只有 -1754万），属于严重误报。
+       现在：本地服务模式仍走 /api/dark（服务端有采样序列、缓存更优）；静态模式逐只 JSONP。
+       返回结构统一为 {ok,date,today,items:{code:{an,m7,m8,ts}},series}，交给 Series.ingestDark。 */
+    dark: function (codes) {
+      if (!codes || !codes.length) return Promise.resolve(null);
+      var ymd = String(R.Time.todayYmd() || '').replace(/-/g, '');
+      if (!/^\d{8}$/.test(ymd)) return Promise.resolve(null);
+
+      /* 单只过滤时 market 只分沪/其它（北交所用 0 才命中），与 dark_feed.single_market_of 一致 */
+      function marketOf(code) {
+        if (code.charAt(0) === '6' || code.charAt(0) === '5') return '1';
+        if (code.charAt(0) === '9' && code.charAt(1) !== '2') return '1';
+        return '0';
+      }
+      var tasks = codes.map(function (code) {
+        if (!/^\d{6}$/.test(code)) return Promise.resolve(null);
+        var q = 'version=100&date=' + ymd + '&NumPerPage=100&sortflag=6&desc=1&market=' + marketOf(code) +
+          '&label=' + safeQueryEncode('个股') + '&StartPage=1&code=' + code;
+        return G.schedule('dark_' + code, function () {
+          return HOST_DARK + '/datacenter/darktrade?' + q + '&_=' + Date.now();
+        }, 'cb', { priority: 'low', scope: 'dark', lane: 'dark' }).then(function (j) {
+          if (!j || j.errid !== 0 || !j.data || !j.data.length) return null;
+          var row = null;
+          for (var i = 0; i < j.data.length; i++) {
+            if (String(j.data[i]['4'] || '').replace(/\D/g, '') === code) { row = j.data[i]; break; }
+          }
+          if (!row) return null;
+          var num = function (v) { var n = +v; return isFinite(n) ? n : 0; };
+          /* 字段 6=暗盘资金(元) 7=明盘(元) 8=含暗盘(元)，东财实测 8 == 6 + 7（400/400 样本） */
+          return { code: code, an: num(row['6']), m7: num(row['7']), m8: num(row['8']),
+            ts: Date.now(), date: String(j['1'] || ymd) };
+        }).catch(function () { return null; });
+      });
+      return Promise.all(tasks).then(function (rows) {
+        var items = {}, date = '', any = false;
+        rows.forEach(function (r) {
+          if (!r) return;
+          items[r.code] = { an: r.an, m7: r.m7, m8: r.m8, ts: r.ts };
+          date = r.date; any = true;
+        });
+        if (!any) return null;
+        return { ok: true, date: date, today: date === ymd, items: items, series: {} };
+      });
     },
 
     /* 按名称 / 代码搜索股票（用户打字触发，低频；本地服务模式也纳入东财统一闸门） */

@@ -58,12 +58,14 @@
   function gapBase() { return (Guard.proxyOk && !Guard.proxyDead) ? Guard.quickGapMs : Guard.minGapMs; }
 
   function scopeOf(task) {
+    if (task && task.scopeName) return task.scopeName;
     if (task && task.proxy && task.proxy.k) {
       var k = task.proxy.k;
       if (k === 'dayflow') return 'his';
       if (k === 'search') return 'search';
       if (k === 'fflow') return 'fflow';
       if (k === 'snap') return 'snap';
+      if (k === 'dark') return 'dark';
       return 'trends';
     }
     return 'trends';
@@ -295,7 +297,7 @@
     var self = this;
     opts = opts || {};
     var priority = opts.priority || 'normal';
-    var scope = scopeOf({ proxy: opts.proxy });
+    var scope = scopeOf({ proxy: opts.proxy, scopeName: opts.scope });
     var sc = getScope(scope);
 
     /* 冷却期内不发包；只按所在域名/接口桶拦截，互不牵连。 */

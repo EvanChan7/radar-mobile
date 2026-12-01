@@ -29,7 +29,7 @@
     var mainYi = S.mktFlowYi;
     var has = mainYi !== null && mainYi !== undefined && isFinite(mainYi);
     /* 千亿级用整数：小数在 48px 高的胶囊里只是噪声，还会把第三枚挤出行外 */
-    var txt = has ? (Math.abs(mainYi) >= 1000 ? Number(mainYi).toFixed(0) : Number(mainYi).toFixed(2)) + '亿' : DASH;
+    var txt = has ? R.Fmt.yiMoney(mainYi) : DASH;
     R.setText(el.mktMainVal, txt);
     R.setClass(el.mktMainVal, 'pnl-v num ' + (has ? R.Fmt.valClass(mainYi) : 'val-flat'));
   }
@@ -56,10 +56,10 @@
     var hasDelta = !!(info && info.deltaYi !== null && info.deltaYi !== undefined && isFinite(info.deltaYi));
     var lbl = '放量', vTxt = DASH, cls = 'pnl-v num val-flat';
     if (hasDelta) {
-      var d = Math.round(info.deltaYi);
+      var d = info.deltaYi;
       lbl = d > 0 ? '放量' : (d < 0 ? '缩量' : '平量');
-      vTxt = d + '亿';
-      cls = 'pnl-v num ' + (d > 0 ? 'val-up' : (d < 0 ? 'val-down' : 'val-flat'));
+      vTxt = R.Fmt.yiMoney(d);
+      cls = 'pnl-v num ' + R.Fmt.valClass(d);
     }
     R.setText(el.mktVolLabel, lbl);
     R.setText(el.mktVolVal, vTxt);

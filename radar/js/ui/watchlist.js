@@ -63,7 +63,8 @@
       price: el.querySelector('.wl-price'),
       pill: el.querySelector('.wl-pill'),
       main: vals[0],
-      dark: vals[1]
+      dark: vals[1],
+      darkLabel: el.querySelectorAll('.wl-flabel')[1]
     };
   }
 
@@ -100,6 +101,9 @@
     }
     setFlow(r.main, m);
     setFlow(r.dark, d);
+    /* 有东财真值就标「含暗盘」，没有才标「含暗盘·估」，避免把估算值冒充真值 */
+    var t = S.darkTruth && S.darkTruth[stk.code];
+    R.setText(r.darkLabel, t && isFinite(+t.m8) ? '含暗盘' : '含暗盘·估');
 
     var active = stk.code === S.selectedCode;
     var wasExpanded = r.el.classList.contains('is-expanded');

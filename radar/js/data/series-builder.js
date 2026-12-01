@@ -20,7 +20,40 @@
      有真值就用真值；没有（页面不是从本地服务打开、ETF、榜单里没有这只票）才退回 dark-model.js 的估算。 */
   function truthOf(code) {
     var t = S.darkTruth && S.darkTruth[code];
-    return (t && isFinite(+t.an)) ? t : null;
+    return (t && isFinite(+t.m8)) ? t : null;
+  }
+
+  /* 卡片「含暗盘」读数只认东财真值：m8（含暗盘总额）+ an（暗盘增量）。
+     绝不让图表估算值 / 日线回填值覆盖它 —— 那些路径量纲不可靠，正是 -31亿 误报的源头。
+     真值日期必须是当下这个交易日，跨日榜单不能套到今天的快照上。 */
+  function truthReading(code) {
+    var t = truthOf(code);
+    if (!t) return null;
+    var dd = String(t.date || '');
+    if (/^\d{8}$/.test(dd)) dd = dd.slice(0, 4) + '-' + dd.slice(4, 6) + '-' + dd.slice(6, 8);
+    if (dd && !T.sameSessionDay(dd)) return null;
+    var total = Number(t.m8) / 1e4, delta = Number(t.an) / 1e4;
+    return {
+      delta: isFinite(delta) ? delta : 0,
+      total: isFinite(total) && Math.abs(total) > 0 ? total : undefined
+    };
+  }
+
+  /* 把真值读数强制写回卡片与当日汇总（估算曲线仍留在 intraday 里画图） */
+  function applyTruthReading(code, q, cache) {
+    var tr = truthReading(code);
+    if (!tr) return;
+    if (tr.total !== undefined) q.darkWan = tr.total;
+    q.darkDeltaWan = tr.delta;
+    /* 榜单 m7 就是东财「主力明盘净流入」真值 —— 与含暗盘 m8 同源。
+       用户要求东财真值是唯一正确值：只要榜单到了，主力读数一律以 m7 为准，
+       快照 f62 仅在榜单未到时临时顶上，绝不反过来覆盖真值。 */
+    var t = truthOf(code);
+    if (t) {
+      var m7 = Number(t.m7) / 1e4;
+      if (isFinite(m7) && Math.abs(m7) > 0) q.mainWan = m7;
+    }
+    if (cache && cache.summary) cache.summary.dark['1d'] = q.darkWan;
   }
 
   /* 暗盘兜底（没有东财真值时）：场内基金不估（暗盘榜只有个股，估了也没意义），其余走价格驱动粗估 */
@@ -301,14 +334,21 @@
 
       var vwapEst = (parseFloat(d.f5) > 0 && amountYuan > 0) ? (amountYuan / (parseFloat(d.f5) * 100)) : price;
       if (!(vwapEst > 0) || Math.abs(vwapEst - price) / (price || 1) >= 0.25) vwapEst = price;
-      var dark = mainWan !== undefined
-        ? computeDarkPoolMinute(mainWan, superWan || 0, bigWan || 0, medWan || 0, smallWan || 0, price, vwapEst, preClose)
-        : { mainWan: undefined, darkDeltaWan: prev.darkDeltaWan, totalWithDarkWan: prev.darkWan };
-      if (mainWan !== undefined && !R.isFundCode(code) && amountYuan > 0 && openPx > 0) dark = R.DarkModel.snapshot(mainWan, amountYuan / 1e4, price, openPx);   // 没有真值时的兜底
-      var tr = truthOf(code);
+      /* 真值没到时「含暗盘」与明盘持平（暗盘增量 0）：宁可显示「没有额外暗盘」，
+         也不再用「成交额×涨幅」估出几十亿的假数字 —— 那正是荣联科技 -31亿 误报的来源。
+         真值到达后由 truthOf 分支覆盖为东财真实值。 */
+      var dark = { mainWan: mainWan, darkDeltaWan: 0, totalWithDarkWan: mainWan !== undefined ? mainWan : prev.darkWan };
+      var tr = truthReading(code);
       if (tr) {
-        var anWan = tr.an / 1e4;
-        dark = { mainWan: mainWan, darkDeltaWan: anWan, totalWithDarkWan: mainWan !== undefined ? (mainWan + anWan) : prev.darkWan };
+        /* 东财榜单实测 400/400 满足「字段8 == 字段6 + 字段7」，即 m8 就是含暗盘总额。
+           直接用 m8 做读数，与东财 App 显示严格一致（不再依赖 f62 与 m7 的微小口径差）。 */
+        var totalWan = tr.total !== undefined ? tr.total : (mainWan !== undefined ? (mainWan + tr.delta) : prev.darkWan);
+        /* 明盘读数同样锁定东财 m7：快照 f62 只是一路中间量，真值到了就以真值为准，
+           避免「主力卡片走 f62、含暗盘走榜单」的两套口径。 */
+        var t = truthOf(code);
+        var m7 = t ? Number(t.m7) / 1e4 : NaN;
+        var mainOut = (isFinite(m7) && Math.abs(m7) > 0) ? m7 : mainWan;
+        dark = { mainWan: mainOut, darkDeltaWan: tr.delta, totalWithDarkWan: totalWan };
       }
 
       var stk = S.stocks.find(function (s) { return s.code === code; });
@@ -322,7 +362,7 @@
         turnover: parseFloat(d.f8) || prev.turnover || 0,
         volRatio: parseFloat(d.f10) || prev.volRatio || 0,
         circMV: parseFloat(d.f21) || prev.circMV || 0,
-        mainWan: mainWan, darkWan: dark.totalWithDarkWan, darkDeltaWan: dark.darkDeltaWan,
+        mainWan: dark.mainWan, darkWan: dark.totalWithDarkWan, darkDeltaWan: dark.darkDeltaWan,
         superWan: superWan, bigWan: bigWan, medWan: medWan, smallWan: smallWan,
         mainRatio: hasFlow ? ratioOf(d.f184, mainWan, amountYuan) : prev.mainRatio,
         superRatio: hasFlow ? ratioOf(d.f69, superWan, amountYuan) : prev.superRatio,
@@ -548,6 +588,8 @@
         dark: { '1d': todayDark, '5d': sumRecent(5, 'darkWan'), '20d': sumRecent(20, 'darkWan') }
       }
     };
+    /* 真值finally：卡片与汇总只看东财真值，估算曲线只服务于图形，绝不污染读数 */
+    if (q) applyTruthReading(code, q, cache);
     /* 卖点引擎统一走「容器入参」：apply(cache) 会把 scores / signals / warnZones /
        state / threshold / warnThreshold 一起回填到 cache 上，图表和 HUD 直接读，
        不再各自调用一次再自己拼。v3.1 起 ETF 也启用（走纯价量路径，资金流权重自动归零）。 */
@@ -642,13 +684,44 @@
     if (cache.darkInfo || cache.hasFlow) {
       q.darkWan = tailLast.darkWan; q.darkDeltaWan = tailLast.darkDeltaWan;
     }
+    /* 读数必须以东财真值为准；上面的 tailLast 只用于图形曲线 */
+    applyTruthReading(code, q, cache);
     if (cache.summary) {
       if (cache.hasFlow) cache.summary.main['1d'] = dark.mainWan;
-      if (cache.darkInfo || cache.hasFlow) cache.summary.dark['1d'] = tailLast.darkWan;
+      if (cache.darkInfo || cache.hasFlow) cache.summary.dark['1d'] = q.darkWan;
     }
     if (R.SellModel) R.SellModel.apply(cache);
     if (R.BuyModel) R.BuyModel.apply(cache);
     return true;
+  }
+
+  /* 把本次东财真值并入该股的采样序列。
+     · 静态版每 60s 只拿到一个「当前时点」的 m8/m7/an，靠这里逐点累积成曲线；
+     · 本地服务版还带 series（[[HH:MM, an元]]，只有暗盘增量），
+       用当前 m7 还原成 m8 = an + m7，作为历史真值点。
+     同一时刻后值覆盖前值，跨日清空 —— 序列里的每个点都是东财真值，没有估算。 */
+  function mergeDarkSamples(code, it, res) {
+    var old = S.darkTruth && S.darkTruth[code];
+    var samples = (old && old.samples) ? old.samples.slice() : [];
+    if (old && old.date && res.date && old.date !== res.date) samples = [];
+    var map = {};
+    samples.forEach(function (p) { if (p && p.t) map[p.t] = p; });
+
+    var ser = (res.series && res.series[code]) || [];
+    for (var i = 0; i < ser.length; i++) {
+      var row = ser[i] || [];
+      var t = String(row[0] || '');
+      var an = Number(row[1]);            // 元
+      if (!/^\d{1,2}:\d{2}$/.test(t) || !isFinite(an)) continue;
+      map[t] = { t: t, an: an, m7: it.m7, m8: an + it.m7 };
+    }
+    /* 当前时点（静态版核心）：收盘后 currentHHMM() 恒为 15:00，自然覆盖为终值 */
+    var nowT = T.currentHHMM();
+    map[nowT] = { t: nowT, an: it.an, m7: it.m7, m8: it.m8 };
+
+    var out = Object.keys(map).map(function (k) { return map[k]; });
+    out.sort(function (a, b) { return a.t < b.t ? -1 : (a.t > b.t ? 1 : 0); });
+    return out;
   }
 
   /* /api/dark 返回 → 存真值，并立刻刷新受影响的显示。返回 true 表示有东西变了，调用方据此重绘。 */
@@ -659,14 +732,15 @@
     Object.keys(res.items).forEach(function (code) {
       var it = res.items[code];
       var old = S.darkTruth[code];
-      var ser = (res.series && res.series[code]) || [];
-      if (!old || old.an !== it.an || old.date !== res.date || (old.series || []).length !== ser.length) changed = true;
-      S.darkTruth[code] = { an: it.an, m7: it.m7, m8: it.m8, series: ser, date: res.date, today: !!res.today, ts: it.ts };
+      var samples = mergeDarkSamples(code, it, res);
+      if (!old || old.an !== it.an || old.m8 !== it.m8 || old.date !== res.date ||
+          (old.samples || []).length !== samples.length) changed = true;
+      S.darkTruth[code] = {
+        an: it.an, m7: it.m7, m8: it.m8, samples: samples, series: (res.series && res.series[code]) || [],
+        date: res.date, today: !!res.today, ts: it.ts
+      };
       var q = S.quotesMap[code];
-      if (q) {
-        var d = it.an / 1e4;
-        q.darkDeltaWan = d; q.darkWan = (q.mainWan || 0) + d;
-      }
+      if (q) applyTruthReading(code, q, S.seriesCache[code]);
     });
     if (changed) refreshDark(S.selectedCode);
     return changed;
@@ -678,9 +752,10 @@
     if (!cache || !cache.intraday || !cache.intraday.length) return;
     if (!applyDarkTruth(code, cache.intraday)) return;
     cache.darkInfo = { mode: 'truth' };
-    var last = cache.intraday[cache.intraday.length - 1], q = S.quotesMap[code];
-    if (q) { q.darkWan = last.darkWan; q.darkDeltaWan = last.darkDeltaWan; }
-    if (cache.summary) cache.summary.dark['1d'] = last.darkWan;
+    var q = S.quotesMap[code];
+    /* 曲线用 anchor 摊到分钟，但卡片读数直接取东财 m8 —— 曲线的桥接尾值与真值可能有
+       几分钱级差异，绝不能让曲线尾值反过来污染卡片（之前 -31亿 就是这么混进来的）。 */
+    if (q) applyTruthReading(code, q, cache);
     R.Store.touch();
   }
 
