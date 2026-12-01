@@ -83,11 +83,15 @@ $('chartHead').addEventListener('click',e=>{
   if(b.id==='chipToggle'){
     st.chipOn=st.chipOn===false;               // 手机版默认为 false（关闭）
     b.setAttribute('aria-pressed',String(st.chipOn));
-    b.querySelector('b').textContent=st.chipOn?'开':'关';
     b.classList.toggle('on',!!st.chipOn);
     store.set('settings:chipOn',st.chipOn?'1':'0');
     closeSelects();
     requestDraw();
+    return;
+  }
+  if(b.id==='subEditBtn'){
+    closeSelects();
+    openSubEditor();
     return;
   }
   if(b.dataset.p){switchPeriod(b.dataset.p);closeSelects();}
@@ -459,6 +463,74 @@ function importStoreFile(file){
   r.onerror=()=>alert('读取文件失败');
   r.readAsText(file);
 }
+/* ===== 副图管理弹窗（首页展示 1~10 个 + 排序 + 全部指标池） ===== */
+function saveSubCharts(){
+  try{store.set('settings:subCharts',JSON.stringify(st.subCharts));}catch(e){}
+  if(typeof syncChartPanelHeight==='function')syncChartPanelHeight();
+  requestDraw();
+}
+function renderSubEditor(){
+  const activeEl=$('subActiveList'),allEl=$('subAllList'),cntEl=$('subEditorCount');
+  if(!activeEl||!allEl)return;
+  const list=st.subCharts,byId=new Map(SUB_CHARTS_CATALOG.map(x=>[x.id,x]));
+  if(cntEl)cntEl.textContent=`已选 ${list.length} / 10`;
+  activeEl.innerHTML=list.map((id,idx)=>{
+    const item=byId.get(id);if(!item)return '';
+    const canDel=list.length>1;
+    return `<div class="subItem" data-id="${id}">
+      <span class="subItemName">${idx+1}. ${item.name}</span>
+      <button class="subItemBtn" data-act="up" ${idx===0?'disabled':''} aria-label="上移">↑</button>
+      <button class="subItemBtn" data-act="dn" ${idx===list.length-1?'disabled':''} aria-label="下移">↓</button>
+      <button class="subItemBtn rem" data-act="rem" ${canDel?'':'disabled'}>移除</button>
+    </div>`;
+  }).join('');
+  const more=SUB_CHARTS_CATALOG.filter(item=>!list.includes(item.id));
+  const full=list.length>=10;
+  allEl.innerHTML=more.map(item=>`<div class="subItem" data-id="${item.id}">
+      <span class="subItemName">${item.name}</span>
+      <button class="subItemBtn add" data-act="add" ${full?'disabled':''}>+ 添加</button>
+    </div>`).join('');
+}
+function openSubEditor(){
+  const m=$('subEditorMask');if(!m)return;
+  renderSubEditor();
+  m.classList.add('on');
+  m.style.display='flex';
+}
+function closeSubEditor(){
+  const m=$('subEditorMask');if(!m)return;
+  m.classList.remove('on');
+  m.style.display='none';
+}
+(function bindSubEditor(){
+  const btnOpen=$('subEditBtn');
+  if(btnOpen){
+    btnOpen.addEventListener('click',e=>{
+      e.stopPropagation();
+      closeSelects();
+      openSubEditor();
+    });
+  }
+  const m=$('subEditorMask');if(!m)return;
+  m.addEventListener('click',e=>{
+    if(e.target===m){closeSubEditor();return;}
+    const btn=e.target.closest('button');if(!btn)return;
+    if(btn.id==='subEditorDone'){closeSubEditor();return;}
+    if(btn.id==='subEditorReset'){
+      st.subCharts=DEFAULT_SUB_CHARTS.slice();
+      saveSubCharts();renderSubEditor();return;
+    }
+    const row=btn.closest('.subItem');if(!row)return;
+    const id=row.dataset.id,act=btn.dataset.act,arr=st.subCharts.slice(),idx=arr.indexOf(id);
+    if(act==='up'&&idx>0){[arr[idx-1],arr[idx]]=[arr[idx],arr[idx-1]];}
+    else if(act==='dn'&&idx>=0&&idx<arr.length-1){[arr[idx],arr[idx+1]]=[arr[idx+1],arr[idx]];}
+    else if(act==='rem'&&idx>=0&&arr.length>1){arr.splice(idx,1);}
+    else if(act==='add'&&idx<0&&arr.length<10){arr.push(id);}
+    else return;
+    st.subCharts=arr;saveSubCharts();renderSubEditor();
+  });
+})();
+
 function renderSrcPanel(){
   const s=cacheStats(),lg=typeof ledgerStats==='function'?ledgerStats():{codes:0,days:0};
   // 熔断中的上游直接列出来：用户看到「备用源」时必须能在这里查到原因和剩余冷却时间

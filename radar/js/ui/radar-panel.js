@@ -9,7 +9,7 @@
   var lastIntentDetail = '';
 
   function init() {
-    ['expandPane', 'mLegend', 'mHud', 'mRtStrip', 'volScale', 'hudVol',
+    ['expandPane', 'mLegend', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
      'legendDark', 'hudChange', 'hudPrice', 'hudVwap', 'hudDark', 'hudMain', 'hudBs',
      'mainActionBadge', 'mainActionText',
      'chartLoading', 'chartLoadingText', 'chartRetry',
@@ -94,6 +94,7 @@
     else { paintEmpty(); armEmptyTimer(); }
     if (el.volScale) {
       R.setText(el.volScale, (has && R.VolumeChart) ? '峰值 ' + F.volume(R.VolumeChart.scale(cache).peak) : '-');
+    R.setText(el.absorbScale, (has && R.AbsorbChart) ? '峰值 ' + R.AbsorbChart.scale(cache).peak.toFixed(1) : '-');
     }
 
     if (el.mainActionBadge) {
@@ -138,6 +139,11 @@
         var lastPt = (cache && cache.intraday && cache.intraday.length) ? cache.intraday[cache.intraday.length - 1] : null;
         R.setText(el.hudVol, (lastPt && lastPt.vol !== undefined) ? F.volume(lastPt.vol) : '-');
       }
+      if (el.hudAbsorb && R.AbsorbChart) {
+        var ab = R.AbsorbChart.compute(cache);
+        var lastAb = (ab.arr && ab.arr.length) ? ab.arr[ab.arr.length - 1] : null;
+        R.setText(el.hudAbsorb, lastAb != null ? lastAb.toFixed(2) : '-');
+      }
       return;
     }
 
@@ -165,6 +171,11 @@
     }
 
     if (el.hudVol) R.setText(el.hudVol, pt.vol !== undefined ? F.volume(pt.vol) : '-');
+    if (el.hudAbsorb && R.AbsorbChart) {
+      var ab2 = R.AbsorbChart.compute(cache);
+      var vAb = ab2.arr ? ab2.arr[idx] : null;
+      R.setText(el.hudAbsorb, vAb != null ? vAb.toFixed(2) : '-');
+    }
   }
 
   R.RadarPanel = { init: init, update: update, updateHud: updateHud };

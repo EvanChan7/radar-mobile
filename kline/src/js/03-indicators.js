@@ -443,6 +443,7 @@ function build(raw){
   st.zy=typeof calcZhiyan==='function'?calcZhiyan(K):null;
   st.jcdy=typeof calcJcdySubs==='function'?calcJcdySubs(K,st.indexMap):null;
   st.jcdyNetBuy=typeof calcJcdyNetBuy==='function'?calcJcdyNetBuy(K,st.flowMap,st.darkMap):null;
+  st.jcdyCumNetBuy=typeof calcCumNetBuy==='function'?calcCumNetBuy(K,st.flowMap,st.darkMap):null;
   clampBarIndices(K.length); // K 线已换人：把上一只股票的选区/视野/悬停索引裁进新范围，否则 draw()/metrics() 会越界抛错
 }
 const chipPrice=b=>st.mn*Math.exp(st.r*(b+.5));

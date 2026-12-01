@@ -113,6 +113,25 @@ function polyline(g,arr,v0,v1,X,Y,color,width){
   }
   g.stroke();
 }
+function chartMetrics(mobile){
+  return {MAIN_H:mobile?290:300,AI_H:mobile?152:144,SUB_H:mobile?114:104,GAP:5,bottomPad:mobile?14:8};
+}
+function syncChartPanelHeight(){
+  const panel=$('chartPanel');
+  if(!panel)return;
+  const W=panel.clientWidth||window.innerWidth||375;
+  const mobile=W<600;
+  const {MAIN_H,AI_H,SUB_H,GAP,bottomPad}=chartMetrics(mobile);
+  const list=(st.subCharts&&st.subCharts.length)?st.subCharts:['wave'];
+  const headH=($('chartHead')?.offsetHeight)||46;
+  const top=mobile?26:39;
+  let subSum=0;
+  list.forEach(id=>{subSum+=(id==='wave'?AI_H:SUB_H);});
+  const total=headH+top+MAIN_H+subSum+list.length*GAP+bottomPad;
+  panel.style.height=total+'px';
+  panel.style.minHeight=total+'px';
+  panel.style.maxHeight='none';
+}
 function draw(){
   const cv=$('cv'),W=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1,K=st.k;
   if(!W||!H)return;
@@ -149,49 +168,32 @@ function draw(){
   const ZY=st.mainMode==='zhiyan'&&st.zy?.valid?st.zy:null;
   const BB=st.mainMode==='bbi'&&st.bbi?st.bbi:null;
   const top=MOBILE?26:39;
-  let priceTop,priceBottom,waveTop,waveBottom,macdTop,macdBottom,volTop,volBottom,bollTop,bollBottom,
-      netBuyTop,netBuyBottom,fishTop,fishBottom,stateTop,stateBottom,sailorTop,sailorBottom,ctrlTop,ctrlBottom,
-      chartBottom,aiH,subH;
-  if(MOBILE){
-    /* 手机版：主图 + 波段信号灯 + 8 个等高副图（MACD/成交量/BOLL/主力净买额/捕捞季节/主力状态F/水手突破F/主力控盘）。
-       所有常规副图严格等高 subH，统一 5px 间距，保证视觉节奏整齐。 */
-    const GAP=5,bottomPad=14,total=H-top-bottomPad;
-    const mainH=clamp(Math.round(total*.21),250,310);
-    const rest=Math.max(520,total-mainH-9*GAP);
-    const aiH0=clamp(Math.round(rest*.145),136,166);
-    subH=Math.floor((rest-aiH0)/8);
-    aiH=rest-subH*8;
-    ctrlBottom=H-bottomPad;ctrlTop=ctrlBottom-subH;
-    sailorBottom=ctrlTop-GAP;sailorTop=sailorBottom-subH;
-    stateBottom=sailorTop-GAP;stateTop=stateBottom-subH;
-    fishBottom=stateTop-GAP;fishTop=fishBottom-subH;
-    netBuyBottom=fishTop-GAP;netBuyTop=netBuyBottom-subH;
-    bollBottom=netBuyTop-GAP;bollTop=bollBottom-subH;
-    volBottom=bollTop-GAP;volTop=volBottom-subH;
-    macdBottom=volTop-GAP;macdTop=macdBottom-subH;
-    waveBottom=macdTop-GAP;waveTop=waveBottom-aiH;
-    priceTop=top+(HY?36:0);priceBottom=waveTop-GAP-2;chartBottom=ctrlBottom;
-  }else{
-    priceTop=top+(HY?36:0);
-    const GAP=5;
-    const AV=H-top-8-9*GAP;
-    const mainH=clamp(Math.round(AV*.24),210,340);
-    const rest=Math.max(480,AV-mainH);
-    const aiH0=clamp(Math.round(rest*.15),110,165);
-    subH=Math.floor((rest-aiH0)/8);
-    aiH=rest-subH*8;
-    ctrlBottom=H-8;ctrlTop=ctrlBottom-subH;
-    sailorBottom=ctrlTop-GAP;sailorTop=sailorBottom-subH;
-    stateBottom=sailorTop-GAP;stateTop=stateBottom-subH;
-    fishBottom=stateTop-GAP;fishTop=fishBottom-subH;
-    netBuyBottom=fishTop-GAP;netBuyTop=netBuyBottom-subH;
-    bollBottom=netBuyTop-GAP;bollTop=bollBottom-subH;
-    volBottom=bollTop-GAP;volTop=volBottom-subH;
-    macdBottom=volTop-GAP;macdTop=macdBottom-subH;
-    waveBottom=macdTop-GAP;waveTop=waveBottom-aiH;
-    priceBottom=waveTop-GAP-4;chartBottom=ctrlBottom;
+  const {AI_H,SUB_H,GAP,bottomPad}=chartMetrics(MOBILE);
+  const activeSubs=(st.subCharts&&st.subCharts.length)?st.subCharts:['wave'];
+  const panePos={};
+  let curY=H-bottomPad;
+  for(let idx=activeSubs.length-1;idx>=0;idx--){
+    const id=activeSubs[idx];
+    const h=id==='wave'?AI_H:SUB_H;
+    panePos[id]={top:curY-h,bottom:curY,h};
+    curY=curY-h-GAP;
   }
-  const macdH=subH,volH=subH,bollH=subH;
+  const priceTop=top+(HY?36:0);
+  const priceBottom=curY-(MOBILE?2:4);
+  const chartBottom=H-bottomPad;
+  const waveTop=panePos.wave?panePos.wave.top:0,waveBottom=panePos.wave?panePos.wave.bottom:0,aiH=panePos.wave?panePos.wave.h:AI_H;
+  const macdTop=panePos.macd?panePos.macd.top:0,macdBottom=panePos.macd?panePos.macd.bottom:0,macdH=panePos.macd?panePos.macd.h:SUB_H;
+  const volTop=panePos.vol?panePos.vol.top:0,volBottom=panePos.vol?panePos.vol.bottom:0,volH=panePos.vol?panePos.vol.h:SUB_H;
+  const bollTop=panePos.boll?panePos.boll.top:0,bollBottom=panePos.boll?panePos.boll.bottom:0,bollH=panePos.boll?panePos.boll.h:SUB_H;
+  const netBuyTop=panePos.netBuy?panePos.netBuy.top:0,netBuyBottom=panePos.netBuy?panePos.netBuy.bottom:0;
+  const fishTop=panePos.fishing?panePos.fishing.top:0,fishBottom=panePos.fishing?panePos.fishing.bottom:0;
+  const stateTop=panePos.mainState?panePos.mainState.top:0,stateBottom=panePos.mainState?panePos.mainState.bottom:0;
+  const sailorTop=panePos.sailor?panePos.sailor.top:0,sailorBottom=panePos.sailor?panePos.sailor.bottom:0;
+  const ctrlTop=panePos.control?panePos.control.top:0,ctrlBottom=panePos.control?panePos.control.bottom:0;
+  const cumTop=panePos.cumNetBuy?panePos.cumNetBuy.top:0,cumBottom=panePos.cumNetBuy?panePos.cumNetBuy.bottom:0;
+  const dChipTop=panePos.dragonChip?panePos.dragonChip.top:0,dChipBottom=panePos.dragonChip?panePos.dragonChip.bottom:0;
+  const dBandTop=panePos.dragonBand?panePos.dragonBand.top:0,dBandBottom=panePos.dragonBand?panePos.dragonBand.bottom:0;
+  const subH=SUB_H;
   if(kx-L<80||priceBottom-priceTop<56)return;
   const count=v1-v0+1,bw=(kx-L)/count,X=i=>L+(i-v0+.5)*bw;
   let lo=Infinity,hi=0,vm=1;
@@ -562,12 +564,12 @@ function draw(){
     g.textAlign='left';g.lineJoin='miter';
   }
   // ==================== 副图 1 · 波段信号灯（恢复原版融合式图形） ====================
+  if(panePos.wave){
   /*
    * 保留原图最有价值的视觉语言：一张坐标图里同时呈现评分曲线、KDJ 色带和事件标记。
    * 正向评分 0~100 与 KDJ 0~100 共用零轴以上区域；负向评分 -100~0 位于零轴以下。
    * 不再拆成上下两条轨道，也不增加新的图形类别。本段只负责视觉绘制，不参与模型计算。
    */
-  {
   const P=st.wave,IN=st.ind;
   g.save();paneBox(g,L,kx,waveTop,waveBottom,boxPad);
   /* 事件带从 3 行扩到 4 行：最上面新增「信号」行放主升共振 / 真底反转，
@@ -793,7 +795,7 @@ function draw(){
   /* 四色柱体是这套指标的核心语言：红实心＝零上加速、红空心＝零上衰竭、
      青实心＝零下杀跌、洋红加粗＝零下拐头。文字只在「二次金叉 / 底背离」出现，
      普通金叉用三角标记，避免原版每个金叉都写字导致的重叠。 */
-  {
+  if(panePos.macd){
   const M=st.macd,P=st.wave;
   g.save();paneBox(g,L,kx,macdTop,macdBottom,boxPad);
   const headH=MOBILE?34:18,plotT=macdTop+headH,plotB=macdBottom-4;
@@ -902,7 +904,7 @@ function draw(){
   if(!MOBILE){g.font='9px '+CH_FONT;g.fillStyle='#6e6e73';g.fillText(mx.toFixed(2),kx+7,plotT+8);g.fillText((-mx).toFixed(2),kx+7,plotB-1);}
   g.restore();}
   // ==================== 副图 3 · 成交量 ====================
-  {
+  if(panePos.vol){
   g.save();paneBox(g,L,kx,volTop,volBottom,boxPad);
   paneTitle(g,'成交量',pL,volTop+(MOBILE?15:14));
   const kk=K[pi];
@@ -973,7 +975,7 @@ function draw(){
   }
   g.restore();}
   // ==================== 副图 4 · BOLL(20,2) ====================
-  {
+  if(panePos.boll){
   const B=st.boll,FF=CH_FONT,YEL='#ffd60a',CYA='#64d2ff',PUR='#bf5af2';
   g.save();paneBox(g,L,kx,bollTop,bollBottom,boxPad);
   const sg=B?B.sig[pi]:null;
@@ -1061,7 +1063,7 @@ function draw(){
   g.font='11px '+CH_FONT;g.textAlign='left';
   g.restore();}
   // ==================== 副图 5 · 主力净买额 ====================
-  {
+  if(panePos.netBuy){
   const NB=st.jcdyNetBuy,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
   g.save();paneBox(g,L,kx,netBuyTop,netBuyBottom,boxPad);
   let hx=pL;const hy=netBuyTop+(MOBILE?15:14);
@@ -1101,7 +1103,7 @@ function draw(){
   }
   g.restore();}
   // ==================== 副图 6 · 捕捞季节 ====================
-  {
+  if(panePos.fishing){
   const FS=st.jcdy?.fishing,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
   g.save();paneBox(g,L,kx,fishTop,fishBottom,boxPad);
   let hx=pL;const hy=fishTop+(MOBILE?15:14);
@@ -1155,7 +1157,7 @@ function draw(){
   }
   g.restore();}
   // ==================== 副图 7 · 主力状态 F ====================
-  {
+  if(panePos.mainState){
   const MS=st.jcdy?.mainState,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
   g.save();paneBox(g,L,kx,stateTop,stateBottom,boxPad);
   let hx=pL;const hy=stateTop+(MOBILE?15:14);
@@ -1210,7 +1212,7 @@ function draw(){
   }
   g.restore();}
   // ==================== 副图 8 · 水手突破 F ====================
-  {
+  if(panePos.sailor){
   const SL=st.jcdy?.sailor,FF=CH_FONT;
   g.save();paneBox(g,L,kx,sailorTop,sailorBottom,boxPad);
   let hx=pL;const hy=sailorTop+(MOBILE?15:14);
@@ -1247,7 +1249,7 @@ function draw(){
   }
   g.restore();}
   // ==================== 副图 9 · 主力控盘（自制） ====================
-  {
+  if(panePos.control){
   const CT=st.jcdy?.control,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
   g.save();paneBox(g,L,kx,ctrlTop,ctrlBottom,boxPad);
   let hx=pL;const hy=ctrlTop+(MOBILE?15:14);
@@ -1282,6 +1284,107 @@ function draw(){
     }
     polyline(g,CT.degree,v0,v1,X,Y9,'#ffd60a',1.2);
     if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(hi9.toFixed(1),kx+7,pT+8);g.fillText('0.0',kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 副图 10 · 累计主力净买额 ====================
+  if(panePos.cumNetBuy){
+  const CB=st.jcdyCumNetBuy,FF=CH_FONT;
+  g.save();paneBox(g,L,kx,cumTop,cumBottom,boxPad);
+  let hx=pL;const hy=cumTop+(MOBILE?15:14);
+  paneTitle(g,'累计主力净买额',hx,hy);hx+=g.measureText('累计主力净买额').width+10;
+  const vNow=CB?CB.val[pi]:NaN;
+  const fmtWan=v=>!fin(v)?'—':(Math.abs(v)>=1e4?(v/1e4).toFixed(2)+'亿':v.toFixed(0)+'万');
+  if(CB&&CB.hasAny){
+    g.font='10px '+FF;
+    const tx1=fmtWan(vNow);
+    g.fillStyle=fin(vNow)?(vNow>=0?'#ff453a':'#64d2ff'):'#8e8e93';
+    g.fillText(tx1,hx,hy);hx+=g.measureText(tx1).width+8;
+    if(hx+46<pR){g.font='9px '+FF;g.fillStyle='#636366';g.fillText(CB.hasDark?'3日·含暗盘':'3日·明盘',hx,hy);}
+  }else{
+    g.font='10px '+FF;g.fillStyle='#6e6e73';g.fillText(isMinutePeriod()?'仅日K支持':'暂无资金流数据',hx,hy);
+  }
+  const pT=cumTop+(MOBILE?24:22),pB=cumBottom-(MOBILE?8:6);
+  if(CB&&CB.hasAny&&pB-pT>16){
+    let lo10=0,hi10=0;
+    for(let i=v0;i<=v1;i++){if(fin(CB.val[i])){lo10=Math.min(lo10,CB.val[i]);hi10=Math.max(hi10,CB.val[i]);}}
+    const sp=Math.max(Math.abs(lo10),Math.abs(hi10),1)*.12;lo10-=sp*.5;hi10+=sp*.5;
+    if(hi10<=lo10){lo10=-1;hi10=1;}
+    const Y10=v=>pT+(hi10-v)/(hi10-lo10)*(pB-pT),y0=Y10(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    // DRAWBAND 填充（红正/青负）
+    for(let i=v0;i<v1;i++){
+      const a=CB.val[i],b2=CB.val[i+1];
+      if(!fin(a)||!fin(b2))continue;
+      const x1=X(i),x2=X(i+1),ya=Y10(a),yb=Y10(b2);
+      g.fillStyle=(a+b2)>=0?'rgba(255,69,58,.36)':'rgba(100,210,255,.32)';
+      g.beginPath();g.moveTo(x1,y0);g.lineTo(x1,ya);g.lineTo(x2,yb);g.lineTo(x2,y0);g.closePath();g.fill();
+    }
+    polyline(g,CB.val,v0,v1,X,Y10,'#ff6961',1.4);
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(fmtWan(hi10),kx+7,pT+8);g.fillText(fmtWan(lo10),kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 副图 11 · 神龙筹码 ====================
+  if(panePos.dragonChip){
+  const DC=st.jcdy?.dragonChip,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
+  g.save();paneBox(g,L,kx,dChipTop,dChipBottom,boxPad);
+  let hx=pL;const hy=dChipTop+(MOBILE?15:14);
+  paneTitle(g,'神龙筹码',hx,hy);hx+=g.measureText('神龙筹码').width+10;
+  if(DC&&fin(DC.profit[pi])){
+    g.font='9.5px '+FF;
+    const segs=[
+      ['获利 '+DC.profit[pi].toFixed(1)+'%', '#ff453a'],
+      ['浮动 '+DC.floating[pi].toFixed(1)+'%', '#0a84ff'],
+      ['套牢 '+DC.trapped[pi].toFixed(1)+'%', '#30d158']
+    ];
+    segs.forEach(([t,c])=>{if(hx+g.measureText(t).width<pR){g.fillStyle=c;g.fillText(t,hx,hy);hx+=g.measureText(t).width+7;}});
+  }
+  const pT=dChipTop+(MOBILE?24:22),pB=dChipBottom-(MOBILE?8:6);
+  if(DC&&pB-pT>16){
+    const Y11=v=>pT+(100-v)/100*(pB-pT),y0=Y11(0),y100=Y11(100);
+    for(let i=v0;i<=v1;i++){
+      const pr=DC.profit[i],mh=DC.maHi[i];
+      if(!fin(pr)||!fin(mh))continue;
+      const x=X(i)-barW/2,yP=Y11(pr),yM=Y11(mh);
+      g.fillStyle='rgba(255,69,58,.82)';g.fillRect(x,yP,barW,Math.max(1,y0-yP));
+      g.fillStyle='rgba(10,132,255,.78)';g.fillRect(x,yM,barW,Math.max(0,yP-yM));
+      g.fillStyle='rgba(48,209,88,.72)';g.fillRect(x,y100,barW,Math.max(0,yM-y100));
+    }
+    polyline(g,DC.profit,v0,v1,X,Y11,'#f5f5f7',1.2);
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText('100',kx+7,pT+8);g.fillText('0',kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 副图 12 · 神龙波段 ====================
+  if(panePos.dragonBand){
+  const DB=st.jcdy?.dragonBand,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
+  g.save();paneBox(g,L,kx,dBandTop,dBandBottom,boxPad);
+  let hx=pL;const hy=dBandTop+(MOBILE?15:14);
+  paneTitle(g,'神龙波段',hx,hy);hx+=g.measureText('神龙波段').width+10;
+  const sNow=DB?DB.strength[pi]:NaN;
+  if(DB&&fin(sNow)){
+    g.font='10px '+FF;
+    const tx1='强度 '+sNow.toFixed(2);
+    g.fillStyle=sNow>=0?'#ff453a':'#64d2ff';g.fillText(tx1,hx,hy);hx+=g.measureText(tx1).width+8;
+    if(DB.volBoost[pi]&&hx+40<pR){g.fillStyle='#ffd60a';g.fillText('放量增强',hx,hy);}
+  }
+  const pT=dBandTop+(MOBILE?24:22),pB=dBandBottom-(MOBILE?8:6);
+  if(DB&&pB-pT>16){
+    let lo12=0,hi12=0;
+    for(let i=v0;i<=v1;i++){if(fin(DB.strength[i])){lo12=Math.min(lo12,DB.strength[i]);hi12=Math.max(hi12,DB.strength[i]);}}
+    const sp=Math.max(Math.abs(lo12),Math.abs(hi12),.1)*.12;lo12-=sp;hi12+=sp;
+    const Y12=v=>pT+(hi12-v)/(hi12-lo12)*(pB-pT),y0=Y12(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    for(let i=v0;i<=v1;i++){
+      const v=DB.strength[i];if(!fin(v))continue;
+      const x=X(i)-barW/2,yv=Y12(v);
+      g.fillStyle=v>=0?'#ff453a':'#64d2ff';
+      g.fillRect(x,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+      if(DB.volBoost[i]){
+        const yv3=Y12(v*.3);
+        g.fillStyle='#ffd60a';
+        g.fillRect(x,Math.min(y0,yv3),barW,Math.max(1,Math.abs(yv3-y0)));
+      }
+    }
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(hi12.toFixed(2),kx+7,pT+8);g.fillText(lo12.toFixed(2),kx+7,pB);}
   }
   g.restore();}
   /* ---------- 手机价格刻度（纯数字贴线：最上面放横线下，其余放横线上，不加底框） ---------- */

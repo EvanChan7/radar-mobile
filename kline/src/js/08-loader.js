@@ -164,6 +164,7 @@ async function load(code){
     if(st.flowFromCache)st.flowSource+=` · 本地缓存 ${fmtTime(fr.value.cachedAt)}`;
     st.flowRows.forEach(r=>st.flowMap.set(r.date,r));st.flowStatus='ready';
     if(typeof calcJcdyNetBuy==='function')st.jcdyNetBuy=calcJcdyNetBuy(st.k,st.flowMap,st.darkMap);
+    if(typeof calcCumNetBuy==='function')st.jcdyCumNetBuy=calcCumNetBuy(st.k,st.flowMap,st.darkMap);
   }else{
     // 分钟周期本来就不请求资金流，状态保持 na，不要标成 error（否则徽标会显示「获取失败」）
     st.flowStatus=minute?'na':'error';
@@ -185,6 +186,7 @@ async function load(code){
         if(requestId!==st.loadId)return;
         st.darkMap=map;
         if(typeof calcJcdyNetBuy==='function')st.jcdyNetBuy=calcJcdyNetBuy(st.k,st.flowMap,st.darkMap);
+        if(typeof calcCumNetBuy==='function')st.jcdyCumNetBuy=calcCumNetBuy(st.k,st.flowMap,st.darkMap);
         requestDraw();
       });
     }

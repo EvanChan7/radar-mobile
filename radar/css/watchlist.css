@@ -204,6 +204,14 @@
   color: var(--label-2); background: var(--surface-3);
 }
 .wl-auc[hidden] { display: none; }
+.wl-name-row { width: fit-content; max-width: 100%; cursor: pointer; padding: 4px 10px 4px 4px; margin: -4px -10px -4px -4px; border-radius: 8px; }
+.wl-name-row:active .wl-name, .wl-name-row:active .wl-kline-corner { opacity: .68; }
+.wl-kline-corner {
+  width: 8px; height: 8px; flex-shrink: 0;
+  color: var(--label-2); opacity: .72;
+  align-self: flex-end; margin-bottom: 3px; margin-left: -1px;
+  transition: opacity .15s;
+}
 .wl-auc.is-good { background: var(--red-fill); color: var(--up); }
 .wl-auc.is-bad { background: var(--green-fill); color: var(--down); }
 .wl-auc.is-mid { background: var(--gray-fill); color: var(--label-2); }

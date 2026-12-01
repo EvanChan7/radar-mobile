@@ -27,7 +27,22 @@ const STAGE=[
  {id:'neutral',name:'震荡 / 证据不足',color:'#8e8e93'}
 ];
 /* sel：当前聚焦读数位置（最新一根 K 线） */
-const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,jcdy:null,jcdyNetBuy:null,indexMap:null,darkMap:null,mainMode:'huiyan'};
+const SUB_CHARTS_CATALOG=[
+  {id:'wave',      name:'波段信号灯',   tall:true},
+  {id:'macd',      name:'MACD',         tall:false},
+  {id:'vol',       name:'成交量',       tall:false},
+  {id:'boll',      name:'BOLL(20,2)',   tall:false},
+  {id:'netBuy',    name:'主力净买额',   tall:false},
+  {id:'fishing',   name:'捕捞季节',     tall:false},
+  {id:'mainState', name:'主力状态F',    tall:false},
+  {id:'sailor',    name:'水手突破F',    tall:false},
+  {id:'control',   name:'主力控盘(自制)',tall:false},
+  {id:'cumNetBuy', name:'累计主力净买额',tall:false},
+  {id:'dragonChip',name:'神龙筹码',     tall:false},
+  {id:'dragonBand',name:'神龙波段',     tall:false}
+];
+const DEFAULT_SUB_CHARTS=['wave','macd','vol','boll','netBuy','fishing','mainState','sailor','control'];
+const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,jcdy:null,jcdyNetBuy:null,indexMap:null,darkMap:null,mainMode:'huiyan',subCharts:DEFAULT_SUB_CHARTS.slice()};
 /* 周期：day 为日线，其余为分钟线（值为该周期包含的分钟数）。
    分钟线只用于看图：阶段诊断 / 资金流 / 筹码都是日频概念，切到分钟周期时按 st.period 降级。 */
 const PERIODS=['day','m5','m15','m30','m60'];

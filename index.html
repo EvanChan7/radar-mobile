@@ -224,6 +224,15 @@
       <div class="chart-box h-volume" id="chartVolume"></div>
     </div>
 
+    <!-- 分时主力吸筹副图（与成交量等高） -->
+    <div class="m-sub" id="subAbsorb">
+      <div class="m-sub-head">
+        <span class="m-sub-title">分时主力吸筹<span class="m-sub-badge num" id="absorbScale">-</span></span>
+        <span class="m-sub-hud num" id="hudAbsorb">-</span>
+      </div>
+      <div class="chart-box h-volume" id="chartAbsorb"></div>
+    </div>
+
     <!-- 实时资金流向图（ETF 自动隐藏） -->
     <div class="m-sub m-flow-only" id="subRealtime">
       <div class="m-sub-head">
@@ -265,6 +274,7 @@
 <script src="radar/js/charts/crosshair.js"></script>
 <script src="radar/js/charts/trend-chart.js"></script>
 <script src="radar/js/charts/volume-chart.js"></script>
+<script src="radar/js/charts/absorb-chart.js"></script>
 <script src="radar/js/charts/em-charts.js"></script>
 
 <script src="radar/js/ui/toast.js"></script>

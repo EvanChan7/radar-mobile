@@ -22,8 +22,17 @@ function applyLocalState(){
   if(chipBtn){
     chipBtn.setAttribute('aria-pressed',String(!!st.chipOn));
     chipBtn.classList.toggle('on',!!st.chipOn);
-    const b=chipBtn.querySelector('b');if(b)b.textContent=st.chipOn?'开':'关';
   }
+  try{
+    const rawSub=store.get('settings:subCharts');
+    if(rawSub){
+      const parsed=JSON.parse(rawSub);
+      const validIds=new Set(SUB_CHARTS_CATALOG.map(x=>x.id));
+      const clean=Array.isArray(parsed)?parsed.filter(id=>validIds.has(id)).slice(0,10):[];
+      if(clean.length>=1)st.subCharts=clean;
+    }
+  }catch(e){}
+  if(typeof syncChartPanelHeight==='function')syncChartPanelHeight();
   setMainMode((m=>['zhiyan','simple','bbi'].includes(m)?m:'huiyan')(store.get('settings:mainMode')));
   setFavDock(false);                       // 手机版自选是贴底浮层，不随上次状态自动弹开
   renderFavCard();
@@ -50,7 +59,8 @@ detectProxy()
     if (!m || m.dataset.bound) return;
     m.dataset.bound = '1';
     const open = () => m.classList.add('on'), close = () => m.classList.remove('on');
-    document.getElementById('helpBtn').addEventListener('click', open);
+    const hb=document.getElementById('helpBtn');
+    if(hb)hb.addEventListener('click',open);
     document.getElementById('helpClose').addEventListener('click', close);
     m.addEventListener('click', e => { if (e.target === m) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });

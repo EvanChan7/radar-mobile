@@ -660,6 +660,7 @@
     if (R.PixelArena) R.PixelArena.init();
     R.TrendChart.init($('chartTrend'));
     if (R.VolumeChart) R.VolumeChart.init($('chartVolume'));
+    if (R.AbsorbChart) R.AbsorbChart.init($('chartAbsorb'));
     if (R.EmCharts) R.EmCharts.init({ realtime: $('chartRealtime'), rtTime: $('rtFlowTime') });
 
     App.render(true);

@@ -338,11 +338,100 @@ function calcControl(K) {
   return { degree };
 }
 
+function jcdyWMA(arr, n) {
+  const out = new Array(arr.length).fill(NaN);
+  const m = Math.max(1, Math.floor(n));
+  for (let i = m - 1; i < arr.length; i++) {
+    let s = 0, ws = 0, ok = true;
+    for (let j = 0; j < m; j++) {
+      const v = arr[i - m + 1 + j];
+      if (!Number.isFinite(v)) { ok = false; break; }
+      const w = j + 1;
+      s += v * w;
+      ws += w;
+    }
+    if (ok && ws > 0) out[i] = s / ws;
+  }
+  return out;
+}
+
+/* ==================== 副图 10 · 累计主力净买额 (3日累计，含暗盘口径) ==================== */
+function calcCumNetBuy(K, flowMap, darkMap) {
+  const nb = calcJcdyNetBuy(K, flowMap, darkMap);
+  const n = K.length;
+  const sum3 = new Array(n).fill(NaN);
+  let hasAny = false;
+  for (let i = 0; i < n; i++) {
+    let s = 0, cnt = 0;
+    for (let j = Math.max(0, i - 2); j <= i; j++) {
+      if (Number.isFinite(nb.val[j])) { s += nb.val[j]; cnt++; }
+    }
+    if (cnt > 0) { sum3[i] = s; hasAny = true; }
+  }
+  return { hasAny, hasDark: nb.hasDark, val: sum3 };
+}
+
+/* ==================== 副图 11 · 神龙筹码 ==================== */
+function calcDragonChip(K) {
+  const n = K.length;
+  const wHi = new Array(n).fill(NaN);
+  const wLo = new Array(n).fill(NaN);
+  const useSnap = !!(st.chipAvailable && st.snap && st.mn > 0 && st.r > 0);
+
+  const winnerAt = (i, p) => {
+    if (useSnap) {
+      const N = st.N, off = i * N, s = st.snap;
+      let tot = 0, win = 0;
+      for (let j = 0; j < N; j++) {
+        const w = s[off + j];
+        tot += w;
+        if (st.mn * Math.exp(st.r * (j + 0.5)) <= p) win += w;
+      }
+      return tot > 0 ? (win / tot) * 100 : 50;
+    }
+    const loI = Math.max(0, i - 59);
+    let tot = 0, win = 0;
+    for (let j = loI; j <= i; j++) {
+      const w = K[j].v > 0 ? K[j].v : 1;
+      tot += w;
+      if (K[j].c <= p) win += w;
+    }
+    return tot > 0 ? (win / tot) * 100 : 50;
+  };
+
+  for (let i = 0; i < n; i++) {
+    wHi[i] = winnerAt(i, K[i].c * 1.1);
+    wLo[i] = winnerAt(i, K[i].c * 0.9);
+  }
+  const maHi = hyMA(wHi, 5);
+  const profit = hyMA(wLo, 5); // 平均获利
+  const trapped = maHi.map(v => Number.isFinite(v) ? Math.max(0, 100 - v) : NaN); // 平均套牢
+  const floating = maHi.map((v, i) => (Number.isFinite(v) && Number.isFinite(profit[i])) ? Math.max(0, v - profit[i]) : NaN); // 平均浮动
+  return { maHi, profit, trapped, floating };
+}
+
+/* ==================== 副图 12 · 神龙波段 ==================== */
+function calcDragonBand(K) {
+  const n = K.length;
+  const C = K.map(k => k.c), V = K.map(k => k.v);
+  const vma10 = hyMA(V, 10);
+  const prct1 = jcdyWMA(C, 4).map((v, i) => v * 2 - jcdyWMA(C, 9)[i]);
+  const prcs1 = jcdyWMA(prct1, 3);
+  const wma18 = jcdyWMA(prcs1, 18), wma36 = jcdyWMA(prcs1, 36);
+  const prct2 = wma18.map((v, i) => v * 2 - wma36[i]);
+  const prcs2 = jcdyWMA(prct2, 6);
+  const strength = prcs1.map((v, i) => v - prcs2[i]);
+  const volBoost = strength.map((v, i) => Number.isFinite(v) && v > 0 && Number.isFinite(vma10[i]) && V[i] > vma10[i]);
+  return { strength, volBoost };
+}
+
 function calcJcdySubs(K, indexMap) {
   return {
     fishing: calcFishing(K),
     mainState: calcMainState(K, indexMap),
     sailor: calcSailor(K),
-    control: calcControl(K)
+    control: calcControl(K),
+    dragonChip: calcDragonChip(K),
+    dragonBand: calcDragonBand(K)
   };
 }

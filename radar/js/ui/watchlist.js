@@ -36,7 +36,8 @@
         '</button>' +
         '<div class="wl-card-main" tabindex="0">' +
           '<div class="wl-top">' +
-            '<div class="wl-id"><div class="wl-name-row"><span class="wl-name"></span>' +
+            '<div class="wl-id"><div class="wl-name-row" role="button" tabindex="0" aria-label="查看K线图"><span class="wl-name"></span>' +
+              '<svg class="wl-kline-corner" viewBox="0 0 10 10" aria-hidden="true"><path d="M8.5 1.8v5.9a.8.8 0 0 1-.8.8H1.8a.55.55 0 0 1-.39-.94l6.15-6.15a.55.55 0 0 1 .94.39z" fill="currentColor"/></svg>' +
               '<span class="wl-kind" hidden>ETF</span></div>' +
               '<span class="wl-code-line"><span class="wl-code num"></span><span class="wl-auc num" hidden></span></span></div>' +
             '<div class="wl-quote"><span class="wl-price num"></span><span class="wl-pill num"></span></div>' +
@@ -292,6 +293,18 @@
         closeSwiped();
         if (R.Toast && R.Toast.show) R.Toast.show(aucTap.__tip.replace(/\n/g, ' · '), 4200);
         return;
+      }
+      var idTap = e.target.closest('.wl-name-row');
+      if (idTap) {
+        var idRow = idTap.closest('.wl-row');
+        var idCode = idRow && idRow.getAttribute('data-code');
+        if (idCode && R.Overview && R.Overview.selectKlineStock && R.Overview.switchTab) {
+          e.stopPropagation();
+          closeSwiped();
+          R.Overview.selectKlineStock(idCode);
+          R.Overview.switchTab('kline');
+          return;
+        }
       }
       var del = e.target.closest('.wl-swipe-del');
       if (del) {

@@ -295,6 +295,26 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
   .guideScaleLabels{grid-template-columns:repeat(2,minmax(0,1fr))}
   #helpBody{padding:6px 14px 16px}
 }
+/* 副图管理弹窗 */
+#subEditorMask{position:fixed;inset:0;background:rgba(0,0,0,.52);display:none;align-items:center;justify-content:center;z-index:999;padding:12px}
+#subEditorMask.on{display:flex}
+#subEditorBox{background:var(--panel);border-radius:20px;width:min(460px,100%);max-height:min(82vh,640px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+#subEditorHead{flex:none;display:flex;align-items:center;justify-content:space-between;padding:16px 14px 12px 20px;border-bottom:1px solid rgba(255,255,255,.07)}
+#subEditorHead h2{margin:0;font-size:16px;font-weight:600;color:var(--text)}
+#subEditorCount{font-size:11.5px;color:var(--muted)}
+.subEditorActions{display:flex;gap:8px;align-items:center}
+#subEditorBody{flex:1;overflow-y:auto;padding:12px 8px 16px}
+.subSecTitle{font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:8px;padding-left:12px;letter-spacing:.2px}
+.subList{display:flex;flex-direction:column;gap:4px}
+.subItem{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:var(--panel2);min-height:42px}
+.subItemName{font-size:13px;font-weight:500;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.subItemBadge{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--muted);flex:none}
+.subItemBtn{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.08);color:var(--text);font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.subItemBtn:disabled{opacity:.28;cursor:default}
+.subItemBtn.add{width:auto;padding:0 10px;font-size:11.5px;font-weight:600;background:rgba(10,132,255,.18);color:var(--blue)}
+.subItemBtn.rem{width:auto;padding:0 10px;font-size:11.5px;font-weight:600;background:rgba(255,69,58,.15);color:#ff6961}
+.subItemBtn.onTag{width:auto;padding:0 10px;font-size:11.5px;font-weight:600;background:rgba(48,209,88,.14);color:#32d74b}
+
 @media(min-width:1101px){
   #side{scrollbar-gutter:stable}
   #res{padding:16px 16px 15px}
@@ -307,6 +327,7 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
 .gl-hexagon{width:11px;height:10px;background:var(--c);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
 
 /* 桌面端：为右侧核心结论增加一点横向空间，副图与文字因子可以同时快速扫读。 */
+
 @media(min-width:1101px){
   #workspace{grid-template-columns:minmax(0,1fr) minmax(370px,min(31vw,440px));align-items:start}
   #chartPanel{height:max(1280px,calc(100vh - 76px));min-height:1220px}

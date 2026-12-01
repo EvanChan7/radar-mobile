@@ -66,8 +66,8 @@ if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
               <button class="pill" data-p="m60" role="option" aria-selected="false">60分</button>
             </div>
           </div>
-          <button id="chipToggle" class="pill chip-toggle" type="button" aria-pressed="false" title="显示 / 隐藏估算筹码分布">筹码<b>关</b></button>
-          <button id="helpBtn" type="button" aria-label="副图说明书" title="副图说明书">?</button>
+          <button id="chipToggle" class="pill chip-toggle" type="button" aria-pressed="false" title="显示 / 隐藏估算筹码分布">筹码</button>
+          <button id="subEditBtn" class="pill" type="button" title="自定义副图显示与排序">副图</button>
         </div>
       </div>
       <!-- 四个副图全部常驻显示（切换会丢掉「五个维度一起看」的价值）。
@@ -228,7 +228,25 @@ if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
 
     <h3>八、读图时的三个边界</h3>
     <div class="guideNote">① 日线最后一根 K 线在收盘前仍会变化，盘中信号标记为临时。② MACD 使用百分比口径 PPO，与绝对值 MACD 不能直接对照；DIFF = (EMA12−EMA26)/EMA26×100，DEA = EMA(DIFF,9)。③ 真底反转按模型文件第八节的复合条件触发；五图倾向分尚未经过本项目回测，不构成投资建议。</div>
-  </div></div>
+  </div></div></div>
+
+<div id="subEditorMask">
+  <div id="subEditorBox" role="dialog" aria-modal="true" aria-label="副图指标管理">
+    <div id="subEditorHead">
+      <div><h2>副图管理</h2><span id="subEditorCount">已选 9 / 10</span></div>
+      <div class="subEditorActions">
+        <button id="subEditorReset" class="pill" type="button">默认</button>
+        <button id="subEditorDone" class="pill on" type="button">完成</button>
+      </div>
+    </div>
+    <div id="subEditorBody">
+      <div class="subSecTitle">首页展示（最少 1 个，最多 10 个 · 可排序）</div>
+      <div id="subActiveList" class="subList"></div>
+      <div class="subSecTitle" style="margin-top:14px">更多副图指标（点击添加到首页）</div>
+      <div id="subAllList" class="subList"></div>
+    </div>
+  </div>
+</div>
 
 <!-- 脚本：classic script 共享全局作用域，编号即依赖顺序，不可随意调整。
      模块职责与导出清单见各文件头部注释；新增模块时在此追加一行即可。 -->
