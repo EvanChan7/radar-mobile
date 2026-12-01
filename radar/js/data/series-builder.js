@@ -66,16 +66,17 @@
     return R.DarkModel.series(list);
   }
 
-  /* 把真值摊到整条分钟序列上；返回是否用上了 */
+  /* 把真值摊到整条分钟序列上；返回 anchor 结果（含 knots 真值点个数），没用上返回 null。
+     knots 会让图表知道「现在只有首尾两点，是插值连线，不是真实分时形状」。 */
   function applyDarkTruth(code, list) {
     var t = truthOf(code);
-    if (!t || !list || !list.length) return false;
+    if (!t || !list || !list.length) return null;
     /* 榜单日期必须和这条序列是同一天：休市日榜单回退到上一交易日，分时也是上一交易日，对得上；
        但缓存里若还留着更早一天的分时，就别把今天的暗盘往上套。 */
     var pc = S.priceCache && S.priceCache[code];
     var seriesDay = pc && pc.dataDate ? String(pc.dataDate).replace(/-/g, '') : '';
-    if (seriesDay && t.date && seriesDay !== t.date) return false;
-    return !!R.DarkModel.anchor(list, t, T.slotIdx);
+    if (seriesDay && t.date && seriesDay !== t.date) return null;
+    return R.DarkModel.anchor(list, t, T.slotIdx) || null;
   }
 
   /* 实时成交量 = 当日累计量 − 已入列分钟量之和。
@@ -515,7 +516,10 @@
 
     /* 暗盘：有分钟资金流时先做价量兜底估算；有东财暗盘真值时无论是否有分钟流均应用真值桥接 */
     var darkInfo = hasFlow ? estimateDark(code, intraday) : null;
-    if (intraday.length && !isFundStock(code) && applyDarkTruth(code, intraday)) darkInfo = { mode: 'truth' };
+    if (intraday.length && !isFundStock(code)) {
+      var a0 = applyDarkTruth(code, intraday);
+      if (a0) darkInfo = { mode: 'truth', knots: a0.knots };
+    }
 
     /* 盘后日线：净额 / 净占比 / 收盘价 / 涨跌幅 */
     var daily = [];
@@ -680,7 +684,10 @@
     /* 暗盘：整条序列重算（因果、确定性，O(n·窗口)，每轮几万次乘加），保证图、HUD、列表同一口径 */
     var tailLast = list[list.length - 1];
     cache.darkInfo = cache.hasFlow ? estimateDark(code, list) : null;
-    if (!cache.isEtf && applyDarkTruth(code, list)) cache.darkInfo = { mode: 'truth' };
+    if (!cache.isEtf) {
+      var a1 = applyDarkTruth(code, list);
+      if (a1) cache.darkInfo = { mode: 'truth', knots: a1.knots };
+    }
     if (cache.darkInfo || cache.hasFlow) {
       q.darkWan = tailLast.darkWan; q.darkDeltaWan = tailLast.darkDeltaWan;
     }
@@ -750,8 +757,9 @@
   function refreshDark(code) {
     var cache = S.seriesCache[code];
     if (!cache || !cache.intraday || !cache.intraday.length) return;
-    if (!applyDarkTruth(code, cache.intraday)) return;
-    cache.darkInfo = { mode: 'truth' };
+    var a2 = applyDarkTruth(code, cache.intraday);
+    if (!a2) return;
+    cache.darkInfo = { mode: 'truth', knots: a2.knots };
     var q = S.quotesMap[code];
     /* 曲线用 anchor 摊到分钟，但卡片读数直接取东财 m8 —— 曲线的桥接尾值与真值可能有
        几分钱级差异，绝不能让曲线尾值反过来污染卡片（之前 -31亿 就是这么混进来的）。 */

@@ -209,6 +209,20 @@ async function fetchEastmoneyKline(code,period='day'){
   if(raw.t.length<10)throw new Error('东财 K 线有效记录不足');
   return raw;
 }
+const indexKlineCache=new Map();
+async function fetchIndexKline(period='day'){
+  const cached=indexKlineCache.get(period);
+  if(cached&&Date.now()-cached.at<5*60*1000)return cached.map;
+  const klt=KLT[period]||101;
+  const base={secid:'1.000001',fields1:'f1,f2,f3',fields2:'f51,f53',klt,fqt:1,lmt:KLINE_BARS};
+  const params=period==='day'?{...base,beg:19900101,end:20500101}:base;
+  const json=await emRequest(EM.kline,params,'kline'),rows=json?.data?.klines;
+  if(!Array.isArray(rows)||!rows.length)return null;
+  const map=new Map();
+  rows.forEach(line=>{const x=String(line).split(',');if(x.length>=2){const c=+x[1];if(Number.isFinite(c)&&c>0)map.set(String(x[0]).slice(0,10),c);}});
+  indexKlineCache.set(period,{at:Date.now(),map});
+  return map;
+}
 function parseFlowResponse(json){
   const rows=json?.data?.klines||json?.data?.daykline||json?.data?.items||[];
   if(!Array.isArray(rows))return [];

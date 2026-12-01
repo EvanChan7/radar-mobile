@@ -42,8 +42,9 @@
             '<div class="wl-quote"><span class="wl-price num"></span><span class="wl-pill num"></span></div>' +
           '</div>' +
           '<div class="wl-flows">' +
-            '<div class="wl-flow"><span class="wl-flabel">主力净流入</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
-            '<div class="wl-flow"><span class="wl-flabel">含暗盘·估</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">主力资金·估</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">明盘</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">暗盘</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
           '</div>' +
           '<span class="wl-chevron" aria-hidden="true">' +
             '<svg class="ic"><use href="#i-chevron-down"/></svg></span>' +
@@ -62,9 +63,10 @@
       code: el.querySelector('.wl-code'),
       price: el.querySelector('.wl-price'),
       pill: el.querySelector('.wl-pill'),
-      main: vals[0],
-      dark: vals[1],
-      darkLabel: el.querySelectorAll('.wl-flabel')[1]
+      mainTotal: vals[0],
+      mainOpen: vals[1],
+      darkDelta: vals[2],
+      mainTotalLabel: el.querySelectorAll('.wl-flabel')[0]
     };
   }
 
@@ -93,17 +95,21 @@
     R.setText(r.pill, has ? F.pct(chg, 2, true) : '-');
     R.setClass(r.pill, 'wl-pill num ' + (!has ? '' : (chg > 0 ? 'up' : (chg < 0 ? 'down' : ''))));
 
-    var m = q.mainWan !== undefined ? q.mainWan : null, d = q.darkWan !== undefined ? q.darkWan : null;
+    var t = S.darkTruth && S.darkTruth[stk.code];
+    var hasTruth = !!(t && isFinite(+t.m8));
+    var totalWan = q.darkWan !== undefined ? q.darkWan : null;
+    var openWan = q.mainWan !== undefined ? q.mainWan : null;
+    var deltaWan = (hasTruth && q.darkDeltaWan !== undefined) ? q.darkDeltaWan : null;
     function setFlow(valEl, v) {
       var numEl = valEl.querySelector('.wl-fnum');
       R.setText(numEl || valEl, F.flowAuto(v, false));
       R.setClass(valEl, 'wl-fval num ' + F.valClass(v));
     }
-    setFlow(r.main, m);
-    setFlow(r.dark, d);
-    /* 有东财真值就标「含暗盘」，没有才标「含暗盘·估」，避免把估算值冒充真值 */
-    var t = S.darkTruth && S.darkTruth[stk.code];
-    R.setText(r.darkLabel, t && isFinite(+t.m8) ? '含暗盘' : '含暗盘·估');
+    setFlow(r.mainTotal, totalWan);
+    setFlow(r.mainOpen, openWan);
+    setFlow(r.darkDelta, deltaWan);
+    /* 有东财真值就标「主力资金」，没有才标「主力资金·估」，避免把估算值冒充真值 */
+    R.setText(r.mainTotalLabel, hasTruth ? '主力资金' : '主力资金·估');
 
     var active = stk.code === S.selectedCode;
     var wasExpanded = r.el.classList.contains('is-expanded');

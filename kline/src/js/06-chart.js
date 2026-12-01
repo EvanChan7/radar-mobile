@@ -146,46 +146,67 @@ function draw(){
   const pL=MOBILE?L:L+9,pR=MOBILE?kx:kx-9;
   /* 主图口径先确定，慧眼模式在主图顶部预留一条固定的信号标注带。 */
   const HY=st.mainMode==='huiyan'&&st.hy?.valid?st.hy:null;
+  const ZY=st.mainMode==='zhiyan'&&st.zy?.valid?st.zy:null;
   const BB=st.mainMode==='bbi'&&st.bbi?st.bbi:null;
   const top=MOBILE?26:39;
-  let priceTop,priceBottom,waveTop,waveBottom,macdTop,macdBottom,volTop,volBottom,bollTop,bollBottom,chartBottom,aiH,macdH,volH,bollH;
+  let priceTop,priceBottom,waveTop,waveBottom,macdTop,macdBottom,volTop,volBottom,bollTop,bollBottom,
+      netBuyTop,netBuyBottom,fishTop,fishBottom,stateTop,stateBottom,sailorTop,sailorBottom,ctrlTop,ctrlBottom,
+      chartBottom,aiH,subH;
   if(MOBILE){
-    /* 副图加高：面板整体拉长到约 1.3 屏，页面纵向滚动；主图让出比例，
-       副图每块都有足够纵深读出形状（评分/KDJ/事件带、MACD 柱与金叉、量能、BOLL 通道）。 */
-    const GAP=4,bottomPad=16,total=H-top-bottomPad;
-    const mainH=clamp(Math.round(total*.40),260,Math.round(total*.46));
-    const rest=Math.max(280,total-mainH-4*GAP);
-    const aiH0=clamp(Math.round(rest*.37),160,210);
-    const subH=Math.floor((rest-aiH0)/3);
-    aiH=rest-subH*3;macdH=subH;volH=subH;bollH=subH;
-    bollBottom=H-bottomPad;bollTop=bollBottom-bollH;
-    volBottom=bollTop-GAP;volTop=volBottom-volH;
-    macdBottom=volTop-GAP;macdTop=macdBottom-macdH;
+    /* 手机版：主图 + 波段信号灯 + 8 个等高副图（MACD/成交量/BOLL/主力净买额/捕捞季节/主力状态F/水手突破F/主力控盘）。
+       所有常规副图严格等高 subH，统一 5px 间距，保证视觉节奏整齐。 */
+    const GAP=5,bottomPad=14,total=H-top-bottomPad;
+    const mainH=clamp(Math.round(total*.21),250,310);
+    const rest=Math.max(520,total-mainH-9*GAP);
+    const aiH0=clamp(Math.round(rest*.145),136,166);
+    subH=Math.floor((rest-aiH0)/8);
+    aiH=rest-subH*8;
+    ctrlBottom=H-bottomPad;ctrlTop=ctrlBottom-subH;
+    sailorBottom=ctrlTop-GAP;sailorTop=sailorBottom-subH;
+    stateBottom=sailorTop-GAP;stateTop=stateBottom-subH;
+    fishBottom=stateTop-GAP;fishTop=fishBottom-subH;
+    netBuyBottom=fishTop-GAP;netBuyTop=netBuyBottom-subH;
+    bollBottom=netBuyTop-GAP;bollTop=bollBottom-subH;
+    volBottom=bollTop-GAP;volTop=volBottom-subH;
+    macdBottom=volTop-GAP;macdTop=macdBottom-subH;
     waveBottom=macdTop-GAP;waveTop=waveBottom-aiH;
-    priceTop=top+(HY?36:0);priceBottom=waveTop-GAP-2;chartBottom=bollBottom;
+    priceTop=top+(HY?36:0);priceBottom=waveTop-GAP-2;chartBottom=ctrlBottom;
   }else{
     priceTop=top+(HY?36:0);
-    const GAP=H<430?4:6;
-    const AV=H-top-6-4*GAP-4;
-    const minPriceH=60;
-    const uMax=(H-10-4*GAP-priceTop-minPriceH)/4;
-    const u=clamp(Math.min(AV/6.3,uMax),18,120);
-    aiH=Math.round(u*1.42);macdH=Math.round(u*.99);volH=Math.round(u*.68);bollH=Math.round(u*.91);
-    bollBottom=H-6;bollTop=bollBottom-bollH;
-    volBottom=bollTop-GAP;volTop=volBottom-volH;
-    macdBottom=volTop-GAP;macdTop=macdBottom-macdH;
+    const GAP=5;
+    const AV=H-top-8-9*GAP;
+    const mainH=clamp(Math.round(AV*.24),210,340);
+    const rest=Math.max(480,AV-mainH);
+    const aiH0=clamp(Math.round(rest*.15),110,165);
+    subH=Math.floor((rest-aiH0)/8);
+    aiH=rest-subH*8;
+    ctrlBottom=H-8;ctrlTop=ctrlBottom-subH;
+    sailorBottom=ctrlTop-GAP;sailorTop=sailorBottom-subH;
+    stateBottom=sailorTop-GAP;stateTop=stateBottom-subH;
+    fishBottom=stateTop-GAP;fishTop=fishBottom-subH;
+    netBuyBottom=fishTop-GAP;netBuyTop=netBuyBottom-subH;
+    bollBottom=netBuyTop-GAP;bollTop=bollBottom-subH;
+    volBottom=bollTop-GAP;volTop=volBottom-subH;
+    macdBottom=volTop-GAP;macdTop=macdBottom-subH;
     waveBottom=macdTop-GAP;waveTop=waveBottom-aiH;
-    priceBottom=waveTop-GAP-4;chartBottom=bollBottom;
+    priceBottom=waveTop-GAP-4;chartBottom=ctrlBottom;
   }
+  const macdH=subH,volH=subH,bollH=subH;
   if(kx-L<80||priceBottom-priceTop<56)return;
   const count=v1-v0+1,bw=(kx-L)/count,X=i=>L+(i-v0+.5)*bw;
   let lo=Infinity,hi=0,vm=1;
   for(let i=v0;i<=v1;i++){
     lo=Math.min(lo,K[i].l);hi=Math.max(hi,K[i].h);vm=Math.max(vm,K[i].v);
     if(BB&&Number.isFinite(BB.bbi[i])){lo=Math.min(lo,BB.bbi[i]);hi=Math.max(hi,BB.bbi[i]);}
+    if(ZY){
+      [ZY.duoKong[i],ZY.niuLine[i],ZY.xiongLine[i],ZY.hhjB[i],ZY.hhjC[i]].forEach(v=>{
+        if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+      });
+    }
   }
   const pad=(hi-lo)*.07||.01;lo-=pad;hi+=pad;const Y=p=>priceTop+(hi-p)/(hi-lo)*(priceBottom-priceTop);
-  st.g={L,kx,bw,v0,v1,top,priceTop,priceBottom,waveTop,waveBottom,macdTop,macdBottom,volTop,volBottom,bollTop,bollBottom,chartBottom,mobile:MOBILE,
+  st.g={L,kx,bw,v0,v1,top,priceTop,priceBottom,waveTop,waveBottom,macdTop,macdBottom,volTop,volBottom,bollTop,bollBottom,
+        netBuyTop,netBuyBottom,fishTop,fishBottom,stateTop,stateBottom,sailorTop,sailorBottom,ctrlTop,ctrlBottom,chartBottom,mobile:MOBILE,
         indicatorTop:waveTop,indicatorBottom:waveBottom};
   const infoY=MOBILE?12:top-18;
   g.font='11px '+CH_FONT;g.textAlign='left';
@@ -234,6 +255,25 @@ function draw(){
         g.fillStyle=it[2];g.beginPath();g.arc(lx+3,infoY-3.8,3.1,0,Math.PI*2);g.fill();
         g.fillStyle='#98989f';g.fillText(txt,lx+11,infoY);
         lx+=11+g.measureText(txt).width+(narrow?8:12);
+      });
+    }
+  }else if(ZY){
+    if(hideLegend){
+      legendLeft=kx;
+    }else{
+      legendLeft=L;
+      st.g.legendLeft=legendLeft;
+      const biasV=ZY.bias[pi];
+      const items=MOBILE
+        ?[['辅助',ZY.hhjB[pi],'#ffd60a'],['牛',ZY.niuLine[pi],'#ff453a'],['熊',ZY.xiongLine[pi],'#30d158'],['乖离',biasV,'#98989f','%']]
+        :[['HHJSJDB',ZY.hhjB[pi],'#ffd60a'],['HHJSJDC',ZY.hhjC[pi],'#ff453a'],['多空',ZY.duoKong[pi],'#f5f5f7'],['牛线',ZY.niuLine[pi],'#ff453a'],['熊线',ZY.xiongLine[pi],'#30d158'],['乖离率',biasV,'#98989f','%']];
+      let lx=L;
+      items.forEach(([t,v,c,suf])=>{
+        const txt=t+(fin(v)?' '+v.toFixed(2)+(suf||''):' —');
+        if(lx+11+g.measureText(txt).width>kx)return;
+        g.fillStyle=c;g.beginPath();g.arc(lx+3,infoY-3.8,3.1,0,Math.PI*2);g.fill();
+        g.fillStyle='#98989f';g.fillText(txt,lx+11,infoY);
+        lx+=11+g.measureText(txt).width+(MOBILE?7:10);
       });
     }
   }else if(BB){
@@ -459,6 +499,41 @@ function draw(){
       g.fillText(L.text,L.x+6,L.y+11);
       g.restore();
     });
+  }else if(ZY){
+    /* 智眼全叠加：KUP 红 / KDN 青（阳线空心、阴线实心，影线分两段不穿空腔），ZT1 10% 涨停紫实心，ZT2 20% 涨停黄实心 */
+    const zBodyW=Math.max(1.4,bw*.62),zHalf=zBodyW/2;
+    for(let i=v0;i<=v1;i++){
+      const k=K[i],x=X(i);
+      const isZt2=ZY.zt2[i],isZt1=ZY.zt1[i];
+      const col=isZt2?'#ffd60a':isZt1?'#e040fb':(ZY.kup[i]?'#ff453a':'#64d2ff');
+      const hollow=!isZt1&&!isZt2&&k.c>=k.o;
+      const bt=Y(Math.max(k.o,k.c)),bb=Y(Math.min(k.o,k.c)),bh=Math.max(1,bb-bt);
+      g.strokeStyle=col;g.fillStyle=col;g.lineWidth=Math.max(.8,bw*.12);
+      g.beginPath();g.moveTo(x,Y(k.h));g.lineTo(x,bt);g.stroke();
+      g.beginPath();g.moveTo(x,bb);g.lineTo(x,Y(k.l));g.stroke();
+      if(!hollow){g.fillRect(x-zHalf,bt,zBodyW,bh);}
+      else{g.lineWidth=clamp(bw*.14,1.1,1.6);g.strokeRect(x-zHalf,bt+.5,zBodyW,Math.max(1,bh-1));}
+    }
+    polyline(g,ZY.duoKong,v0,v1,X,Y,'#f5f5f7',1.1);
+    polyline(g,ZY.niuLine,v0,v1,X,Y,'#ff453a',1.7);
+    polyline(g,ZY.xiongLine,v0,v1,X,Y,'#30d158',1.7);
+    polyline(g,ZY.hhjC,v0,v1,X,Y,'#ff6b6b',1.1);
+    polyline(g,ZY.hhjB,v0,v1,X,Y,'#ffd60a',1.9);
+    g.font='700 10px '+CH_FONT;g.textAlign='center';
+    for(let i=v0;i<=v1;i++){
+      const x=X(i);
+      if(ZY.bPoint[i]){
+        const y=clamp(Y(K[i].l)+11,priceTop+10,priceBottom-3);
+        g.lineWidth=3;g.strokeStyle=PANE_BG;g.lineJoin='round';g.strokeText('B',x,y);
+        g.fillStyle='#ff453a';g.fillText('B',x,y);
+      }
+      if(ZY.sPoint[i]){
+        const y=clamp(Y(K[i].h)-5,priceTop+10,priceBottom-3);
+        g.lineWidth=3;g.strokeStyle=PANE_BG;g.lineJoin='round';g.strokeText('S',x,y);
+        g.fillStyle='#30d158';g.fillText('S',x,y);
+      }
+    }
+    g.textAlign='left';g.lineJoin='miter';
   }else{
     /* 均线口径沿用同一套 K 线读法：阳线空心、阴线实心，影线到实体边缘就停，不穿空腔。 */
     const sBodyW=Math.max(1.4,bw*.62),sHalf=sBodyW/2;
@@ -989,6 +1064,229 @@ function draw(){
     if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.textAlign='left';g.fillText(h2.toFixed(2),kx+7,pT+8);g.fillText(l2.toFixed(2),kx+7,pB);}
   }
   g.font='11px '+CH_FONT;g.textAlign='left';
+  g.restore();}
+  // ==================== 副图 5 · 主力净买额 ====================
+  {
+  const NB=st.jcdyNetBuy,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
+  g.save();paneBox(g,L,kx,netBuyTop,netBuyBottom,boxPad);
+  let hx=pL;const hy=netBuyTop+(MOBILE?15:14);
+  paneTitle(g,'主力净买额',hx,hy);hx+=g.measureText('主力净买额').width+10;
+  const vNow=NB?NB.val[pi]:NaN,rNow=NB?NB.ratio[pi]:NaN;
+  const fmtWan=v=>!fin(v)?'—':(Math.abs(v)>=1e4?(v/1e4).toFixed(2)+'亿':v.toFixed(0)+'万');
+  if(NB&&NB.hasAny){
+    g.font='10px '+FF;
+    const tx1=fmtWan(vNow);
+    g.fillStyle=fin(vNow)?(vNow>=0?'#ff453a':'#30d158'):'#8e8e93';
+    g.fillText(tx1,hx,hy);hx+=g.measureText(tx1).width+8;
+    if(fin(rNow)){
+      const tx2='占比 '+(rNow>=0?'+':'')+rNow.toFixed(1)+'%';
+      g.fillStyle='#8e8e93';g.fillText(tx2,hx,hy);
+    }
+  }else{
+    g.font='10px '+FF;g.fillStyle='#6e6e73';
+    g.fillText(isMinutePeriod()?'仅日K支持':'暂无资金流数据',hx,hy);
+  }
+  const pT=netBuyTop+(MOBILE?24:22),pB=netBuyBottom-(MOBILE?8:6);
+  if(NB&&NB.hasAny&&pB-pT>16){
+    let lo5=0,hi5=0;
+    for(let i=v0;i<=v1;i++){if(fin(NB.val[i])){lo5=Math.min(lo5,NB.val[i]);hi5=Math.max(hi5,NB.val[i]);}}
+    const span=Math.max(Math.abs(lo5),Math.abs(hi5),1);
+    const pd=span*.12;lo5=Math.min(lo5,-pd*.2)-pd*.5;hi5=Math.max(hi5,pd*.2)+pd*.5;
+    if(hi5<=lo5){lo5=-1;hi5=1;}
+    const Y5=v=>pT+(hi5-v)/(hi5-lo5)*(pB-pT),y0=Y5(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    for(let i=v0;i<=v1;i++){
+      const v=NB.val[i];if(!fin(v))continue;
+      const yv=Y5(v),col=NB.zt[i]?'#e040fb':(v>=0?'#ff453a':'#30d158');
+      g.fillStyle=col;
+      g.fillRect(X(i)-barW/2,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+    }
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(fmtWan(hi5),kx+7,pT+8);g.fillText(fmtWan(lo5),kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 副图 6 · 捕捞季节 ====================
+  {
+  const FS=st.jcdy?.fishing,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
+  g.save();paneBox(g,L,kx,fishTop,fishBottom,boxPad);
+  let hx=pL;const hy=fishTop+(MOBILE?15:14);
+  paneTitle(g,'捕捞季节',hx,hy);hx+=g.measureText('捕捞季节').width+10;
+  if(FS&&fin(FS.x1[pi])){
+    g.font='10px '+FF;
+    const segs=[['X1 '+FS.x1[pi].toFixed(2),'#64d2ff'],['X2 '+FS.x2[pi].toFixed(2),'#e040fb'],['彩柱 '+FS.colorCount[pi],FS.colorCount[pi]>0?'#30d158':'#8e8e93']];
+    segs.forEach(([t,c])=>{if(hx+g.measureText(t).width<pR){g.fillStyle=c;g.fillText(t,hx,hy);hx+=g.measureText(t).width+8;}});
+  }
+  const pT=fishTop+(MOBILE?24:22),pB=fishBottom-(MOBILE?8:6);
+  if(FS&&pB-pT>16){
+    let lo6=0,hi6=0;
+    for(let i=v0;i<=v1;i++){
+      [FS.xys0[i],FS.x1[i],FS.x2[i]].forEach(v=>{if(fin(v)){lo6=Math.min(lo6,v);hi6=Math.max(hi6,v);}});
+      if(FS.colorCount[i]>0)hi6=Math.max(hi6,2.2);
+    }
+    const pd=Math.max((hi6-lo6)*.1,.3);lo6-=pd;hi6+=pd;
+    const Y6=v=>pT+(hi6-v)/(hi6-lo6)*(pB-pT),y0=Y6(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    // 动量柱 XYS0
+    for(let i=v0;i<=v1;i++){
+      const v=FS.xys0[i];if(!fin(v))continue;
+      const yv=Y6(v);
+      g.fillStyle=v>=0?'rgba(255,69,58,.82)':'rgba(48,209,88,.82)';
+      g.fillRect(X(i)-barW/2,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+    }
+    // 彩柱（4档换手+CYS13叠层）
+    for(let i=v0;i<=v1;i++){
+      const c13=FS.cys13[i],hsl=FS.xyshsl[i];
+      if(!fin(c13)||c13<=5||!fin(hsl))continue;
+      const x=X(i)-barW/2;
+      if(hsl>6.1){g.fillStyle='#30d158';const yv=Y6(2);g.fillRect(x,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));}
+      if(hsl>3.8){g.fillStyle='#ffd60a';const yv=Y6(1.5);g.fillRect(x,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));}
+      if(hsl>2.1){g.fillStyle='#64d2ff';const yv=Y6(1);g.fillRect(x,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));}
+      if(hsl>1.8){g.fillStyle='#0a84ff';const yv=Y6(.5);g.fillRect(x,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));}
+    }
+    polyline(g,FS.x1,v0,v1,X,Y6,'#64d2ff',1.2);
+    polyline(g,FS.x2,v0,v1,X,Y6,'#e040fb',1.2);
+    for(let i=v0;i<=v1;i++){
+      const x=X(i),s=clamp(bw*.38,2.0,3.2);
+      if(FS.goldCross[i]){
+        const ay=clamp(Y6(FS.x2[i]>=0?0:FS.x1[i])+s+2,pT+4,pB-3);
+        drawGlyph(g,'buy',x,ay,s,null,PANE_BG);
+      }
+      if(FS.deathCross[i]){
+        const ay=clamp(Y6(FS.x2[i]>=0?FS.x1[i]:0)-s-2,pT+4,pB-3);
+        drawGlyph(g,'sell',x,ay,s,null,PANE_BG);
+      }
+    }
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(hi6.toFixed(2),kx+7,pT+8);g.fillText(lo6.toFixed(2),kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 副图 7 · 主力状态 F ====================
+  {
+  const MS=st.jcdy?.mainState,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
+  g.save();paneBox(g,L,kx,stateTop,stateBottom,boxPad);
+  let hx=pL;const hy=stateTop+(MOBILE?15:14);
+  paneTitle(g,'主力状态F',hx,hy);hx+=g.measureText('主力状态F').width+8;
+  if(MS){
+    g.font='9.5px '+FF;
+    const segs=[
+      ['攻',MS.shortAttack[pi],'#e040fb'],
+      ['强',MS.midStrong[pi],'#ff453a'],
+      ['控',MS.midControl[pi],'#ffd60a'],
+      ['短跌',MS.shortOversold[pi],'#0a84ff'],
+      ['中跌',MS.midOversold[pi],'#30d158']
+    ];
+    segs.forEach(([t,v,c])=>{
+      const tx=t+(fin(v)?v.toFixed(1):'—');
+      if(hx+g.measureText(tx).width<pR){g.fillStyle=c;g.fillText(tx,hx,hy);hx+=g.measureText(tx).width+6;}
+    });
+  }
+  const pT=stateTop+(MOBILE?24:22),pB=stateBottom-(MOBILE?8:6);
+  if(MS&&pB-pT>16){
+    let lo7=0,hi7=0;
+    for(let i=v0;i<=v1;i++){
+      [MS.shortAttack[i],MS.midStrong[i],MS.midControl[i],MS.shortOversold[i],MS.midOversold[i]].forEach(v=>{
+        if(fin(v)){lo7=Math.min(lo7,v);hi7=Math.max(hi7,v);}
+      });
+    }
+    const pd=Math.max((hi7-lo7)*.1,.5);lo7-=pd*.3;hi7+=pd;
+    if(hi7<=lo7){lo7=0;hi7=10;}
+    const Y7=v=>pT+(hi7-v)/(hi7-lo7)*(pB-pT),y0=Y7(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    const layers=[
+      [MS.midStrong,'#ff453a'],
+      [MS.midControl,'#ffd60a'],
+      [MS.shortAttack,'#e040fb'],
+      [MS.midOversold,'#30d158'],
+      [MS.shortOversold,'#0a84ff']
+    ];
+    layers.forEach(([arr,col])=>{
+      g.fillStyle=col;
+      for(let i=v0;i<=v1;i++){
+        const v=arr[i];if(!fin(v)||v<=0)continue;
+        const yv=Y7(v);
+        g.fillRect(X(i)-barW/2,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+      }
+    });
+    polyline(g,MS.midOversold,v0,v1,X,Y7,'#f5f5f7',1.2);
+    polyline(g,MS.shortOversold,v0,v1,X,Y7,'#0a84ff',1.3);
+    polyline(g,MS.midControl,v0,v1,X,Y7,'#ffd60a',1.3);
+    polyline(g,MS.midStrong,v0,v1,X,Y7,'#ff453a',1.3);
+    polyline(g,MS.shortAttack,v0,v1,X,Y7,'#e040fb',1.3);
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(hi7.toFixed(1),kx+7,pT+8);g.fillText(lo7.toFixed(1),kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 副图 8 · 水手突破 F ====================
+  {
+  const SL=st.jcdy?.sailor,FF=CH_FONT;
+  g.save();paneBox(g,L,kx,sailorTop,sailorBottom,boxPad);
+  let hx=pL;const hy=sailorTop+(MOBILE?15:14);
+  paneTitle(g,'水手突破F',hx,hy);hx+=g.measureText('水手突破F').width+8;
+  if(SL&&fin(SL.up[pi])){
+    g.font='9.5px '+FF;
+    const segs=[['上 '+SL.up[pi].toFixed(2),'#e040fb'],['次上 '+SL.subUp[pi].toFixed(2),'#ffd60a'],['次下 '+SL.subDn[pi].toFixed(2),'#f5f5f7'],['下 '+SL.dn[pi].toFixed(2),'#30d158']];
+    segs.forEach(([t,c])=>{if(hx+g.measureText(t).width<pR){g.fillStyle=c;g.fillText(t,hx,hy);hx+=g.measureText(t).width+7;}});
+  }
+  const pT=sailorTop+(MOBILE?24:22),pB=sailorBottom-(MOBILE?8:6);
+  if(SL&&pB-pT>16){
+    let lo8=Infinity,hi8=-Infinity;
+    for(let i=v0;i<=v1;i++){
+      lo8=Math.min(lo8,K[i].l,fin(SL.dn[i])?SL.dn[i]:Infinity);
+      hi8=Math.max(hi8,K[i].h,fin(SL.up[i])?SL.up[i]:-Infinity);
+    }
+    const pd=(hi8-lo8)*.06||.01;lo8-=pd;hi8+=pd;const Y8=p=>pT+(hi8-p)/(hi8-lo8)*(pB-pT);
+    g.setLineDash([2,3]);
+    polyline(g,SL.up,v0,v1,X,Y8,'#e040fb',1.1);
+    polyline(g,SL.dn,v0,v1,X,Y8,'#30d158',1.1);
+    g.setLineDash([]);
+    polyline(g,SL.subUp,v0,v1,X,Y8,'#ffd60a',1.1);
+    polyline(g,SL.subDn,v0,v1,X,Y8,'rgba(245,245,247,.75)',1.1);
+    const sCols=['#0a84ff','#30d158','#8e8e93','#ffd60a','#e040fb'];
+    const cW=Math.max(1.2,bw*.58);
+    for(let i=v0;i<=v1;i++){
+      const k=K[i],x=X(i),col=sCols[SL.strength[i]]||'#8e8e93';
+      const bt=Y8(Math.max(k.o,k.c)),bb=Y8(Math.min(k.o,k.c));
+      g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1;
+      g.beginPath();g.moveTo(x,Y8(k.h));g.lineTo(x,Y8(k.l));g.stroke();
+      g.fillRect(x-cW/2,bt,cW,Math.max(1,bb-bt));
+    }
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(hi8.toFixed(2),kx+7,pT+8);g.fillText(lo8.toFixed(2),kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 副图 9 · 主力控盘（自制） ====================
+  {
+  const CT=st.jcdy?.control,FF=CH_FONT,barW=Math.max(1.2,bw*.76);
+  g.save();paneBox(g,L,kx,ctrlTop,ctrlBottom,boxPad);
+  let hx=pL;const hy=ctrlTop+(MOBILE?15:14);
+  paneTitle(g,'主力控盘(自制)',hx,hy);hx+=g.measureText('主力控盘(自制)').width+10;
+  const degNow=CT?CT.degree[pi]:NaN;
+  if(CT&&fin(degNow)){
+    g.font='10px '+FF;
+    const t1='控盘程度 '+degNow.toFixed(1),t2='控盘度 100.0';
+    g.fillStyle=degNow>100?'#ff453a':'#ffd60a';g.fillText(t1,hx,hy);hx+=g.measureText(t1).width+10;
+    if(hx+g.measureText(t2).width<pR){g.fillStyle='#ff453a';g.fillText(t2,hx,hy);}
+  }else if(CT){
+    g.font='10px '+FF;g.fillStyle='#6e6e73';g.fillText('需240日均线预热',hx,hy);
+  }
+  const pT=ctrlTop+(MOBILE?24:22),pB=ctrlBottom-(MOBILE?8:6);
+  if(CT&&pB-pT>16){
+    let hi9=110;
+    for(let i=v0;i<=v1;i++){if(fin(CT.degree[i]))hi9=Math.max(hi9,CT.degree[i]*1.08);}
+    const Y9=v=>pT+(hi9-v)/hi9*(pB-pT),y0=Y9(0),y100=Y9(100);
+    // 控盘度 = 100 红线
+    g.strokeStyle='rgba(255,69,58,.75)';g.lineWidth=1;g.beginPath();g.moveTo(L,y100);g.lineTo(kx,y100);g.stroke();
+    for(let i=v0;i<=v1;i++){
+      const v=CT.degree[i];if(!fin(v)||v<=0)continue;
+      const x=X(i)-barW/2;
+      g.fillStyle='#ffd60a';
+      const yv=Y9(Math.min(v,100));
+      g.fillRect(x,yv,barW,Math.max(1,y0-yv));
+      if(v>100){
+        g.fillStyle='#ff453a';
+        const yTop=Y9(v);
+        g.fillRect(x,yTop,barW,Math.max(1,y100-yTop));
+      }
+    }
+    polyline(g,CT.degree,v0,v1,X,Y9,'#ffd60a',1.2);
+    if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(hi9.toFixed(1),kx+7,pT+8);g.fillText('0.0',kx+7,pB);}
+  }
   g.restore();}
   /* ---------- 手机价格刻度（纯数字贴线：最上面放横线下，其余放横线上，不加底框） ---------- */
   if(MOBILE&&priceTicks.length){

@@ -106,7 +106,13 @@ async function load(code){
     kr=cacheResult('kline',code);fr=cacheResult('flow',code);
   }else{
     // 日K 走多源：东财优先，被限流时自动切腾讯备用源（07b-source.js）
-    [kr,fr]=await Promise.allSettled([fetchKlineWithFallback(code,period),fetchEastmoneyFlow(code)]);
+    let idxRes;
+    [kr,fr,idxRes]=await Promise.allSettled([
+      fetchKlineWithFallback(code,period),
+      fetchEastmoneyFlow(code),
+      typeof fetchIndexKline==='function'?fetchIndexKline('day').catch(()=>null):Promise.resolve(null)
+    ]);
+    if(idxRes.status==='fulfilled'&&idxRes.value)st.indexMap=idxRes.value;
     // 在线成功即落缓存；任一路失败则用缓存兜底（允许使用过期数据，界面会标注）
     if(kr.status==='fulfilled')cacheSet('kline',code,kr.value);
     if(fr.status==='fulfilled')cacheSet('flow',code,fr.value);
@@ -156,6 +162,7 @@ async function load(code){
     st.flowFromCache=!!fr.value.fromCache;
     if(st.flowFromCache)st.flowSource+=` · 本地缓存 ${fmtTime(fr.value.cachedAt)}`;
     st.flowRows.forEach(r=>st.flowMap.set(r.date,r));st.flowStatus='ready';
+    if(typeof calcJcdyNetBuy==='function')st.jcdyNetBuy=calcJcdyNetBuy(st.k,st.flowMap);
   }else{
     // 分钟周期本来就不请求资金流，状态保持 na，不要标成 error（否则徽标会显示「获取失败」）
     st.flowStatus=minute?'na':'error';

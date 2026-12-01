@@ -27,7 +27,7 @@ const STAGE=[
  {id:'neutral',name:'震荡 / 证据不足',color:'#8e8e93'}
 ];
 /* sel：当前聚焦读数位置（最新一根 K 线） */
-const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,mainMode:'huiyan'};
+const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,jcdy:null,jcdyNetBuy:null,indexMap:null,mainMode:'huiyan'};
 /* 周期：day 为日线，其余为分钟线（值为该周期包含的分钟数）。
    分钟线只用于看图：阶段诊断 / 资金流 / 筹码都是日频概念，切到分钟周期时按 st.period 降级。 */
 const PERIODS=['day','m5','m15','m30','m60'];

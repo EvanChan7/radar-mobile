@@ -150,8 +150,8 @@
     R.setClass(el.hudChange, chgPct === null ? 'val-flat' : F.valClass(chgPct));
     R.setText(el.hudPrice, pt.price > 0 ? pt.price.toFixed(dp) : '-');
     R.setText(el.hudVwap, pt.vwap > 0 ? '均' + pt.vwap.toFixed(dp) : '-');
-    R.setText(el.hudDark, hasDark ? '明暗' + F.flowAuto(pt.darkWan, false) : '-');
-    R.setText(el.hudMain, cache.hasFlow ? '明' + F.flowAuto(pt.mainWan, false) : '-');
+    R.setText(el.hudDark, hasDark ? '主力资金' + F.flowAuto(pt.darkWan, false) : '-');
+    R.setText(el.hudMain, cache.hasFlow ? '明盘' + F.flowAuto(pt.mainWan, false) : '-');
 
     if (el.hudBs) {
       var list = cache._tdxBs && cache._tdxBs.byBar && cache._tdxBs.byBar[idx];

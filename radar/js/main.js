@@ -93,7 +93,9 @@
   function pollDark(manual) {
     if (darkBusy || !R.Api.dark) return;
     var now = Date.now();
-    if (!manual && now - darkTs < 60000) return;
+    /* 58s 闸门：后台定时器 60s 到期，但两处时间戳是先后两次 Date.now()，会差几毫秒；
+       留 2s 余量保证后台到期那次刷新一定能越过闸门采到点（见 topbar.js BG_DARK_MS）。 */
+    if (!manual && now - darkTs < 58000) return;
     if (darkPendingTimer) { clearTimeout(darkPendingTimer); darkPendingTimer = 0; }
     var codes = [];
     function add(c) { if (c && /^\d{6}$/.test(c) && !R.isFundCode(c) && codes.indexOf(c) < 0) codes.push(c); }

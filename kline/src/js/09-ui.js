@@ -22,7 +22,7 @@ function switchPeriod(p){
 /* ===== 主图口径切换：慧眼K线 / 均线图 / 布林波段BBI =====
    三套主图共用同一份 K 线与计算（慧眼与 BBI 指标在 build() 里恒算），切换只是换绘制分支，
    所以不需要重新拉数据，也不会影响副图与右侧结论。选择记在 localStorage。 */
-const MAIN_MODES=['huiyan','simple','bbi'];
+const MAIN_MODES=['huiyan','zhiyan','simple','bbi'];
 function setMainMode(m){
   if(!MAIN_MODES.includes(m))return;
   st.mainMode=m;
@@ -46,7 +46,7 @@ function closeSelects(except){
 }
 /* 触发器文字 + 菜单选中态统一由 st 推导，避免两处状态各写各的 */
 function syncSelectLabels(){
-  const mv={huiyan:'慧眼',simple:'均线',bbi:'布林BBI'}[st.mainMode]||'慧眼';
+  const mv={huiyan:'慧眼',zhiyan:'智眼',simple:'均线',bbi:'布林BBI'}[st.mainMode]||'慧眼';
   const pv={day:'日K',m5:'5分',m15:'15分',m30:'30分',m60:'60分'}[st.period]||'日K';
   const m=$('modeSelVal'),p=$('periodSelVal');
   if(m)m.textContent=mv;

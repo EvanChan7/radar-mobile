@@ -308,7 +308,9 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
 
 /* 桌面端：为右侧核心结论增加一点横向空间，副图与文字因子可以同时快速扫读。 */
 @media(min-width:1101px){
-  #workspace{grid-template-columns:minmax(0,1fr) minmax(370px,min(31vw,440px))}
+  #workspace{grid-template-columns:minmax(0,1fr) minmax(370px,min(31vw,440px));align-items:start}
+  #chartPanel{height:max(1280px,calc(100vh - 76px));min-height:1220px}
+  #side{position:sticky;top:8px;max-height:calc(100vh - 84px)}
   #chartHead{min-height:39px;gap:5px 15px;padding:4px 14px}
   #res{padding:17px 18px 16px}
   .sigAct{font-size:36px}
@@ -506,8 +508,8 @@ html.is-embed #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
 /* --- 主工作区：单列 --- */
 #workspace{display:flex;flex-direction:column;gap:4px}
-/* 图表卡：给足高度让「主图 + 四个副图」都有形状可读，同时保持紧凑少滚动 */
-#chartPanel{height:max(860px,calc(100dvh * 1.12));min-height:860px;max-height:1060px;border-radius:20px;background:var(--panel)}
+/* 图表卡：给足高度让「主图 + 9 个副图」都有一致的纵深与形状可读 */
+#chartPanel{height:max(1460px,calc(100dvh * 1.85));min-height:1420px;max-height:1680px;border-radius:20px;background:var(--panel)}
 #cv{touch-action:pan-y}
 /* 工具条固定一行：主图口径下拉 + 周期下拉 + 筹码开关 + 说明书。
    所有控件统一 30px 高度，视觉基线完全对齐。 */

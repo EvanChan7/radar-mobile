@@ -440,6 +440,9 @@ function build(raw){
   // 算完之后与本地「信号存档」取并集：ZIG 会因后续新低抹掉几天前的信号，这里把给出过的结论补回来。
   // 只改 marks，不动任何指标数值；分钟周期内部会自行跳过。
   if(st.hy&&typeof hyApplyLedger==='function')hyApplyLedger(st.hy,K);
+  st.zy=typeof calcZhiyan==='function'?calcZhiyan(K):null;
+  st.jcdy=typeof calcJcdySubs==='function'?calcJcdySubs(K,st.indexMap):null;
+  st.jcdyNetBuy=typeof calcJcdyNetBuy==='function'?calcJcdyNetBuy(K,st.flowMap):null;
   clampBarIndices(K.length); // K 线已换人：把上一只股票的选区/视野/悬停索引裁进新范围，否则 draw()/metrics() 会越界抛错
 }
 const chipPrice=b=>st.mn*Math.exp(st.r*(b+.5));

@@ -117,7 +117,11 @@
       ctx.restore();
     }
 
-    /* —— 曲线层次（主力线低透细线 → VWAP 黄色细线 → 股价白色主线） —— */
+    /* —— 曲线层次（主力线低透细线 → VWAP 黄色细线 → 股价白色主线） ——
+       只有首尾两个真值点时（收盘后打开 / 开盘刚进来），线只是从 0 连到终值的插值，
+       不代表真实盘中形态：用虚线 + 降透明度说清楚，等采样点攒起来再自动变实线。 */
+    var sparse = hasDark && (cache.darkInfo.knots || 0) <= 2;
+    if (sparse) { ctx.save(); ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.55; }
     if (hasFlow) {
       D.polyline(ctx, n, xAt, function (k) { return yF(pts[k].mainWan); });
       ctx.strokeStyle = P.main; ctx.lineWidth = 0.95; ctx.stroke();
@@ -126,6 +130,7 @@
       D.polyline(ctx, n, xAt, function (k) { return yF(pts[k].darkWan); });
       ctx.strokeStyle = P.flow; ctx.lineWidth = 1.05; ctx.stroke();
     }
+    if (sparse) ctx.restore();
     if (hasPrice) {
       D.polyline(ctx, n, xAt, function (k) { return yP(pts[k].vwap); }, function (k) { return !(pts[k].vwap > 0); });
       ctx.strokeStyle = P.vwap; ctx.lineWidth = 1.1; ctx.stroke();

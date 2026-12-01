@@ -24,7 +24,7 @@ function applyLocalState(){
     chipBtn.classList.toggle('on',!!st.chipOn);
     const b=chipBtn.querySelector('b');if(b)b.textContent=st.chipOn?'开':'关';
   }
-  setMainMode((m=>['simple','bbi'].includes(m)?m:'huiyan')(store.get('settings:mainMode')));
+  setMainMode((m=>['zhiyan','simple','bbi'].includes(m)?m:'huiyan')(store.get('settings:mainMode')));
   setFavDock(false);                       // 手机版自选是贴底浮层，不随上次状态自动弹开
   renderFavCard();
   if(st.code)updateFavBtn();

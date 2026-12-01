@@ -498,6 +498,7 @@
      比丢掉用户的分组划算得多。 */
   function freeSpace() {
     try { localStorage.removeItem(C.STORAGE_SNAP_KEY); } catch (e) {}
+    try { localStorage.removeItem(DARK_SAMPLES_KEY); } catch (e) {}
     (C.STORAGE_SNAP_LEGACY || []).forEach(function (k) {
       try { localStorage.removeItem(k); } catch (e) {}
     });
@@ -553,6 +554,7 @@
   function flush(force) {
     if (!dirty && !force) return;
     dirty = false;
+    saveDarkSamples();
     try {
       var keep = {};
       state.stocks.forEach(function (x) { keep[x.code] = 1; });
@@ -592,17 +594,72 @@
     }
   }
   var CACHE_DAY_KEY = 'em_radar_cache_day_v1';
+  /* 暗盘真值采样点单独存：每 60s 一个点，刷新页面不该把当天已经采到的中间点丢掉。
+     只存 samples + date，绝不存 an/m7/m8 —— 卡片读数必须等新一次东财真值回来才认。 */
+  var DARK_SAMPLES_KEY = 'em_radar_dark_samples_v1';
+  function normYmd(s) {
+    s = String(s || '');
+    return /^\d{8}$/.test(s) ? (s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8)) : s;
+  }
+  /* 「当前会话日」以 09:00 为界（session.js 的 sessionNow）：交易日 09:00 前算上一交易日，
+     周末/节假日算最近交易日。清缓存、存/取采样点都按它，而不是自然日 ——
+     否则盘前（零点~09:00）打开会看不到昨天的采样点，周末 09:00 也会把周五的数据清掉。 */
+  function sessionDayYmd() {
+    if (R.Session && R.Session.sessionNow) return normYmd(R.Session.sessionNow());
+    if (R.Time && R.Time.todayYmd) return normYmd(R.Time.todayYmd());
+    return '';
+  }
+  function saveDarkSamples() {
+    try {
+      var today = sessionDayYmd();
+      var items = {}, any = false;
+      Object.keys(state.darkTruth || {}).forEach(function (code) {
+        var t = state.darkTruth[code];
+        if (!t || !Array.isArray(t.samples) || !t.samples.length) return;
+        var d = normYmd(t.date);
+        /* 只存「当前会话日」的采样点：09:00 前会话日还是上一交易日，昨天的点照样保存；
+           09:00 一到会话日翻到今天，旧点不再写盘（磁盘旧档也已被 clearStaleIfNeeded 清掉）。 */
+        if (today && d && d !== today) return;
+        items[code] = { date: t.date, samples: t.samples.slice(-241) };
+        any = true;
+      });
+      if (any) lsSet(DARK_SAMPLES_KEY, JSON.stringify({ ts: Date.now(), day: today, items: items }));
+      else localStorage.removeItem(DARK_SAMPLES_KEY);
+    } catch (e) {}
+  }
+  function loadDarkSamples() {
+    try {
+      state.darkTruth = state.darkTruth || {};
+      var p = JSON.parse(lsGet(DARK_SAMPLES_KEY) || 'null');
+      if (!p || !p.items) return;
+      var today = sessionDayYmd();
+      Object.keys(p.items).forEach(function (code) {
+        var it = p.items[code];
+        if (!it || !Array.isArray(it.samples) || !it.samples.length) return;
+        var d = normYmd(it.date);
+        /* 与「当前会话日」对齐：09:00 前会话日仍是上一交易日，昨天的采样点必须恢复，
+           这样盘前打开还能看到昨天的真实曲线；09:00 后会话日翻页，旧点不再恢复。 */
+        if (!d || (today && d !== today)) return;
+        /* 故意不带 an/m7/m8：这些是「当日累计」真值，隔一次打开就没有资格直接上卡片。 */
+        state.darkTruth[code] = { date: it.date, samples: it.samples.slice(-241) };
+      });
+    } catch (e) {}
+  }
 
   /* 每天 09:00 起自动清除昨日分时与行情缓存（保留自选分组与股票列表） */
   function clearStaleIfNeeded() {
     if (!R.Time || !R.Session) return false;
     var bj = R.Time.beijingNow();
+    /* 09:00 是硬边界：这一刻之前绝不清，昨天的数据必须原样留到 9:00 */
     if (bj.getHours() < 9) return false;
-    var today = R.Session.ymd(bj);
+    /* 用会话日而不是自然日比较：周末/节假日会话日仍是上一交易日，不会误清；
+       到下一个交易日的 09:00 会话日翻页，才清空、等当天数据写入。 */
+    var today = sessionDayYmd();
     var prev = lsGet(CACHE_DAY_KEY);
     if (prev === today) return false;
     try {
       localStorage.removeItem(C.STORAGE_SNAP_KEY);
+      localStorage.removeItem(DARK_SAMPLES_KEY);
       localStorage.removeItem('em_radar_mkt_vol5_v1');
     } catch (e) {}
     state.quotesMap = {};
@@ -644,6 +701,7 @@
 
   function loadSnapshot() {
     clearStaleIfNeeded();
+    loadDarkSamples();
     try {
       var keys = [C.STORAGE_SNAP_KEY].concat(C.STORAGE_SNAP_LEGACY), raw = null;
       for (var i = 0; i < keys.length && !raw; i++) raw = localStorage.getItem(keys[i]);

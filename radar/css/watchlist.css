@@ -225,21 +225,23 @@
 .wl-pill.down { background: var(--green-fill); color: var(--down); }
 
 .wl-flows {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 8px;
   margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hairline);
   align-items: center;
 }
 .wl-flow { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.wl-flow + .wl-flow { padding-left: 14px; }
+.wl-flow + .wl-flow { padding-left: 10px; }
 .wl-flow + .wl-flow::before {
   content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
   width: 1px; height: 24px; background: var(--hairline);
 }
-.wl-flabel { font-size: 12px; line-height: 16px; color: var(--label-2); }
+.wl-flabel { font-size: 12px; line-height: 16px; color: var(--label-2); white-space: nowrap; }
 .wl-fval {
-  display: inline-flex; align-items: center; gap: 3px;
-  font-family: "MiSans Num Text", var(--font); font-size: 16px; line-height: 22px; font-weight: 400;
+  display: inline-flex; align-items: center; gap: 2px;
+  font-family: "MiSans Num Text", var(--font); font-size: 14.5px; line-height: 20px; font-weight: 400;
+  white-space: nowrap;
 }
+.wl-fnum { overflow: hidden; text-overflow: ellipsis; }
 .wl-farrow { display: none; width: 13px; height: 13px; flex-shrink: 0; stroke-width: 1.9; }
 .wl-fval.val-up .wl-farrow-up { display: inline-block; }
 .wl-fval.val-down .wl-farrow-down { display: inline-block; }
