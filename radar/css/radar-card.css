@@ -20,6 +20,10 @@
 .m-legend[hidden] { display: none; }
 .legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .sw-line { width: 10px; height: 2px; border-radius: 1px; background: var(--c); }
+.sw-bar {
+  width: 8px; height: 8px; border-radius: 1px;
+  background: linear-gradient(90deg, var(--chart-up) 0 50%, var(--chart-down) 50% 100%);
+}
 
 .m-hud {
   display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
@@ -35,6 +39,23 @@
   background: var(--surface-3); color: var(--label);
 }
 .m-hud-bs[hidden] { display: none; }
+
+.m-chart-right {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+}
+.m-view-pill {
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 20px; padding: 0 9px; border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .10); color: rgba(255, 255, 255, .74);
+  font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.m-view-pill.is-active {
+  background: var(--blue-fill, rgba(10, 132, 255, .24));
+  color: var(--blue, #0A84FF);
+  box-shadow: inset 0 0 0 1px rgba(10, 132, 255, .45);
+}
 
 /* —— 右上角主力意图判断精简胶囊 —— */
 .m-intent-pill {

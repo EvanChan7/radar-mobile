@@ -110,9 +110,6 @@
       if (i === n - 1) { v8 = m8Last; va = anLast; v7 = m7Last; }
 
       var p = points[i];
-      /* 明盘线同样锚定东财真值 m7 —— 「明暗 / 主力」两条线同源，
-         不再出现「明盘走快照 f62、暗盘走榜单」的两套口径。 */
-      if (isFinite(v7)) p.mainWan = v7;
       p.darkWan = v8;
       p.darkDeltaWan = va;
       p.minDarkWan = v8 - prev8;

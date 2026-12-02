@@ -191,21 +191,26 @@
         <div class="m-legend" id="mLegend">
           <span class="legend-item"><i class="sw-line" style="--c:var(--chart-price)"></i>股价</span>
           <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
-          <span class="legend-item m-flow-only" id="legendDark"><i class="sw-line" style="--c:var(--chart-flow)"></i>主力资金</span>
-          <span class="legend-item m-flow-only"><i class="sw-line" style="--c:var(--chart-main)"></i>明盘</span>
+          <span class="legend-item m-flow-only" id="legendDark"><i class="sw-bar"></i>主力资金</span>
+        </div>
+        <div class="m-legend" id="mLegendMin1" hidden>
+          <span class="legend-item"><i class="sw-bar"></i>1分K</span>
+          <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
+          <span class="legend-item"><i class="sw-dot" style="--c:#30D158"></i>高抛哨兵</span>
         </div>
         <div class="m-hud num" id="mHud" hidden>
           <span id="hudChange">-</span>
           <span id="hudPrice">-</span>
           <span class="m-hud-vwap" id="hudVwap">-</span>
           <span class="m-flow-only m-hud-dark" id="hudDark">-</span>
-          <span class="m-flow-only m-hud-main" id="hudMain">-</span>
-          <span class="m-hud-bs" id="hudBs" hidden>-</span>
         </div>
       </div>
-      <button class="m-intent-pill m-flow-only act-neutral" id="mainActionBadge" type="button" hidden aria-label="主力意图判断">
-        <span id="mainActionText">-</span>
-      </button>
+      <div class="m-chart-right">
+        <button class="m-view-pill" id="btnMin1Toggle" type="button" aria-pressed="false" title="切换分时图 / 1分钟K线图">1分</button>
+        <button class="m-intent-pill m-flow-only act-neutral" id="mainActionBadge" type="button" hidden aria-label="主力意图判断">
+          <span id="mainActionText">-</span>
+        </button>
+      </div>
     </div>
 
     <div class="chart-box h-trend" id="chartTrend">
@@ -213,6 +218,30 @@
         <span id="chartLoadingText">分时数据加载中…</span>
         <button class="btn btn-gray chart-retry" id="chartRetry" type="button" hidden>重新获取</button>
       </div>
+    </div>
+    <div class="chart-box h-trend" id="chartMin1" hidden></div>
+
+    <!-- 1分图专属副图（点击右上角「1分」时显示） -->
+    <div class="m-sub" id="subMin1Low" hidden>
+      <div class="m-sub-head">
+        <span class="m-sub-title">低吸潜伏</span>
+        <span class="m-sub-hud num" id="hudMin1Low">-</span>
+      </div>
+      <div class="chart-box h-volume" id="chartMin1Low"></div>
+    </div>
+    <div class="m-sub" id="subMin1Diff" hidden>
+      <div class="m-sub-head">
+        <span class="m-sub-title">现均差</span>
+        <span class="m-sub-hud num" id="hudMin1Diff">-</span>
+      </div>
+      <div class="chart-box h-volume" id="chartMin1Diff"></div>
+    </div>
+    <div class="m-sub" id="subMin1High" hidden>
+      <div class="m-sub-head">
+        <span class="m-sub-title">高抛哨兵</span>
+        <span class="m-sub-hud num" id="hudMin1High">-</span>
+      </div>
+      <div class="chart-box h-volume" id="chartMin1High"></div>
     </div>
 
     <!-- 成交量副图 -->
@@ -267,12 +296,13 @@
 <script src="radar/js/model/auction-model.js"></script>
 <script src="radar/js/model/dark-model.js"></script>
 <script src="radar/js/model/main-force.js"></script>
-<script src="radar/js/model/tdx-bs.js"></script>
+<script src="radar/js/model/min1-indicators.js"></script>
 <script src="radar/js/data/series-builder.js"></script>
 
 <script src="radar/js/charts/chart-kit.js"></script>
 <script src="radar/js/charts/crosshair.js"></script>
 <script src="radar/js/charts/trend-chart.js"></script>
+<script src="radar/js/charts/min1-charts.js"></script>
 <script src="radar/js/charts/volume-chart.js"></script>
 <script src="radar/js/charts/absorb-chart.js"></script>
 <script src="radar/js/charts/em-charts.js"></script>

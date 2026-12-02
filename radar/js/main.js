@@ -22,6 +22,46 @@
   }
 
   function isEtf(stock) { return !!(stock && stock.kind === 'etf'); }
+  var kline1mTs = {}, kline1mBusy = {};
+  App.fetchKline1m = function (code) {
+    if (!code || !R.Api.kline1m || kline1mBusy[code]) return;
+    var cache = S.seriesCache[code];
+    if (!cache) return;
+    var now = Date.now();
+    if (cache.kline1m && kline1mTs[code] && now - kline1mTs[code] < 55000) return;
+    var stk = findStock(code);
+    if (!stk) return;
+    kline1mBusy[code] = true;
+    R.Api.kline1m(R.secId(stk), code, { priority: 'normal' }).then(function (json) {
+      var rows = json && json.data && json.data.klines;
+      if (!Array.isArray(rows) || !rows.length) return;
+      var out = [];
+      for (var i = 0; i < rows.length; i++) {
+        var p = String(rows[i] || '').split(',');
+        if (p.length < 7) continue;
+        var dt = String(p[0] || '');
+        var date = dt.slice(0, 10), time = dt.slice(11, 16);
+        var o = parseFloat(p[1]), c = parseFloat(p[2]), h = parseFloat(p[3]), l = parseFloat(p[4]);
+        var vol = parseFloat(p[5]) || 0, amt = parseFloat(p[6]) || 0;
+        if (!(c > 0)) continue;
+        out.push({
+          date: date, time: time, slotIdx: R.Time.slotIdx(time),
+          open: o > 0 ? o : c, price: c, high: h > 0 ? h : c, low: l > 0 ? l : c,
+          vol: vol, amt: amt, vwap: c
+        });
+      }
+      if (out.length) {
+        cache.kline1m = out;
+        cache._min1Sig = '';
+        kline1mTs[code] = Date.now();
+        if (S.selectedCode === code && R.Charts) {
+          R.Charts.invalidateData('min1');
+          if (R.RadarPanel) R.RadarPanel.updateHud();
+        }
+      }
+    }).catch(noop).then(function () { kline1mBusy[code] = false; });
+  };
+
   App.isEtf = function (code) { return isEtf(findStock(code)); };
   App.stockOf = findStock;
 
@@ -31,7 +71,7 @@
     var p = c.intraday, n = p.length, cs = 0;
     for (var i = 0; i < n; i++) {
       var x = p[i];
-      cs += (x.price || 0) * 3 + (x.darkWan || 0) * 0.01 + (x.mainWan || 0) * 0.013 + i;
+      cs += (x.price || 0) * 3 + (x.darkWan || 0) * 0.01 + (x.minDarkWan || 0) * 0.017 + i;
     }
     return [code, n, cs.toFixed(3), c.hasFlow ? 1 : 0, c.preClose].join('|');
   }
@@ -659,6 +699,12 @@
     R.RadarPanel.init();
     if (R.PixelArena) R.PixelArena.init();
     R.TrendChart.init($('chartTrend'));
+    if (R.Min1Charts) {
+      R.Min1Charts.initMain($('chartMin1'));
+      R.Min1Charts.initLow($('chartMin1Low'));
+      R.Min1Charts.initDiff($('chartMin1Diff'));
+      R.Min1Charts.initHigh($('chartMin1High'));
+    }
     if (R.VolumeChart) R.VolumeChart.init($('chartVolume'));
     if (R.AbsorbChart) R.AbsorbChart.init($('chartAbsorb'));
     if (R.EmCharts) R.EmCharts.init({ realtime: $('chartRealtime'), rtTime: $('rtFlowTime') });

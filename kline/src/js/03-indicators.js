@@ -441,6 +441,8 @@ function build(raw){
   // 只改 marks，不动任何指标数值；分钟周期内部会自行跳过。
   if(st.hy&&typeof hyApplyLedger==='function')hyApplyLedger(st.hy,K);
   st.zy=typeof calcZhiyan==='function'?calcZhiyan(K):null;
+  st.cy=typeof calcChangying==='function'?calcChangying(K):null;
+  st.yn=typeof calcYueniuSubs==='function'?calcYueniuSubs(K):null;
   st.jcdy=typeof calcJcdySubs==='function'?calcJcdySubs(K,st.indexMap):null;
   st.jcdyNetBuy=typeof calcJcdyNetBuy==='function'?calcJcdyNetBuy(K,st.flowMap,st.darkMap):null;
   st.jcdyCumNetBuy=typeof calcCumNetBuy==='function'?calcCumNetBuy(K,st.flowMap,st.darkMap):null;

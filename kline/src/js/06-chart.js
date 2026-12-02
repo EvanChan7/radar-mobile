@@ -166,6 +166,7 @@ function draw(){
   /* 主图口径先确定，慧眼模式在主图顶部预留一条固定的信号标注带。 */
   const HY=st.mainMode==='huiyan'&&st.hy?.valid?st.hy:null;
   const ZY=st.mainMode==='zhiyan'&&st.zy?.valid?st.zy:null;
+  const CY=st.mainMode==='changying'&&st.cy?.valid?st.cy:null;
   const BB=st.mainMode==='bbi'&&st.bbi?st.bbi:null;
   const top=MOBILE?26:39;
   const {AI_H,SUB_H,GAP,bottomPad}=chartMetrics(MOBILE);
@@ -202,6 +203,11 @@ function draw(){
     if(BB&&Number.isFinite(BB.bbi[i])){lo=Math.min(lo,BB.bbi[i]);hi=Math.max(hi,BB.bbi[i]);}
     if(ZY){
       [ZY.duoKong[i],ZY.niuLine[i],ZY.xiongLine[i]].forEach(v=>{
+        if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+      });
+    }
+    if(CY){
+      [CY.upLine[i],CY.downLine[i]].forEach(v=>{
         if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}
       });
     }
@@ -266,6 +272,22 @@ function draw(){
       legendLeft=L;
       st.g.legendLeft=legendLeft;
       const items=[['多空',ZY.duoKong[pi],'#f5f5f7'],['牛线',ZY.niuLine[pi],'#ff453a'],['熊线',ZY.xiongLine[pi],'#30d158']];
+      let lx=L;
+      items.forEach(([t,v,c])=>{
+        const txt=t+(fin(v)?' '+v.toFixed(2):' —');
+        if(lx+11+g.measureText(txt).width>kx)return;
+        g.fillStyle=c;g.beginPath();g.arc(lx+3,infoY-3.8,3.1,0,Math.PI*2);g.fill();
+        g.fillStyle='#98989f';g.fillText(txt,lx+11,infoY);
+        lx+=11+g.measureText(txt).width+(MOBILE?8:12);
+      });
+    }
+  }else if(CY){
+    if(hideLegend){
+      legendLeft=kx;
+    }else{
+      legendLeft=L;
+      st.g.legendLeft=legendLeft;
+      const items=[['上线',CY.upLine[pi],'#ff58e5'],['下线',CY.downLine[pi],'#20abff']];
       let lx=L;
       items.forEach(([t,v,c])=>{
         const txt=t+(fin(v)?' '+v.toFixed(2):' —');
@@ -525,6 +547,37 @@ function draw(){
         g.fillStyle='#ff453a';g.fillText('B',x,y);
       }
       if(ZY.sPoint[i]){
+        const y=clamp(Y(K[i].h)-5,priceTop+10,priceBottom-3);
+        g.lineWidth=3;g.strokeStyle=PANE_BG;g.lineJoin='round';g.strokeText('S',x,y);
+        g.fillStyle='#30d158';g.fillText('S',x,y);
+      }
+    }
+    g.textAlign='left';g.lineJoin='miter';
+  }else if(CY){
+    const cBodyW=Math.max(1.4,bw*.62),cHalf=cBodyW/2;
+    for(let i=v0;i<=v1;i++){
+      const k=K[i],x=X(i);
+      const col=CY.bullState[i]?'#ff453a':(CY.bearState[i]?'#30d158':(k.c>=k.o?'#ff453a':'#30d158'));
+      const hollow=k.c>=k.o;
+      const bt=Y(Math.max(k.o,k.c)),bb=Y(Math.min(k.o,k.c)),bh=Math.max(1,bb-bt);
+      g.strokeStyle=col;g.fillStyle=col;g.lineWidth=Math.max(.8,bw*.12);
+      g.beginPath();g.moveTo(x,Y(k.h));g.lineTo(x,bt);g.stroke();
+      g.beginPath();g.moveTo(x,bb);g.lineTo(x,Y(k.l));g.stroke();
+      if(!hollow){g.fillRect(x-cHalf,bt,cBodyW,bh);}
+      else{g.lineWidth=clamp(bw*.14,1.1,1.6);g.strokeRect(x-cHalf,bt+.5,cBodyW,Math.max(1,bh-1));}
+    }
+    polyline(g,CY.upLine,v0,v1,X,Y,'#ff58e5',1.6);
+    polyline(g,CY.downLine,v0,v1,X,Y,'#20abff',1.5);
+    g.font='700 10px '+CH_FONT;g.textAlign='center';
+    for(let i=v0;i<=v1;i++){
+      const x=X(i);
+      if(CY.finalB[i]){
+        const y=clamp(Y(K[i].l)+11,priceTop+10,priceBottom-3);
+        const lbl=CY.star[i]>=3?(CY.star[i]+'★'):'B';
+        g.lineWidth=3;g.strokeStyle=PANE_BG;g.lineJoin='round';g.strokeText(lbl,x,y);
+        g.fillStyle=CY.star[i]>=3?'#ffd60a':'#ff453a';g.fillText(lbl,x,y);
+      }
+      if(CY.finalS[i]){
         const y=clamp(Y(K[i].h)-5,priceTop+10,priceBottom-3);
         g.lineWidth=3;g.strokeStyle=PANE_BG;g.lineJoin='round';g.strokeText('S',x,y);
         g.fillStyle='#30d158';g.fillText('S',x,y);
@@ -1385,6 +1438,238 @@ function draw(){
       }
     }
     if(!MOBILE){g.font='9px '+FF;g.fillStyle='#6e6e73';g.fillText(hi12.toFixed(2),kx+7,pT+8);g.fillText(lo12.toFixed(2),kx+7,pB);}
+  }
+  g.restore();}
+  // ==================== 约牛副图 1 · 四维共振 ====================
+  if(panePos.yn_fourDim){
+  const pos=panePos.yn_fourDim,FD=st.yn?.fourDim,FF=CH_FONT,barW=Math.max(1.2,bw*.72);
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'四维共振',hx,hy);hx+=g.measureText('四维共振').width+10;
+  if(FD){
+    g.font='10px '+FF;
+    const items=[['趋势',FD.trendAlert[pi]],['量能',FD.volAlert[pi]],['中期',FD.midAlert[pi]],['短期',FD.shortAlert[pi]]];
+    items.forEach(([lbl,ok])=>{
+      const t=lbl+(ok?'多':'空');
+      if(hx+g.measureText(t).width>pR)return;
+      g.fillStyle=ok?'#ff453a':'#30d158';g.fillText(t,hx,hy);hx+=g.measureText(t).width+8;
+    });
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(FD&&pB-pT>16){
+    const Yf=v=>pT+(100-v)/100*(pB-pT);
+    const bands=[[80,95,FD.trendAlert],[55,70,FD.volAlert],[30,45,FD.midAlert],[5,20,FD.shortAlert]];
+    for(let i=v0;i<=v1;i++){
+      const x=X(i)-barW/2;
+      bands.forEach(([loB,hiB,arr])=>{
+        const yTop=Yf(hiB),yBot=Yf(loB);
+        g.fillStyle=arr[i]?'#ff453a':'#30d158';
+        g.fillRect(x,yTop,barW,Math.max(1.5,yBot-yTop));
+      });
+    }
+  }
+  g.restore();}
+  // ==================== 约牛副图 2 · 黄金筹码 ====================
+  if(panePos.yn_goldChip){
+  const pos=panePos.yn_goldChip,GC=st.yn?.goldChip,FF=CH_FONT,barW=Math.max(1.2,bw*.72);
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'黄金筹码',hx,hy);hx+=g.measureText('黄金筹码').width+10;
+  if(GC){
+    g.font='10px '+FF;
+    if(fin(GC.goldLine[pi])){const t='黄金 '+GC.goldLine[pi].toFixed(1);g.fillStyle='#ff453a';g.fillText(t,hx,hy);hx+=g.measureText(t).width+8;}
+    if(fin(GC.marketLine[pi])&&hx+45<pR){const t='市场 '+GC.marketLine[pi].toFixed(1);g.fillStyle='#ffd60a';g.fillText(t,hx,hy);hx+=g.measureText(t).width+8;}
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(GC&&pB-pT>16){
+    let hiG=100;
+    for(let i=v0;i<=v1;i++){if(fin(GC.lowAct[i]))hiG=Math.max(hiG,GC.lowAct[i]);if(fin(GC.dynBottom[i]))hiG=Math.max(hiG,GC.dynBottom[i]);}
+    const Yg=v=>pT+(hiG-v)/hiG*(pB-pT),y0=Yg(0);
+    for(let i=v0;i<=v1;i++){
+      const x=X(i)-barW/2;
+      if(fin(GC.lowAct[i])&&GC.lowAct[i]>0){
+        const yv=Yg(GC.lowAct[i]);
+        g.strokeStyle='#ff453a';g.lineWidth=1;g.strokeRect(x,yv,barW,Math.max(1,y0-yv));
+      }
+      if(fin(GC.dynBottom[i])&&GC.dynBottom[i]>0){
+        const yv=Yg(GC.dynBottom[i]);
+        g.fillStyle='#ffd60a';g.fillRect(x,yv,barW,Math.max(1,y0-yv));
+      }
+    }
+    polyline(g,GC.goldLine,v0,v1,X,Yg,'#0a84ff',1.5);
+    polyline(g,GC.marketLine,v0,v1,X,Yg,'#ffd60a',1.5);
+    g.font='700 9px '+FF;g.textAlign='center';
+    for(let i=v0;i<=v1;i++){
+      if(GC.buySig[i]){g.fillStyle='#ff453a';g.fillText('出击',X(i),Yg(20));}
+      if(GC.sellSig[i]){g.fillStyle='#30d158';g.fillText('短卖',X(i),Yg(85));}
+    }
+    g.textAlign='left';
+  }
+  g.restore();}
+  // ==================== 约牛副图 3 · 多空决策 ====================
+  if(panePos.yn_bullBear){
+  const pos=panePos.yn_bullBear,BBY=st.yn?.bullBear,FF=CH_FONT,barW=Math.max(1.2,bw*.65);
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'多空决策',hx,hy);hx+=g.measureText('多空决策').width+10;
+  if(BBY){
+    g.font='10px '+FF;
+    if(fin(BBY.shortLong[pi])){const t='短多 '+BBY.shortLong[pi].toFixed(1);g.fillStyle='#ff453a';g.fillText(t,hx,hy);hx+=g.measureText(t).width+8;}
+    if(fin(BBY.midLong[pi])&&hx+45<pR){const t='中多 '+BBY.midLong[pi].toFixed(1);g.fillStyle='#ffd60a';g.fillText(t,hx,hy);}
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(BBY&&pB-pT>16){
+    const Yb=v=>pT+(100-v)/100*(pB-pT);
+    g.setLineDash([2,3]);g.lineWidth=1;
+    g.strokeStyle='rgba(255,69,58,.4)';g.beginPath();g.moveTo(L,Yb(15));g.lineTo(kx,Yb(15));g.stroke();
+    g.strokeStyle='rgba(255,214,10,.4)';g.beginPath();g.moveTo(L,Yb(85));g.lineTo(kx,Yb(85));g.stroke();
+    g.setLineDash([]);
+    for(let i=v0;i<=v1;i++){
+      const x=X(i)-barW/2;
+      if(fin(BBY.midLong[i])&&fin(BBY.midShort[i])){
+        const y1=Yb(BBY.midLong[i]),y2=Yb(BBY.midShort[i]);
+        g.fillStyle=BBY.midLong[i]>BBY.midShort[i]?'rgba(255,69,58,.45)':'rgba(48,209,88,.45)';
+        g.fillRect(x,Math.min(y1,y2),barW,Math.max(1,Math.abs(y2-y1)));
+      }
+      if(fin(BBY.shortLong[i])&&fin(BBY.shortShort[i])){
+        const y1=Yb(BBY.shortLong[i]),y2=Yb(BBY.shortShort[i]);
+        g.fillStyle=BBY.shortLong[i]>BBY.shortShort[i]?'rgba(51,102,255,.55)':'rgba(0,204,204,.55)';
+        g.fillRect(x,Math.min(y1,y2),barW*.6,Math.max(1,Math.abs(y2-y1)));
+      }
+    }
+    polyline(g,BBY.midLong,v0,v1,X,Yb,'#00ffff',1.4);
+    polyline(g,BBY.midShort,v0,v1,X,Yb,'#30d158',1.4);
+    polyline(g,BBY.shortLong,v0,v1,X,Yb,'#ff453a',1.1);
+    polyline(g,BBY.shortShort,v0,v1,X,Yb,'#ffd60a',1.1);
+  }
+  g.restore();}
+  // ==================== 约牛副图 4 · 冰火量能 ====================
+  if(panePos.yn_iceFire){
+  const pos=panePos.yn_iceFire,IF=st.yn?.iceFire,FF=CH_FONT,barW=Math.max(1.2,bw*.72);
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'冰火量能',hx,hy);hx+=g.measureText('冰火量能').width+10;
+  if(IF&&fin(IF.inertia[pi])){
+    g.font='10px '+FF;const v=IF.inertia[pi];
+    g.fillStyle=v>=0?'#00a6ff':'#ff9a00';g.fillText('惯性 '+v.toFixed(2),hx,hy);
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(IF&&pB-pT>16){
+    let loI=0,hiI=0;
+    for(let i=v0;i<=v1;i++){const v=IF.inertia[i];if(fin(v)){loI=Math.min(loI,v);hiI=Math.max(hiI,v);}}
+    const sp=Math.max(Math.abs(loI),Math.abs(hiI),.01)*.12;loI-=sp;hiI+=sp;
+    const Yi=v=>pT+(hiI-v)/(hiI-loI)*(pB-pT),y0=Yi(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    for(let i=v0;i<=v1;i++){
+      const v=IF.inertia[i];if(!fin(v))continue;
+      const yv=Yi(v);
+      g.fillStyle=v>=0?'#00a6ff':'#ff9a00';
+      g.fillRect(X(i)-barW/2,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+    }
+    polyline(g,IF.inertia,v0,v1,X,Yi,'#f5f5f7',1.1);
+  }
+  g.restore();}
+  // ==================== 约牛副图 5 · 钱龙短线 ====================
+  if(panePos.yn_qianlong){
+  const pos=panePos.yn_qianlong,QL=st.yn?.qianlong,FF=CH_FONT,barW=Math.max(1.2,bw*.55);
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'钱龙短线',hx,hy);hx+=g.measureText('钱龙短线').width+10;
+  if(QL){
+    g.font='10px '+FF;
+    if(fin(QL.short[pi])){const t='SHORT '+QL.short[pi].toFixed(1);g.fillStyle='#f5f5f7';g.fillText(t,hx,hy);hx+=g.measureText(t).width+8;}
+    if(fin(QL.ma1[pi])&&hx+40<pR){const t='MA1 '+QL.ma1[pi].toFixed(1);g.fillStyle='#ffd60a';g.fillText(t,hx,hy);}
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(QL&&pB-pT>16){
+    let loQ=0,hiQ=0;
+    for(let i=v0;i<=v1;i++){
+      if(fin(QL.short[i])){loQ=Math.min(loQ,QL.short[i]);hiQ=Math.max(hiQ,QL.short[i]);}
+      if(fin(QL.ma1[i])){loQ=Math.min(loQ,QL.ma1[i]);hiQ=Math.max(hiQ,QL.ma1[i]);}
+    }
+    const sp=Math.max(Math.abs(loQ),Math.abs(hiQ),1)*.12;loQ-=sp;hiQ+=sp;
+    const Yq=v=>pT+(hiQ-v)/(hiQ-loQ)*(pB-pT),y0=Yq(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    for(let i=v0;i<=v1;i++){
+      const v=QL.short[i];if(!fin(v))continue;
+      const yv=Yq(v);
+      g.fillStyle=v>=0?'#ff453a':'#30d158';
+      g.fillRect(X(i)-barW/2,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+    }
+    polyline(g,QL.short,v0,v1,X,Yq,'#f5f5f7',1.2);
+    polyline(g,QL.ma1,v0,v1,X,Yq,'#ffd60a',1.2);
+  }
+  g.restore();}
+  // ==================== 约牛副图 6 · 多空区间能量线 ====================
+  if(panePos.yn_energyBand){
+  const pos=panePos.yn_energyBand,EB=st.yn?.energyBand,FF=CH_FONT;
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'多空区间能量线',hx,hy);hx+=g.measureText('多空区间能量线').width+10;
+  if(EB){
+    g.font='10px '+FF;
+    if(fin(EB.bullEnergy[pi])){const t='多 '+EB.bullEnergy[pi].toFixed(1);g.fillStyle='#ff453a';g.fillText(t,hx,hy);hx+=g.measureText(t).width+8;}
+    if(fin(EB.bearEnergy[pi])&&hx+35<pR){const t='空 '+EB.bearEnergy[pi].toFixed(1);g.fillStyle='#30d158';g.fillText(t,hx,hy);}
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(EB&&pB-pT>16){
+    const Ye=v=>pT+(100-v)/100*(pB-pT);
+    g.setLineDash([2,3]);g.lineWidth=1;
+    [[20,'rgba(48,209,88,.4)'],[50,'rgba(255,255,255,.25)'],[80,'rgba(224,64,251,.4)']].forEach(([lv,col])=>{
+      g.strokeStyle=col;g.beginPath();g.moveTo(L,Ye(lv));g.lineTo(kx,Ye(lv));g.stroke();
+    });
+    g.setLineDash([]);
+    polyline(g,EB.bearEnergy,v0,v1,X,Ye,'#30d158',1.6);
+    polyline(g,EB.bullEnergy,v0,v1,X,Ye,'#ff453a',1.6);
+  }
+  g.restore();}
+  // ==================== 约牛副图 7 · 分时成交额分层(四宫格) ====================
+  if(panePos.yn_flowGrid){
+  const pos=panePos.yn_flowGrid,FG=st.yn?.flowGrid,FF=CH_FONT;
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'分时成交额(四宫格)',hx,hy);
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(FG&&pB-pT>16){
+    const cols=[
+      ['大额涨',FG.bigUpPct[pi]||0,'#3b13ff','#ffff71'],
+      ['大额跌',FG.bigDnPct[pi]||0,'#4f9f00','#00ffff'],
+      ['小额涨',FG.smUpPct[pi]||0,'#312091','#ffc18e'],
+      ['小额跌',FG.smDnPct[pi]||0,'#364f12','#40ff8c']
+    ];
+    const spanW=(kx-L)/4,barW2=Math.min(32,spanW*.42);
+    g.font='10px '+FF;g.textAlign='center';
+    cols.forEach(([lbl,val,bg,fg],idx)=>{
+      const cx=L+spanW*(idx+.5);
+      const bh=clamp(val/100,0,1)*(pB-pT-14);
+      g.fillStyle=bg;g.fillRect(cx-barW2/2,pB-bh,barW2,Math.max(2,bh));
+      g.fillStyle=fg;g.fillText(lbl+' '+val.toFixed(0)+'%',cx,Math.max(pT+10,pB-bh-3));
+    });
+    g.textAlign='left';
+  }
+  g.restore();}
+  // ==================== 约牛副图 8 · 分时成交额分层(累计曲线) ====================
+  if(panePos.yn_flowCurve){
+  const pos=panePos.yn_flowCurve,FC=st.yn?.flowCurve,FF=CH_FONT;
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'分时成交额(曲线)',hx,hy);hx+=g.measureText('分时成交额(曲线)').width+8;
+  if(FC){
+    g.font='9.5px '+FF;
+    const t='大涨'+(FC.bigUpPct[pi]||0).toFixed(0)+'% 大跌'+(FC.bigDnPct[pi]||0).toFixed(0)+'%';
+    g.fillStyle='#98989f';g.fillText(t,hx,hy);
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(FC&&pB-pT>16){
+    let hiF=1;
+    for(let i=v0;i<=v1;i++){
+      hiF=Math.max(hiF,FC.bigUpAmt[i]||0,FC.bigDnAmt[i]||0,FC.smUpAmt[i]||0,FC.smDnAmt[i]||0);
+    }
+    const Yc=v=>pT+(hiF-v)/hiF*(pB-pT);
+    polyline(g,FC.bigUpAmt,v0,v1,X,Yc,'#ff3516',1.6);
+    polyline(g,FC.bigDnAmt,v0,v1,X,Yc,'#16f465',1.6);
+    polyline(g,FC.smUpAmt,v0,v1,X,Yc,'#8f222f',1.1);
+    polyline(g,FC.smDnAmt,v0,v1,X,Yc,'#538917',1.1);
   }
   g.restore();}
   /* ---------- 手机价格刻度（纯数字贴线：最上面放横线下，其余放横线上，不加底框） ---------- */

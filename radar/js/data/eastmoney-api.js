@@ -156,6 +156,14 @@
       }, 'cb', withProxy(opts, 'trends', q));
     },
 
+    /* 1 分钟 K 线（近 500 根，约 2 个交易日，用于 1 分图及指标预热） */
+    kline1m: function (secid, code, opts) {
+      var q = 'secid=' + secid + '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58&klt=1&fqt=1&end=20500101&lmt=500&ut=' + C.EM_UT;
+      return G.schedule('kline1m_' + code, function () {
+        return HOST_PUSH2 + '/api/qt/stock/kline/get?' + q + '&_=' + Date.now();
+      }, 'cb', opts);
+    },
+
     /* 腾讯分时直连兜底（纯前端 CORS 请求 web.ifzq.gtimg.cn） */
     trendsTx: function (code, symOverride) {
       var sym = (symOverride || ((R.marketPrefix(code) || '') + code)).toLowerCase();

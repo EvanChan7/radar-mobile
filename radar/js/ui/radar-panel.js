@@ -7,15 +7,45 @@
   var el = {};
   var emptySince = 0, emptyCode = '', emptyTimer = 0;
   var lastIntentDetail = '';
+  var min1Mode = false;
+
+  function syncMin1View() {
+    var on = min1Mode;
+    if (el.btnMin1Toggle) {
+      el.btnMin1Toggle.classList.toggle('is-active', on);
+      el.btnMin1Toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (el.chartTrend) el.chartTrend.hidden = on;
+    if (el.chartMin1) el.chartMin1.hidden = !on;
+    if (el.subMin1Low) el.subMin1Low.hidden = !on;
+    if (el.subMin1Diff) el.subMin1Diff.hidden = !on;
+    if (el.subMin1High) el.subMin1High.hidden = !on;
+  }
 
   function init() {
-    ['expandPane', 'mLegend', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
-     'legendDark', 'hudChange', 'hudPrice', 'hudVwap', 'hudDark', 'hudMain', 'hudBs',
-     'mainActionBadge', 'mainActionText',
+    ['expandPane', 'mLegend', 'mLegendMin1', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
+     'legendDark', 'hudChange', 'hudPrice', 'hudVwap', 'hudDark',
+     'mainActionBadge', 'mainActionText', 'btnMin1Toggle',
+     'chartTrend', 'chartMin1', 'subMin1Low', 'subMin1Diff', 'subMin1High',
+     'hudMin1Low', 'hudMin1Diff', 'hudMin1High',
      'chartLoading', 'chartLoadingText', 'chartRetry',
      'rtMainAmt', 'rtMainRatio', 'rtSuperAmt', 'rtSuperRatio',
      'rtBigAmt', 'rtBigRatio', 'rtMedAmt', 'rtMedRatio', 'rtSmallAmt', 'rtSmallRatio'
     ].forEach(function (id) { el[id] = $(id); });
+
+    if (el.btnMin1Toggle) {
+      el.btnMin1Toggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        min1Mode = !min1Mode;
+        syncMin1View();
+        if (min1Mode && S.selectedCode && R.App && R.App.fetchKline1m) {
+          R.App.fetchKline1m(S.selectedCode);
+        }
+        if (R.Charts) R.Charts.invalidateData('min1');
+        if (min1Mode && R.App && R.App.fetchKline1m) R.App.fetchKline1m(code);
+    updateHud();
+      });
+    }
 
     if (el.mainActionBadge) {
       el.mainActionBadge.addEventListener('click', function (e) {
@@ -124,17 +154,40 @@
       setTier(el.rtMedAmt, el.rtMedRatio, q.medWan, q.medRatio);
       setTier(el.rtSmallAmt, el.rtSmallRatio, q.smallWan, q.smallRatio);
     }
+    if (min1Mode && R.App && R.App.fetchKline1m) R.App.fetchKline1m(code);
     updateHud();
+  }
+
+  function updateMin1Hud(idx) {
+    if (!min1Mode || !R.Min1Charts) return;
+    var data = R.Min1Charts.getData();
+    if (!data || !data.res || !data.intraday.length) {
+      R.setText(el.hudMin1Low, '-');
+      R.setText(el.hudMin1Diff, '-');
+      R.setText(el.hudMin1High, '-');
+      return;
+    }
+    var pos = (idx !== null && idx < data.intraday.length) ? idx : (data.intraday.length - 1);
+    var k = data.offset + pos;
+    var res = data.res;
+    var lv = res.lowVal[k] || 0;
+    var hv = res.highVal[k] || 0;
+    var bv = res.bias[k] || 0;
+    var dv = res.diff[k] || 0;
+    R.setText(el.hudMin1Low, lv > 0 ? lv.toFixed(3) : '0');
+    R.setText(el.hudMin1Diff, (bv >= 0 ? '+' : '') + bv.toFixed(2) + '% (' + (dv >= 0 ? '+' : '') + dv.toFixed(3) + ')');
+    R.setText(el.hudMin1High, hv > 0 ? hv.toFixed(3) : '0');
   }
 
   function updateHud() {
     var idx = R.Hover ? R.Hover.activeIndex() : null;
     var cache = S.seriesCache[S.selectedCode];
     var active = idx !== null && cache && cache.intraday && cache.intraday[idx];
-    if (el.mLegend) el.mLegend.hidden = !!active;
+    if (el.mLegend) el.mLegend.hidden = !!active || min1Mode;
+    if (el.mLegendMin1) el.mLegendMin1.hidden = !!active || !min1Mode;
     if (el.mHud) el.mHud.hidden = !active;
+    updateMin1Hud(active ? idx : null);
     if (!active) {
-      if (el.hudBs) el.hudBs.hidden = true;
       if (el.hudVol) {
         var lastPt = (cache && cache.intraday && cache.intraday.length) ? cache.intraday[cache.intraday.length - 1] : null;
         R.setText(el.hudVol, (lastPt && lastPt.vol !== undefined) ? F.volume(lastPt.vol) : '-');
@@ -156,19 +209,7 @@
     R.setClass(el.hudChange, chgPct === null ? 'val-flat' : F.valClass(chgPct));
     R.setText(el.hudPrice, pt.price > 0 ? pt.price.toFixed(dp) : '-');
     R.setText(el.hudVwap, pt.vwap > 0 ? '均' + pt.vwap.toFixed(dp) : '-');
-    R.setText(el.hudDark, hasDark ? '主力资金' + F.flowAuto(pt.darkWan, false) : '-');
-    R.setText(el.hudMain, cache.hasFlow ? '明盘' + F.flowAuto(pt.mainWan, false) : '-');
-
-    if (el.hudBs) {
-      var list = cache._tdxBs && cache._tdxBs.byBar && cache._tdxBs.byBar[idx];
-      if (list && list.length) {
-        el.hudBs.hidden = false;
-        R.setText(el.hudBs, list.map(function (m) { return m.label; }).join('·'));
-        el.hudBs.style.color = list[0].color;
-      } else {
-        el.hudBs.hidden = true;
-      }
-    }
+    R.setText(el.hudDark, hasDark ? '主力' + F.flowAuto(pt.minDarkWan, true) : '-');
 
     if (el.hudVol) R.setText(el.hudVol, pt.vol !== undefined ? F.volume(pt.vol) : '-');
     if (el.hudAbsorb && R.AbsorbChart) {
