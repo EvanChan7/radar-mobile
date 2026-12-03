@@ -144,6 +144,7 @@
         if (q && q.p > 0) S.macroQuotes[it.key] = q;
       });
       if (R.Overview && R.Overview.render) R.Overview.render();
+      if (R.HoldPnl && R.HoldPnl.render) R.HoldPnl.render();
     }).then(function () { busy = false; }, function () { busy = false; });
   }
 

@@ -153,9 +153,8 @@
   };
 
   /* —— 绘制小工具 —— */
-  /* PAD_X = 0：绘图区左右边界严格贴住 canvas（= 卡片内容区），与卡片标题左边缘对齐，
-     不再额外内缩，保证栅格严格对齐。坐标轴文字画在绘图区内的 4px 处 */
-  var Draw = R.Draw = { PAD_X: 0 };
+  /* PAD_X = 3：两侧留 3px 边距，保证首根与第 241 根（最后一根）柱体/K线完整显示不裁切。 */
+  var Draw = R.Draw = { PAD_X: 3 };
 
   /* 分时 241 槽位 → x 坐标（四个联动图表共用，保证竖向对齐） */
   Draw.slotX = function (W, slot) { return Draw.PAD_X + (slot / 240) * (W - 2 * Draw.PAD_X); };

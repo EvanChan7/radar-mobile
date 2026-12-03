@@ -17,17 +17,17 @@
     }
     if (el.chartTrend) el.chartTrend.hidden = on;
     if (el.chartMin1) el.chartMin1.hidden = !on;
-    if (el.subMin1Low) el.subMin1Low.hidden = !on;
+    if (el.subMin1HighLow) el.subMin1HighLow.hidden = !on;
     if (el.subMin1Diff) el.subMin1Diff.hidden = !on;
-    if (el.subMin1High) el.subMin1High.hidden = !on;
   }
 
   function init() {
     ['expandPane', 'mLegend', 'mLegendMin1', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
      'legendDark', 'hudChange', 'hudPrice', 'hudVwap', 'hudDark',
      'mainActionBadge', 'mainActionText', 'btnMin1Toggle',
-     'chartTrend', 'chartMin1', 'subMin1Low', 'subMin1Diff', 'subMin1High',
-     'hudMin1Low', 'hudMin1Diff', 'hudMin1High',
+     'mMin1Signals', 'min1SigHigh', 'min1SigLow',
+     'chartTrend', 'chartMin1', 'subMin1HighLow', 'subMin1Diff',
+     'hudMin1HighLow', 'hudMin1Diff',
      'chartLoading', 'chartLoadingText', 'chartRetry',
      'rtMainAmt', 'rtMainRatio', 'rtSuperAmt', 'rtSuperRatio',
      'rtBigAmt', 'rtBigRatio', 'rtMedAmt', 'rtMedRatio', 'rtSmallAmt', 'rtSmallRatio'
@@ -144,7 +144,8 @@
     /* 明暗图例与曲线同命运：只有东财真值到达时才显示，无真值时连图例一起隐藏，
        避免出现「图例写着明暗、图上却没这条线」的不一致。 */
     if (el.legendDark) {
-      el.legendDark.hidden = !(cache && cache.darkInfo && cache.darkInfo.mode === 'truth');
+      var demoFlow = !!(R.TrendChart && R.TrendChart.isDemo && R.TrendChart.isDemo());
+      el.legendDark.hidden = !(demoFlow || (cache && cache.darkInfo && cache.darkInfo.mode === 'truth'));
     }
 
     if (!isEtf) {
@@ -159,24 +160,51 @@
   }
 
   function updateMin1Hud(idx) {
-    if (!min1Mode || !R.Min1Charts) return;
-    var data = R.Min1Charts.getData();
-    if (!data || !data.res || !data.intraday.length) {
-      R.setText(el.hudMin1Low, '-');
-      R.setText(el.hudMin1Diff, '-');
-      R.setText(el.hudMin1High, '-');
+    if (!R.Min1Charts) {
+      if (el.mMin1Signals) el.mMin1Signals.hidden = true;
       return;
     }
-    var pos = (idx !== null && idx < data.intraday.length) ? idx : (data.intraday.length - 1);
-    var k = data.offset + pos;
-    var res = data.res;
+    var data = R.Min1Charts.getData();
+    if (!data || !data.res || !data.intraday.length) {
+      if (el.mMin1Signals) el.mMin1Signals.hidden = true;
+      R.setText(el.hudMin1HighLow, '-');
+      R.setText(el.hudMin1Diff, '-');
+      return;
+    }
+    var cache = S.seriesCache[S.selectedCode];
+    var dp = (cache && cache.isEtf) ? 3 : 2;
+    var res = data.res, pts = data.intraday, off = data.offset;
+    var maxHigh = -Infinity, minLow = Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      var idxK = off + i;
+      if (res.highTrigger[idxK]) {
+        var ph = pts[i].high > 0 ? pts[i].high : pts[i].price;
+        if (ph > maxHigh) maxHigh = ph;
+      }
+      if (res.lowTrigger[idxK]) {
+        var pl = pts[i].low > 0 ? pts[i].low : pts[i].price;
+        if (pl > 0 && pl < minLow) minLow = pl;
+      }
+    }
+    var hasHigh = maxHigh > -Infinity, hasLow = minLow < Infinity;
+    if (el.mMin1Signals) el.mMin1Signals.hidden = !(hasHigh || hasLow);
+    if (el.min1SigHigh) {
+      el.min1SigHigh.hidden = !hasHigh;
+      if (hasHigh) R.setText(el.min1SigHigh, '高抛 ' + maxHigh.toFixed(dp));
+    }
+    if (el.min1SigLow) {
+      el.min1SigLow.hidden = !hasLow;
+      if (hasLow) R.setText(el.min1SigLow, '低吸 ' + minLow.toFixed(dp));
+    }
+
+    var pos = (idx !== null && idx < pts.length) ? idx : (pts.length - 1);
+    var k = off + pos;
     var lv = res.lowVal[k] || 0;
     var hv = res.highVal[k] || 0;
     var bv = res.bias[k] || 0;
     var dv = res.diff[k] || 0;
-    R.setText(el.hudMin1Low, lv > 0 ? lv.toFixed(3) : '0');
+    R.setText(el.hudMin1HighLow, '抛' + (hv > 0 ? hv.toFixed(2) : '0') + ' 吸' + (lv > 0 ? lv.toFixed(2) : '0'));
     R.setText(el.hudMin1Diff, (bv >= 0 ? '+' : '') + bv.toFixed(2) + '% (' + (dv >= 0 ? '+' : '') + dv.toFixed(3) + ')');
-    R.setText(el.hudMin1High, hv > 0 ? hv.toFixed(3) : '0');
   }
 
   function updateHud() {
@@ -203,13 +231,15 @@
     var pt = cache.intraday[idx];
     var dp = cache.isEtf ? 3 : 2;
     var chgPct = (cache.preClose > 0 && pt.price > 0) ? ((pt.price - cache.preClose) / cache.preClose) * 100 : null;
-    var hasDark = !!(cache.darkInfo && cache.darkInfo.mode === 'truth');
+    var demoFlow2 = !!(R.TrendChart && R.TrendChart.isDemo && R.TrendChart.isDemo());
+    var hasDark = demoFlow2 || !!(cache.darkInfo && cache.darkInfo.mode === 'truth');
+    var flowVal = demoFlow2 ? R.TrendChart.demoAt(idx) : pt.minDarkWan;
 
     R.setText(el.hudChange, chgPct === null ? '-' : F.pct(chgPct, 2, true));
     R.setClass(el.hudChange, chgPct === null ? 'val-flat' : F.valClass(chgPct));
     R.setText(el.hudPrice, pt.price > 0 ? pt.price.toFixed(dp) : '-');
     R.setText(el.hudVwap, pt.vwap > 0 ? '均' + pt.vwap.toFixed(dp) : '-');
-    R.setText(el.hudDark, hasDark ? '主力' + F.flowAuto(pt.minDarkWan, true) : '-');
+    R.setText(el.hudDark, hasDark ? '主力' + F.flowAuto(flowVal, true) : '-');
 
     if (el.hudVol) R.setText(el.hudVol, pt.vol !== undefined ? F.volume(pt.vol) : '-');
     if (el.hudAbsorb && R.AbsorbChart) {

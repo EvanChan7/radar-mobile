@@ -3,7 +3,7 @@
    ============================================================ */
 .m-chart-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  height: 24px; margin-bottom: 6px;
+  height: 20px; margin-bottom: 2px;
 }
 .m-chart-left {
   flex: 1; min-width: 0;
@@ -56,6 +56,16 @@
   color: var(--blue, #0A84FF);
   box-shadow: inset 0 0 0 1px rgba(10, 132, 255, .45);
 }
+.m-min1-signals {
+  display: flex; align-items: center; gap: 8px;
+  font-family: "MiSans Num Text", var(--font);
+  font-size: var(--fs-caption); font-weight: 500; line-height: 1.2;
+  margin: 0 0 3px;
+}
+.m-min1-signals[hidden] { display: none; }
+.m-sig-high[hidden], .m-sig-low[hidden] { display: none; }
+.m-sig-high { color: var(--chart-up, #FF453A); }
+.m-sig-low { color: var(--chart-down, #30D158); }
 
 /* —— 右上角主力意图判断精简胶囊 —— */
 .m-intent-pill {

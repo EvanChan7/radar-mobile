@@ -58,6 +58,9 @@
     <div class="pnl-pill" id="mktBreadthPill">
       <span class="pnl-k">涨跌</span><span class="pnl-v num" id="mktBreadthVal"><span class="val-up" id="mktBreadthUp">-</span><span class="pnl-sep">/</span><span class="val-down" id="mktBreadthDown">-</span></span>
     </div>
+    <div class="pnl-pill" id="mktKospiPill">
+      <span class="pnl-k">韩国</span><span class="pnl-v num val-flat" id="mktKospiVal">-</span>
+    </div>
   </div>
 </header>
 
@@ -196,7 +199,6 @@
         <div class="m-legend" id="mLegendMin1" hidden>
           <span class="legend-item"><i class="sw-bar"></i>1分K</span>
           <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
-          <span class="legend-item"><i class="sw-dot" style="--c:#30D158"></i>高抛哨兵</span>
         </div>
         <div class="m-hud num" id="mHud" hidden>
           <span id="hudChange">-</span>
@@ -212,6 +214,10 @@
         </button>
       </div>
     </div>
+    <div class="m-min1-signals num" id="mMin1Signals" hidden>
+      <span class="m-sig-high" id="min1SigHigh">高抛 --</span>
+      <span class="m-sig-low" id="min1SigLow">低吸 --</span>
+    </div>
 
     <div class="chart-box h-trend" id="chartTrend">
       <div class="chart-loading show" id="chartLoading">
@@ -221,27 +227,22 @@
     </div>
     <div class="chart-box h-trend" id="chartMin1" hidden></div>
 
-    <!-- 1分图专属副图（点击右上角「1分」时显示） -->
-    <div class="m-sub" id="subMin1Low" hidden>
+    <!-- 1分图副图：高抛低吸（1分模式显示） -->
+    <div class="m-sub" id="subMin1HighLow" hidden>
       <div class="m-sub-head">
-        <span class="m-sub-title">低吸潜伏</span>
-        <span class="m-sub-hud num" id="hudMin1Low">-</span>
+        <span class="m-sub-title">高抛低吸</span>
+        <span class="m-sub-hud num" id="hudMin1HighLow">-</span>
       </div>
-      <div class="chart-box h-volume" id="chartMin1Low"></div>
+      <div class="chart-box h-volume" id="chartMin1HighLow"></div>
     </div>
-    <div class="m-sub" id="subMin1Diff" hidden>
+
+    <!-- 分时主力吸筹副图（与成交量等高） -->
+    <div class="m-sub" id="subAbsorb">
       <div class="m-sub-head">
-        <span class="m-sub-title">现均差</span>
-        <span class="m-sub-hud num" id="hudMin1Diff">-</span>
+        <span class="m-sub-title">分时主力吸筹<span class="m-sub-badge num" id="absorbScale">-</span></span>
+        <span class="m-sub-hud num" id="hudAbsorb">-</span>
       </div>
-      <div class="chart-box h-volume" id="chartMin1Diff"></div>
-    </div>
-    <div class="m-sub" id="subMin1High" hidden>
-      <div class="m-sub-head">
-        <span class="m-sub-title">高抛哨兵</span>
-        <span class="m-sub-hud num" id="hudMin1High">-</span>
-      </div>
-      <div class="chart-box h-volume" id="chartMin1High"></div>
+      <div class="chart-box h-volume" id="chartAbsorb"></div>
     </div>
 
     <!-- 成交量副图 -->
@@ -253,13 +254,13 @@
       <div class="chart-box h-volume" id="chartVolume"></div>
     </div>
 
-    <!-- 分时主力吸筹副图（与成交量等高） -->
-    <div class="m-sub" id="subAbsorb">
+    <!-- 1分图副图：现均差（1分模式显示） -->
+    <div class="m-sub" id="subMin1Diff" hidden>
       <div class="m-sub-head">
-        <span class="m-sub-title">分时主力吸筹<span class="m-sub-badge num" id="absorbScale">-</span></span>
-        <span class="m-sub-hud num" id="hudAbsorb">-</span>
+        <span class="m-sub-title">现均差</span>
+        <span class="m-sub-hud num" id="hudMin1Diff">-</span>
       </div>
-      <div class="chart-box h-volume" id="chartAbsorb"></div>
+      <div class="chart-box h-volume" id="chartMin1Diff"></div>
     </div>
 
     <!-- 实时资金流向图（ETF 自动隐藏） -->

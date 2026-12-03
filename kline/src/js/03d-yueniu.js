@@ -78,6 +78,14 @@ function ynBARSLAST(condArr) {
   return out;
 }
 
+function ynCross(a, b) {
+  const n = a.length, out = new Array(n).fill(false);
+  for (let i = 1; i < n; i++) {
+    out[i] = hyCross(a, b, i);
+  }
+  return out;
+}
+
 /* ==================== 共享状态机：趋势长盈12 & 四维共振 ==================== */
 function calcChangyingCore(K) {
   const n = K.length;
@@ -110,11 +118,11 @@ function calcChangyingCore(K) {
   const slope22 = ynSLOPE(C, 22);
   const sellRaw = slope22.map((s, i) => Number.isFinite(s) ? s * 20 + C[i] : NaN);
   const sellLine = jcdyEMA(sellRaw, 54);
-  const BU1 = hyCross(buyLine, sellLine);
-  const SEL1 = hyCross(sellLine, buyLine);
-  const liftCrossUp = hyCross(zijinLift, new Array(n).fill(0));
-  const kpCrossUp = hyCross(kongpan, new Array(n).fill(0));
-  const kpCrossDn = hyCross(new Array(n).fill(0), kongpan);
+  const BU1 = ynCross(buyLine, sellLine);
+  const SEL1 = ynCross(sellLine, buyLine);
+  const liftCrossUp = ynCross(zijinLift, new Array(n).fill(0));
+  const kpCrossUp = ynCross(kongpan, new Array(n).fill(0));
+  const kpCrossDn = ynCross(new Array(n).fill(0), kongpan);
 
   const BU2 = new Array(n).fill(false), BU = new Array(n).fill(false), SEL = new Array(n).fill(false);
   let lastSel1 = -1, lastBu = -1;
@@ -346,8 +354,8 @@ function calcYueniuSubs(K) {
   });
   const goldLine = ynSMA(ynSMA(rsv27, 3, 1), 3, 1);
   const marketLine = ynSMA(goldLine, 3, 1);
-  const goldCrossUp = hyCross(goldLine, marketLine);
-  const goldCrossDn = hyCross(marketLine, goldLine);
+  const goldCrossUp = ynCross(goldLine, marketLine);
+  const goldCrossDn = ynCross(marketLine, goldLine);
   const goldChip = {
     lowAct, dynBottom, goldLine, marketLine,
     buySig: goldCrossUp.map((u, i) => u && goldLine[i] < 30),
@@ -374,8 +382,8 @@ function calcYueniuSubs(K) {
   const qlMa = hyMA(qlShort, 10);
   const qianlong = {
     short: qlShort, ma1: qlMa,
-    buy: hyCross(qlShort, qlMa),
-    sell: hyCross(qlMa, qlShort)
+    buy: ynCross(qlShort, qlMa),
+    sell: ynCross(qlMa, qlShort)
   };
 
   /* 6. 多空区间能量线 */

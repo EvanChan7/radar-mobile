@@ -18,7 +18,9 @@
     el.mktBreadthPill = R.$('mktBreadthPill');
     el.mktBreadthUp = R.$('mktBreadthUp');
     el.mktBreadthDown = R.$('mktBreadthDown');
-    [el.mktMainPill, el.mktVolPill, el.mktBreadthPill].forEach(function (p) {
+    el.mktKospiPill = R.$('mktKospiPill');
+    el.mktKospiVal = R.$('mktKospiVal');
+    [el.mktMainPill, el.mktVolPill, el.mktBreadthPill, el.mktKospiPill].forEach(function (p) {
       if (p && p.hidden) p.hidden = false;
     });
   }
@@ -43,10 +45,21 @@
     R.setText(el.mktBreadthDown, has ? String(Math.round(b.dec)) : DASH);
   }
 
+  function renderKospi(S) {
+    if (!el.mktKospiPill || !el.mktKospiVal) return;
+    if (el.mktKospiPill.hidden) el.mktKospiPill.hidden = false;
+    var q = S.macroQuotes && S.macroQuotes.kospi;
+    var has = !!(q && isFinite(q.pct));
+    var txt = has ? R.Fmt.pct(q.pct, 2, true) : DASH;
+    R.setText(el.mktKospiVal, txt);
+    R.setClass(el.mktKospiVal, 'pnl-v num ' + (has ? R.Fmt.valClass(q.pct) : 'val-flat'));
+  }
+
   function render() {
     var S = R.state || {};
     renderMainFlow(S);
     renderBreadth(S);
+    renderKospi(S);
     if (!el.mktVolPill || !el.mktVolVal) return;
     if (el.mktVolPill.hidden) el.mktVolPill.hidden = false;
 

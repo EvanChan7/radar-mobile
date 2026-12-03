@@ -56,6 +56,7 @@
         kline1mTs[code] = Date.now();
         if (S.selectedCode === code && R.Charts) {
           R.Charts.invalidateData('min1');
+          R.Charts.invalidateData('intraday');
           if (R.RadarPanel) R.RadarPanel.updateHud();
         }
       }
@@ -221,6 +222,7 @@
       R.Series.synthesizeTail(code);
       return Promise.resolve();
     }
+    if (App.fetchKline1m) App.fetchKline1m(code);
 
     var pPrice = R.Api.trends(secid, code, hi)
       .then(function (res) { return R.Series.ingestTrends(code, res); })
@@ -701,9 +703,8 @@
     R.TrendChart.init($('chartTrend'));
     if (R.Min1Charts) {
       R.Min1Charts.initMain($('chartMin1'));
-      R.Min1Charts.initLow($('chartMin1Low'));
+      R.Min1Charts.initHighLow($('chartMin1HighLow'));
       R.Min1Charts.initDiff($('chartMin1Diff'));
-      R.Min1Charts.initHigh($('chartMin1High'));
     }
     if (R.VolumeChart) R.VolumeChart.init($('chartVolume'));
     if (R.AbsorbChart) R.AbsorbChart.init($('chartAbsorb'));
