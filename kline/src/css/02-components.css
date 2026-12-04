@@ -514,7 +514,7 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
  * 放在文件最末尾，覆盖前面桌面版与 @media 的规则。
  * ============================================================ */
 html{-webkit-text-size-adjust:100%}
-body{height:100vh;overflow:auto;padding:4px;-webkit-overflow-scrolling:touch}
+body{height:100vh;overflow:auto;padding:max(4px,env(safe-area-inset-top,0px)) max(4px,env(safe-area-inset-right,0px)) 4px max(4px,env(safe-area-inset-left,0px));-webkit-overflow-scrolling:touch}
 /* 宽屏预览时限宽居中，模拟手机视口；真机上天然铺满 */
 #app{height:auto;min-height:calc(100vh - 8px);max-width:520px;margin:0 auto;gap:4px;padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
 html.is-embed #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}

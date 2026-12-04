@@ -61,6 +61,9 @@
 .m-kline-pane {
   position: fixed;
   inset: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   z-index: 1;
   background: var(--bg);
   opacity: 0;
@@ -83,6 +86,9 @@
 }
 
 /* —— 概览标签页：一行两个圆角矩形小卡片（4px 间距） —— */
+#tabOverview {
+  padding-top: env(safe-area-inset-top);
+}
 .m-ov-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
