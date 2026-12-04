@@ -1,31 +1,61 @@
 /* ============================================================
  * chip_lab · cache
  * 文件：src/js/02-cache.js
- * 职责：本地缓存与查询历史
- * 依赖：自包含。localStorage 缓存层（TTL / 容量淘汰 / 离线兜底）与最近查询记录、offlineMode 开关
- * 导出（全局）：CACHE_NS, CACHE_MAX_CODES, CACHE_TTL, lsAvailable, memStore, store, cacheKey, evictOldest, cacheSet, cacheRead, cacheResult, cacheStats, cacheClear, LEDGER_KEY, ledgerReadAll, ledgerGet, ledgerSave, ledgerStats, ledgerClear, fmtTime, WATCH_KEY, watchlist, watchEntries, rememberStock, offlineMode, FAV_KEY, favlist, isFav, favEntries, toggleFav, removeFav, STORE_API, fileStoreInfo, fileStorePull, fileStoreFlush, mergeLedgerRaw, watchReload, favReload, storeExportDoc, storeImportDoc
+ * 职责：本地持久化与查询历史（不再持久化 K 线 / 资金流缓存）
+ * 依赖：自包含。localStorage + profile 镜像 + IndexedDB 双写恢复，与最近查询/自选/设置
+ * 导出（全局）：CACHE_NS, CACHE_MAX_CODES, CACHE_TTL, lsAvailable, memStore, store, cacheKey, evictOldest, cacheSet, cacheRead, cacheResult, cacheStats, cacheClear, LEDGER_KEY, ledgerReadAll, ledgerGet, ledgerSave, ledgerStats, ledgerClear, fmtTime, WATCH_KEY, watchlist, watchEntries, rememberStock, offlineMode, FAV_KEY, favlist, isFav, favEntries, toggleFav, removeFav, STORE_API, fileStoreInfo, fileStorePull, fileStoreFlush, mergeLedgerRaw, watchReload, favReload, storeExportDoc, storeImportDoc, USER_SETTING_KEYS, markUserField, idbRestoreProfile, exportUserBackup, importUserBackup
  * 说明：classic script 共享全局作用域，跨文件符号在「调用时」求值；
  *       编号即加载顺序，新增模块请同步修改 index.html 的 script 列表。
  * ============================================================ */
 'use strict';
-/* ===== 本地缓存层（替代已失效的 data/kline_data.js）=====
-   - 只缓存接口返回的原始日K / 资金流，计算结果一律不落盘
-   - 在线优先；接口失败时允许使用「过期」缓存兜底，界面明确标注数据时间
-   - 离线模式可强制只读缓存，适合断网复盘
-   - localStorage 不可用（隐私模式 / 配额满）自动退化为内存 Map，不阻断主流程 */
+/* ===== 存储层：Safari 5MB 配额防护 + 不缓存 K 线 =====
+   - K 线 / 资金流 / 暗盘历史一律不写 localStorage，启动时主动清理历史遗留缓存键
+   - localStorage 写入如遇配额溢出，自动清理同源可丢弃缓存后重试
+   - 自选（favorites）、最近查询（watchlist）与界面设置（subCharts/mainMode/chipOn）
+     采用「localStorage 主键 + profile 镜像 + IndexedDB 异步双写」三层防护 */
 const CACHE_NS='chip_lab:v2:';
-const CACHE_MAX_CODES=20;                  // 每只股票约 60KB，留足 5MB 配额余量
-const CACHE_TTL=5*60*1000;                 // 5 分钟内视为新鲜（仅用于状态提示，不跳过网络）
+const CACHE_MAX_CODES=0;
+const CACHE_TTL=5*60*1000;
 const lsAvailable=(()=>{try{const k=CACHE_NS+'probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
 const memStore=new Map();
+let storageWriteFailed=false;
+function evictDisposableStorage(){
+  if(!lsAvailable)return;
+  try{
+    const drop=[];
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(!k)continue;
+      if(k.startsWith(CACHE_NS+'kline:')||k.startsWith(CACHE_NS+'flow:')||k.startsWith('dark_hist:')||k.startsWith('chip_lab:v1:')||k.startsWith('em_radar_real_snap_')||k==='em_radar_mkt_vol5_v1'){
+        drop.push(k);
+      }
+    }
+    drop.forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
+  }catch(e){}
+}
+const CRITICAL_PREFIX=['favorites','watchlist','settings:','signalLedger'];
+const isCriticalKey=k=>CRITICAL_PREFIX.some(p=>String(k||'').startsWith(p));
 const store={
   get(k){try{return lsAvailable?localStorage.getItem(CACHE_NS+k):(memStore.get(k)??null);}catch(e){return null;}},
   set(k,v){
-    try{if(lsAvailable)localStorage.setItem(CACHE_NS+k,v);else memStore.set(k,v);return true;}
-    catch(e){
-      // 配额溢出：淘汰最旧的一份行情缓存后重试一次
-      try{evictOldest(1);if(lsAvailable)localStorage.setItem(CACHE_NS+k,v);else memStore.set(k,v);return true;}
-      catch(e2){return false;}
+    try{
+      if(lsAvailable)localStorage.setItem(CACHE_NS+k,v);else memStore.set(k,v);
+      storageWriteFailed=false;
+      return true;
+    }catch(e){
+      // 配额溢出：清理同源可丢弃行情缓存后重试一次，绝不让用户自选与设置静默写丢
+      try{
+        evictDisposableStorage();
+        if(lsAvailable)localStorage.setItem(CACHE_NS+k,v);else memStore.set(k,v);
+        storageWriteFailed=false;
+        return true;
+      }catch(e2){
+        storageWriteFailed=true;
+        if(isCriticalKey(k)){
+          try{window.dispatchEvent(new CustomEvent('store-write-failed',{detail:{key:k}}));}catch(e3){}
+        }
+        return false;
+      }
     }
   },
   del(k){try{if(lsAvailable)localStorage.removeItem(CACHE_NS+k);else memStore.delete(k);}catch(e){}},
@@ -43,49 +73,38 @@ const store={
   }
 };
 const cacheKey=(kind,code)=>kind+':'+code;
-function evictOldest(extra){
-  const entries=store.keys().filter(k=>k.startsWith('kline:')).map(k=>{
-    let ts=0;try{ts=JSON.parse(store.get(k)||'{}').ts||0;}catch(e){}
-    return {k,ts};
-  }).sort((a,b)=>a.ts-b.ts);
-  const drop=Math.max(0,entries.length-CACHE_MAX_CODES+(extra||0));
-  entries.slice(0,drop).forEach(({k})=>{const code=k.slice(6);store.del(k);store.del(cacheKey('flow',code));});
+function evictOldest(){evictDisposableStorage();}
+function cacheSet(){return false;}
+function cacheRead(){return null;}
+function cacheResult(kind){
+  return {status:'rejected',reason:new Error('不缓存历史'+(kind==='kline'?'日K':'资金流')+'，请联网获取最新数据')};
 }
-function cacheSet(kind,code,data){
-  const ok=store.set(cacheKey(kind,code),JSON.stringify({ts:Date.now(),data}));
-  if(ok&&kind==='kline')evictOldest(0);
-  return ok;
-}
-function cacheRead(kind,code){
+function cacheStats(){return {codes:0,latest:0};}
+function cacheClear(){evictDisposableStorage();}
+
+/* 启动时立刻清理历史版本遗留的 K 线 / 资金流 / 暗盘缓存，释放 Safari 宝贵的 5MB localStorage 配额 */
+(function purgeLegacyKlineCache(){
+  evictDisposableStorage();
   try{
-    const v=JSON.parse(store.get(cacheKey(kind,code))||'null');
-    if(!v||!v.data)return null;
-    return {ts:v.ts||0,data:v.data,fresh:Date.now()-v.ts<CACHE_TTL};
-  }catch(e){return null;}
-}
-/* 把缓存包装成 allSettled 的结果形状，与在线结果共用下游逻辑 */
-function cacheResult(kind,code){
-  const hit=cacheRead(kind,code);
-  if(!hit)return {status:'rejected',reason:new Error('本地缓存中没有该股票的'+(kind==='kline'?'日K':'资金流')+'记录（首次查询需联网一次）')};
-  return {status:'fulfilled',value:{...(hit.data&&typeof hit.data==='object'?hit.data:{}),fromCache:true,cachedAt:hit.ts}};
-}
-function cacheStats(){
-  const ks=store.keys().filter(k=>k.startsWith('kline:'));
-  let latest=0;ks.forEach(k=>{const h=cacheRead('kline',k.slice(6));if(h)latest=Math.max(latest,h.ts);});
-  return {codes:ks.length,latest};
-}
-function cacheClear(){store.keys().filter(k=>k.startsWith('kline:')||k.startsWith('flow:')).forEach(k=>store.del(k));}
+    const raw=lsAvailable?localStorage.getItem('chip_lab:sync:stamps'):null;
+    if(raw){
+      const m=JSON.parse(raw);
+      if(m&&typeof m==='object'){
+        let changed=false;
+        Object.keys(m).forEach(k=>{if(k.startsWith('kline:')||k.startsWith('flow:')){delete m[k];changed=true;}});
+        if(changed)localStorage.setItem('chip_lab:sync:stamps',JSON.stringify(m));
+      }
+    }
+  }catch(e){}
+})();
 
 /* ===== 信号存档：慧眼主图「已经给过的结论不许抹掉」=====
-   为什么需要它：ZIG 会重画，几天前显示过的信号可能消失、也可能事后凭空多出来。
-   这里存的是「14:57 当时屏幕上亮着的信号」：当天 14:57 起记录一次并锁死，之后只读，
-   **既不删除、也不追加**（空记录也算记录）。没有记录的历史日期就是不显示信号，不用事后重算的结果冒充。
-   - 当天盘中不入档（实时显示，随价格变化）。
-   - 分钟周期完全不用。
-   - 存档不是缓存：`cacheClear()` 不会清它，要清只能显式点「清除信号记录」。 */
-const LEDGER_KEY='signalLedger:v2';   // v1 混有事后重算的信号，整体作废；v2 只存「14:57 当时记录」
-const LEDGER_MAX_DATES=400;                // 每只股票的存档上限（约 1.5 年交易日）
-const LEDGER_MAX_CODES=300;           // 每天可能翻看几十只股票，上限放宽；超限时先淘汰「没加自选」的最旧记录
+   这里存的是「14:57 当时屏幕上亮着的信号」：当天 14:57 起记录一次并锁死，之后只读。
+   控制体积上限，避免占用过多 localStorage 空间影响自选与设置保存。 */
+const LEDGER_KEY='signalLedger:v2';
+const LEDGER_MAX_DATES=120;
+const LEDGER_MAX_CODES=50;
+const LEDGER_MAX_BYTES=120*1024;
 function ledgerReadAll(){
   try{const v=JSON.parse(store.get(LEDGER_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}
 }
@@ -95,9 +114,6 @@ function ledgerGet(code){
   const box=ledgerReadAll()[code];
   return box&&box.d&&typeof box.d==='object'?box.d:{};
 }
-/* 写回：按日期裁到上限，并按「最近更新」保留最多 N 只股票，避免存档无限膨胀。
-   内容没变就直接返回——切股票会重算一遍，但存档通常是同一份，
-   每次都把整个存档（最多几百 KB）序列化一遍不值得。 */
 function ledgerSave(code,dates){
   if(!/^\d{6}$/.test(String(code||'')))return;
   const all=ledgerReadAll(),ks=Object.keys(dates||{}).sort();
@@ -111,11 +127,17 @@ function ledgerSave(code,dates){
     if(prev&&JSON.stringify(prev.d)===JSON.stringify(keep))return;
     all[code]={u:Date.now(),d:keep};
   }
-  const trimmed={};
   const favOf=c=>(typeof favlist==='object'&&favlist&&favlist[c])?1:0;   // 自选股的记录优先保留
-  Object.entries(all).sort((a,b)=>(favOf(b[0])-favOf(a[0]))||((b[1]?.u||0)-(a[1]?.u||0)))
-    .slice(0,LEDGER_MAX_CODES).forEach(([c,v])=>trimmed[c]=v);
-  store.set(LEDGER_KEY,JSON.stringify(trimmed));
+  const sorted=Object.entries(all).sort((a,b)=>(favOf(b[0])-favOf(a[0]))||((b[1]?.u||0)-(a[1]?.u||0))).slice(0,LEDGER_MAX_CODES);
+  const trimmed={};
+  sorted.forEach(([c,v])=>trimmed[c]=v);
+  let json=JSON.stringify(trimmed);
+  while(json.length>LEDGER_MAX_BYTES&&sorted.length>1){
+    sorted.pop();
+    const next={};sorted.forEach(([c,v])=>next[c]=v);
+    json=JSON.stringify(next);
+  }
+  store.set(LEDGER_KEY,json);
 }
 function ledgerStats(){
   const all=ledgerReadAll();
@@ -126,29 +148,182 @@ function ledgerStats(){
 function ledgerClear(){store.del(LEDGER_KEY);}
 function fmtTime(ts){if(!ts)return '—';return new Date(ts).toLocaleString('zh-CN',{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
 
-/* ===== 查询历史：驱动搜索框联想，替代原来依赖 KLINE_DATA 的股票字典 ===== */
+/* ===== 用户核心配置与自选的双写保护层（localStorage + profile 镜像 + IndexedDB） =====
+   Safari 在存储吃紧或长期未访问时可能清理部分键或超出 5MB 静默丢写；
+   把「自选股 + 最近查询 + 副图设置 + 主图口径 + 筹码开关」集中做一份轻量镜像，
+   写入时同步写 localStorage 镜像 + 异步写 IndexedDB；启动时反向核对恢复。 */
+const PROFILE_BAK_KEY='profile:bak:v1';
+const USER_SETTING_KEYS=['settings:subCharts','settings:mainMode','settings:chipOn'];
+const IDB_NAME='chip_lab_user_db',IDB_STORE='kv',IDB_KEY='profile';
+
+function readProfileBak(){
+  try{
+    const p=JSON.parse(store.get(PROFILE_BAK_KEY)||'null');
+    if(p&&typeof p==='object'&&p.data&&typeof p.data==='object')return p;
+  }catch(e){}
+  return {v:1,ts:0,updated:{},data:{}};
+}
+function buildCurrentProfile(){
+  const bak=readProfileBak();
+  const data={...(bak.data||{})};
+  const updated={...(bak.updated||{})};
+  const syncField=(field,rawVal)=>{
+    if(rawVal!==null&&rawVal!==undefined){
+      data[field]=rawVal;
+      if(!updated[field])updated[field]=bak.ts||Date.now();
+    }
+  };
+  syncField('favorites',store.get('favorites'));
+  syncField('watchlist',store.get('watchlist'));
+  syncField('subCharts',store.get('settings:subCharts'));
+  syncField('mainMode',store.get('settings:mainMode'));
+  syncField('chipOn',store.get('settings:chipOn'));
+  return {v:1,ts:Math.max(bak.ts||0,Date.now()),updated,data};
+}
+function idbOpen(){
+  if(typeof indexedDB==='undefined')return Promise.resolve(null);
+  return new Promise(resolve=>{
+    try{
+      const req=indexedDB.open(IDB_NAME,1);
+      req.onupgradeneeded=()=>{
+        try{const db=req.result;if(!db.objectStoreNames.contains(IDB_STORE))db.createObjectStore(IDB_STORE);}catch(e){}
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(null);
+    }catch(e){resolve(null);}
+  });
+}
+function idbWriteProfile(doc){
+  return idbOpen().then(db=>{
+    if(!db)return false;
+    return new Promise(resolve=>{
+      try{
+        const tx=db.transaction(IDB_STORE,'readwrite');
+        tx.objectStore(IDB_STORE).put(doc,IDB_KEY);
+        tx.oncomplete=()=>{try{db.close();}catch(e){}resolve(true);};
+        tx.onerror=()=>{try{db.close();}catch(e){}resolve(false);};
+      }catch(e){try{db.close();}catch(e2){}resolve(false);}
+    });
+  });
+}
+function idbReadProfile(){
+  return idbOpen().then(db=>{
+    if(!db)return null;
+    return new Promise(resolve=>{
+      try{
+        const tx=db.transaction(IDB_STORE,'readonly');
+        const req=tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess=()=>{try{db.close();}catch(e){}resolve(req.result&&typeof req.result==='object'?req.result:null);};
+        req.onerror=()=>{try{db.close();}catch(e){}resolve(null);};
+      }catch(e){try{db.close();}catch(e2){}resolve(null);}
+    });
+  });
+}
+let idbSaveTimer=null;
+function scheduleIdbSync(doc){
+  if(idbSaveTimer)clearTimeout(idbSaveTimer);
+  idbSaveTimer=setTimeout(()=>{idbSaveTimer=null;idbWriteProfile(doc);},120);
+}
+function markUserField(field,rawVal){
+  const bak=readProfileBak();
+  const now=Date.now();
+  bak.v=1;
+  bak.ts=now;
+  bak.updated=bak.updated||{};
+  bak.data=bak.data||{};
+  bak.updated[field]=now;
+  bak.data[field]=String(rawVal);
+  const payload=JSON.stringify(bak);
+  try{if(lsAvailable)localStorage.setItem(CACHE_NS+PROFILE_BAK_KEY,payload);else memStore.set(PROFILE_BAK_KEY,payload);}catch(e){
+    try{evictDisposableStorage();if(lsAvailable)localStorage.setItem(CACHE_NS+PROFILE_BAK_KEY,payload);}catch(e2){}
+  }
+  scheduleIdbSync(bak);
+}
+const FIELD_TO_LS_KEY={favorites:'favorites',watchlist:'watchlist',subCharts:'settings:subCharts',mainMode:'settings:mainMode',chipOn:'settings:chipOn'};
+
+/* 启动时先用同源 localStorage 的 profile:bak:v1 同步兜底：只要主键缺失而镜像里有，立即写回 */
+(function syncRestoreFromBak(){
+  const bak=readProfileBak();
+  if(!bak||!bak.data)return;
+  Object.entries(FIELD_TO_LS_KEY).forEach(([field,lsKey])=>{
+    const cur=store.get(lsKey),bVal=bak.data[field];
+    if(cur===null&&typeof bVal==='string'){
+      store.set(lsKey,bVal);
+    }
+  });
+})();
+
+/* 异步从 IndexedDB 对账恢复：若 Safari 清空了 localStorage 而 IndexedDB 仍在，自动把自选与设置救回 */
+async function idbRestoreProfile(){
+  try{
+    if(typeof navigator!=='undefined'&&navigator.storage&&typeof navigator.storage.persist==='function'){
+      navigator.storage.persist().catch(()=>{});
+    }
+  }catch(e){}
+  const idbDoc=await idbReadProfile();
+  const localBak=buildCurrentProfile();
+  if(!idbDoc||!idbDoc.data){
+    // IndexedDB 尚无记录：若本地已有用户数据，立刻写入 IndexedDB 作为第一份异构备份
+    const hasLocal=Object.values(FIELD_TO_LS_KEY).some(k=>store.get(k)!==null);
+    if(hasLocal){
+      storeSetRaw(CACHE_NS+PROFILE_BAK_KEY,JSON.stringify(localBak));
+      await idbWriteProfile(localBak);
+    }
+    return {restored:false,fields:[]};
+  }
+  const restoredFields=[];
+  const merged={v:1,ts:Math.max(localBak.ts||0,idbDoc.ts||0),updated:{...(localBak.updated||{})},data:{...(localBak.data||{})}};
+  Object.entries(FIELD_TO_LS_KEY).forEach(([field,lsKey])=>{
+    const cur=store.get(lsKey);
+    const lt=Number(localBak.updated?.[field])||0;
+    const rt=Number(idbDoc.updated?.[field])||0;
+    const rVal=idbDoc.data[field];
+    if(typeof rVal!=='string')return;
+    // 主键丢失、或 IndexedDB 更新时间戳严格更新时恢复
+    const curMissing=cur===null||(field==='favorites'&&cur==='{}'&&lt===0)||(field==='watchlist'&&cur==='{}'&&lt===0);
+    if(curMissing||(rt>lt)){
+      store.set(lsKey,rVal);
+      merged.updated[field]=Math.max(lt,rt)||Date.now();
+      merged.data[field]=rVal;
+      restoredFields.push(field);
+    }
+  });
+  try{if(lsAvailable)localStorage.setItem(CACHE_NS+PROFILE_BAK_KEY,JSON.stringify(merged));else memStore.set(PROFILE_BAK_KEY,JSON.stringify(merged));}catch(e){}
+  if(!restoredFields.length&&localBak.ts>(idbDoc.ts||0)){
+    await idbWriteProfile(merged);
+  }
+  if(restoredFields.includes('watchlist'))watchReload();
+  if(restoredFields.includes('favorites'))favReload();
+  return {restored:restoredFields.length>0,fields:restoredFields};
+}
+
+/* ===== 查询历史：驱动搜索框联想 ===== */
 const WATCH_KEY='watchlist';
 const watchlist=(()=>{try{return JSON.parse(store.get(WATCH_KEY)||'{}')||{};}catch(e){return {};}})();
 function watchEntries(){return Object.entries(watchlist).filter(([k])=>/^\d{6}$/.test(k)).sort((a,b)=>(b[1]?.ts||0)-(a[1]?.ts||0));}
 function rememberStock(code,name){
-  // 保证 ts 严格递增：同一毫秒内连续切换股票时，排序仍能反映真实先后
   const latest=watchEntries().reduce((m,[,v])=>Math.max(m,v?.ts||0),0);
   watchlist[code]={name:name||watchlist[code]?.name||'',ts:Math.max(Date.now(),latest+1)};
   const keep=watchEntries().slice(0,30);
   Object.keys(watchlist).forEach(k=>delete watchlist[k]);
   keep.forEach(([k,v])=>watchlist[k]=v);
-  store.set(WATCH_KEY,JSON.stringify(watchlist));
+  const raw=JSON.stringify(watchlist);
+  store.set(WATCH_KEY,raw);
+  markUserField('watchlist',raw);
 }
-let offlineMode=store.get('settings:offline')==='1';
+let offlineMode=false;
 
-/* ===== 自选股：与「最近查询」分开存 =====
-   查询历史是自动写入的浏览记录，换一只新股票就会被挤出去（上限 30 条）；
-   自选是用户主动标记、要长期留着的清单，两者语义不同，不能共用一个 key。 */
+/* ===== 自选股：与「最近查询」分开存 ===== */
 const FAV_KEY='favorites';
 const favlist=(()=>{try{return JSON.parse(store.get(FAV_KEY)||'{}')||{};}catch(e){return {};}})();
 const isFav=code=>!!favlist[code];
 function favEntries(){return Object.entries(favlist).filter(([k])=>/^\d{6}$/.test(k)).sort((a,b)=>(b[1]?.ts||0)-(a[1]?.ts||0));}
-function saveFav(){store.set(FAV_KEY,JSON.stringify(favlist));}
+function saveFav(){
+  const raw=JSON.stringify(favlist);
+  const ok=store.set(FAV_KEY,raw);
+  markUserField('favorites',raw);
+  return ok;
+}
 /* 返回切换后的状态：true = 已在自选 */
 function toggleFav(code,name){
   if(!/^\d{6}$/.test(String(code||'')))return false;
@@ -159,6 +334,70 @@ function toggleFav(code,name){
 function removeFav(code){
   if(!favlist[code])return false;
   delete favlist[code];saveFav();return true;
+}
+
+function exportUserBackup(){
+  const doc=buildCurrentProfile();
+  return {app:'chip_lab',v:2,exportedAt:new Date().toISOString(),profile:doc,ledger:ledgerReadAll()};
+}
+function importUserBackup(raw){
+  let doc=null;
+  try{doc=typeof raw==='string'?JSON.parse(raw):raw;}catch(e){return {ok:false,msg:'文件不是合法 JSON'};}
+  if(doc&&doc.keys&&typeof doc.keys==='object')return storeImportDoc(doc);
+  if(!doc||!doc.profile||!doc.profile.data)return {ok:false,msg:'备份文件格式不识别'};
+  const p=doc.profile,now=Date.now();
+  let count=0;
+  Object.entries(FIELD_TO_LS_KEY).forEach(([field,lsKey])=>{
+    const val=p.data[field];
+    if(typeof val==='string'){
+      store.set(lsKey,val);
+      markUserField(field,val);
+      count++;
+    }
+  });
+  if(doc.ledger&&typeof doc.ledger==='object'){
+    const merged=mergeLedgerRaw(store.get(LEDGER_KEY)||'{}',JSON.stringify(doc.ledger));
+    store.set(LEDGER_KEY,merged);
+  }
+  watchReload();favReload();
+  return {ok:true,imported:count,changed:true,ledger:ledgerStats(),ts:now};
+}
+
+/* ===== 轻量备份码（可复制粘贴进 iPhone 备忘录，防 Safari 7天自动清理） ===== */
+const BACKUP_PREFIX='GSX1:';
+function backupCodeExport(){
+  const doc={v:1,ts:Date.now(),fav:favlist,sub:null,mode:store.get('settings:mainMode'),chip:store.get('settings:chipOn')};
+  try{doc.sub=JSON.parse(store.get('settings:subCharts')||'null');}catch(e){}
+  return BACKUP_PREFIX+btoa(unescape(encodeURIComponent(JSON.stringify(doc))));
+}
+function backupCodeImport(code){
+  try{
+    const raw=String(code||'').trim();
+    if(!raw.startsWith(BACKUP_PREFIX))return {ok:false,msg:'这不是备份码（应以 '+BACKUP_PREFIX+' 开头）'};
+    const doc=JSON.parse(decodeURIComponent(escape(atob(raw.slice(BACKUP_PREFIX.length)))));
+    if(!doc||typeof doc!=='object')return {ok:false,msg:'备份码内容无法解析'};
+    let n=0;
+    if(doc.fav&&typeof doc.fav==='object'){
+      Object.entries(doc.fav).forEach(([c,v])=>{if(/^\d{6}$/.test(c)&&!favlist[c]){favlist[c]=v;n++;}});
+      saveFav();
+    }
+    if(Array.isArray(doc.sub)){
+      const sRaw=JSON.stringify(doc.sub);
+      store.set('settings:subCharts',sRaw);
+      markUserField('subCharts',sRaw);
+    }
+    if(doc.mode){
+      const mRaw=String(doc.mode);
+      store.set('settings:mainMode',mRaw);
+      markUserField('mainMode',mRaw);
+    }
+    if(doc.chip!=null){
+      const cRaw=String(doc.chip);
+      store.set('settings:chipOn',cRaw);
+      markUserField('chipOn',cRaw);
+    }
+    return {ok:true,added:n,total:Object.keys(favlist).length};
+  }catch(e){return {ok:false,msg:'备份码已损坏或不完整'};}
 }
 
 /* ===== 硬盘存档：把同一份数据写进项目文件夹（配合 server.js 的 /api/store）=====
@@ -294,12 +533,7 @@ function fileStoreMerge(serverKeys){
         if(merged!==local){storeSetRaw(k,merged);syncStampSet(k,Math.max(lt,rt));changed=true;push[k]={t:Date.now(),v:merged};}
         return;
       }
-      if(k.startsWith('kline:')||k.startsWith('flow:')){   // 行情缓存比内容里的 ts，谁新用谁
-        const a=cacheTs(local),b=cacheTs(e.v);
-        if(b>a){storeSetRaw(k,String(e.v));syncStampSet(k,rt);changed=true;}
-        else if(a>b)push[k]={t:lt,v:local};
-        return;
-      }
+      if(k.startsWith('kline:')||k.startsWith('flow:'))return;   // 不再同步或回写 K 线 / 资金流缓存
       if(rt>lt){storeSetRaw(k,String(e.v));syncStampSet(k,rt);changed=true;}
       else if(lt>rt)push[k]={t:lt,v:local};
     });

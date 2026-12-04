@@ -23,7 +23,7 @@
 
   function init() {
     ['expandPane', 'mLegend', 'mLegendMin1', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
-     'legendDark', 'hudChange', 'hudPrice', 'hudVwap', 'hudDark',
+     'hudChange', 'hudPrice', 'hudVwap',
      'mainActionBadge', 'mainActionText', 'btnMin1Toggle',
      'mMin1Signals', 'min1SigHigh', 'min1SigLow',
      'chartTrend', 'chartMin1', 'subMin1HighLow', 'subMin1Diff',
@@ -141,13 +141,6 @@
       }
     }
 
-    /* 明暗图例与曲线同命运：只有东财真值到达时才显示，无真值时连图例一起隐藏，
-       避免出现「图例写着明暗、图上却没这条线」的不一致。 */
-    if (el.legendDark) {
-      var demoFlow = !!(R.TrendChart && R.TrendChart.isDemo && R.TrendChart.isDemo());
-      el.legendDark.hidden = !(demoFlow || (cache && cache.darkInfo && cache.darkInfo.mode === 'truth'));
-    }
-
     if (!isEtf) {
       setTier(el.rtMainAmt, el.rtMainRatio, q.mainWan, q.mainRatio);
       setTier(el.rtSuperAmt, el.rtSuperRatio, q.superWan, q.superRatio);
@@ -231,15 +224,11 @@
     var pt = cache.intraday[idx];
     var dp = cache.isEtf ? 3 : 2;
     var chgPct = (cache.preClose > 0 && pt.price > 0) ? ((pt.price - cache.preClose) / cache.preClose) * 100 : null;
-    var demoFlow2 = !!(R.TrendChart && R.TrendChart.isDemo && R.TrendChart.isDemo());
-    var hasDark = demoFlow2 || !!(cache.darkInfo && cache.darkInfo.mode === 'truth');
-    var flowVal = demoFlow2 ? R.TrendChart.demoAt(idx) : pt.minDarkWan;
 
     R.setText(el.hudChange, chgPct === null ? '-' : F.pct(chgPct, 2, true));
     R.setClass(el.hudChange, chgPct === null ? 'val-flat' : F.valClass(chgPct));
     R.setText(el.hudPrice, pt.price > 0 ? pt.price.toFixed(dp) : '-');
     R.setText(el.hudVwap, pt.vwap > 0 ? '均' + pt.vwap.toFixed(dp) : '-');
-    R.setText(el.hudDark, hasDark ? '主力' + F.flowAuto(flowVal, true) : '-');
 
     if (el.hudVol) R.setText(el.hudVol, pt.vol !== undefined ? F.volume(pt.vol) : '-');
     if (el.hudAbsorb && R.AbsorbChart) {

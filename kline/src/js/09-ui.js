@@ -19,15 +19,16 @@ function switchPeriod(p){
   st.v=null;st.hov=null;st.m=null;
   if(st.code)load(st.code);
 }
-/* ===== 主图口径切换：慧眼K线 / 均线图 / 布林波段BBI =====
-   三套主图共用同一份 K 线与计算（慧眼与 BBI 指标在 build() 里恒算），切换只是换绘制分支，
-   所以不需要重新拉数据，也不会影响副图与右侧结论。选择记在 localStorage。 */
+/* ===== 主图口径切换：智眼 / 慧眼 / 长盈 / 均线 / 布林BBI ===== */
 const MAIN_MODES=['huiyan','zhiyan','changying','simple','bbi'];
-function setMainMode(m){
+function setMainMode(m,persist=true){
   if(!MAIN_MODES.includes(m))return;
   st.mainMode=m;
   syncSelectLabels();
-  store.set('settings:mainMode',m);
+  if(persist){
+    store.set('settings:mainMode',m);
+    if(typeof markUserField==='function')markUserField('mainMode',m);
+  }
   requestDraw();
 }
 /* ===== 手机版：主图口径 / 周期 下拉 =====
@@ -46,7 +47,7 @@ function closeSelects(except){
 }
 /* 触发器文字 + 菜单选中态统一由 st 推导，避免两处状态各写各的 */
 function syncSelectLabels(){
-  const mv={huiyan:'慧眼',zhiyan:'智眼',changying:'长盈',simple:'均线',bbi:'布林BBI'}[st.mainMode]||'慧眼';
+  const mv={huiyan:'慧眼',zhiyan:'智眼',changying:'长盈',simple:'均线',bbi:'布林BBI'}[st.mainMode]||'智眼';
   const pv={day:'日K',m5:'5分',m15:'15分',m30:'30分',m60:'60分'}[st.period]||'日K';
   const m=$('modeSelVal'),p=$('periodSelVal');
   if(m)m.textContent=mv;
@@ -84,7 +85,9 @@ $('chartHead').addEventListener('click',e=>{
     st.chipOn=st.chipOn===false;               // 手机版默认为 false（关闭）
     b.setAttribute('aria-pressed',String(st.chipOn));
     b.classList.toggle('on',!!st.chipOn);
-    store.set('settings:chipOn',st.chipOn?'1':'0');
+    const chipVal=st.chipOn?'1':'0';
+    store.set('settings:chipOn',chipVal);
+    if(typeof markUserField==='function')markUserField('chipOn',chipVal);
     closeSelects();
     requestDraw();
     return;
@@ -465,7 +468,11 @@ function importStoreFile(file){
 }
 /* ===== 副图管理弹窗（首页展示 1~10 个 + 排序 + 全部指标池） ===== */
 function saveSubCharts(){
-  try{store.set('settings:subCharts',JSON.stringify(st.subCharts));}catch(e){}
+  try{
+    const raw=JSON.stringify(st.subCharts);
+    store.set('settings:subCharts',raw);
+    if(typeof markUserField==='function')markUserField('subCharts',raw);
+  }catch(e){}
   if(typeof syncChartPanelHeight==='function')syncChartPanelHeight();
   requestDraw();
 }
@@ -541,12 +548,11 @@ function renderSrcPanel(){
     <div class="srcRow"><b>存储位置</b><span>${storePlaceText()}</span></div>
     <div class="srcRow"><b>${escapeHTML(periodLabel())}</b><span>${escapeHTML(st.klineSource||'尚未加载')}</span></div>
     <div class="srcRow"><b>资金流</b><span>${isMinutePeriod()?'日频数据，分钟周期不提供':escapeHTML(st.flowSource||(st.flowError?'不可用：'+st.flowError:'尚未加载'))}</span></div>
-    <div class="srcRow"><b>本地缓存</b><span>${s.codes} 只股票${s.latest?'，最近写入 '+fmtTime(s.latest):''}；仅日线在线失败时兜底</span></div>
+    <div class="srcRow"><b>行情缓存</b><span>已关闭 K 线本地缓存，每次实时拉取最新行情</span></div>
     <div class="srcRow"><b>信号存档</b><span>${lg.codes} 只股票 · ${lg.days} 个交易日；已给出的信号只增不减，不会因后续新低被抹掉</span></div>
     ${brk?`<div class="srcRow"><b>限流保护</b><span style="color:#ffd60a">${escapeHTML(brk)}（连续失败后自动停手，冷却结束会自动恢复）</span></div>
       <button type="button" data-reset-gate="1">解除限流保护（换过网络后点这里）</button>`:''}
-    <label><input type="checkbox" id="offlineChk" ${offlineMode?'checked':''}> 离线模式（只读本地缓存）</label>
-    <button type="button" data-clear-cache="1">清除本地缓存</button>
+    <button type="button" data-clear-cache="1">清理残留缓存</button>
     <button type="button" data-clear-ledger="1">清除信号记录（清除后历史信号不会重算，只能从今天起重新记录）</button>
     <button type="button" data-export-store="1">导出存档（存成文件，备份或搬机器）</button>
     <button type="button" data-import-store="1">导入存档（从旧地址或另一台搬过来）</button>
@@ -629,6 +635,29 @@ function updateFavBtn(){
   b.title=(on?'从自选移除 · ':'加入自选 · ')+name+' '+code;
   b.setAttribute('aria-label',b.title);
 }
+function exportFavBackup(){
+  if(typeof exportUserBackup!=='function')return;
+  const blob=new Blob([JSON.stringify(exportUserBackup(),null,1)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;
+  a.download='kline-自选与设置备份-'+new Date().toISOString().slice(0,10)+'.json';
+  a.addEventListener('click',ev=>ev.stopPropagation());
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+function importFavBackup(file){
+  if(!file||typeof importUserBackup!=='function')return;
+  const r=new FileReader();
+  r.onload=()=>{
+    const res=importUserBackup(String(r.result||''));
+    if(!res.ok){alert('导入失败：'+res.msg);return;}
+    if(typeof applyLocalState==='function')applyLocalState();
+    updateFavBtn();renderFavCard();requestDraw();
+    alert('已恢复自选与界面设置（'+favEntries().length+' 只自选股）');
+  };
+  r.onerror=()=>alert('读取备份文件失败');
+  r.readAsText(file);
+}
 function renderFavCard(){
   const el=$('favCard');if(!el)return;
   const list=favEntries(),n=list.length;
@@ -642,10 +671,23 @@ function renderFavCard(){
       <button type="button" class="favDel" data-fav-del="${code}" title="从自选移除" aria-label="从自选移除 ${escapeHTML(name)}">✕</button>
     </div>`;
   }).join('');
-  el.innerHTML=`<div class="cardHead"><h2>自选</h2><span class="badge">${n?n+' 只':'空'}</span></div>`+
+  const warn=(!lsAvailable||storageWriteFailed)?`<div class="note" style="color:var(--orange);margin:4px 8px 6px">当前浏览器限制了本地持久化或存储已满，建议点下方「复制备份码」存到备忘录。</div>`:'';
+  el.innerHTML=`<div class="cardHead"><h2>自选</h2><div class="favHeadTools"><button type="button" class="favToolBtn" data-fav-export="1" title="导出完整存档文件">文件导出</button><button type="button" class="favToolBtn" data-fav-import="1" title="从存档文件恢复">导入</button><span class="badge">${n?n+' 只':'空'}</span></div></div><input type="file" id="favBackupInput" accept=".json,application/json" hidden>${warn}`+
     (n?`<div class="favList">${rows}</div>`
-      :`<div class="note" style="margin-top:2px">还没有自选股。搜到股票后点标题旁的 ☆ 加入，之后在这里一键切换。</div>`);
+      :`<div class="note" style="margin-top:2px;padding:0 6px 6px">还没有自选股。搜到股票后点结论卡右上角 ☆ 加入，只保存索引，每次打开实时加载最新行情。</div>`)+
+    `<div class="favCodeTools"><button type="button" data-fav-code-copy="1">复制备份码</button><button type="button" data-fav-code-paste="1">粘贴恢复</button></div>`;
 }
+async function copyBackupText(t){
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);return true;}}catch(e){}
+  try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;left:-999px;top:0;opacity:0';document.body.appendChild(ta);ta.focus();ta.select();const ok=document.execCommand('copy');ta.remove();return ok;}catch(e){return false;}
+}
+window.addEventListener('store-write-failed',()=>{
+  renderFavCard();
+  if(!window.__storeFailTold){
+    window.__storeFailTold=true;
+    alert('浏览器存储空间不足，刚才的收藏或设置未能写入。\n\n请打开自选面板点「复制备份码」存到备忘录以防丢失。');
+  }
+});
 function switchFav(code){
   if(!/^\d{6}$/.test(String(code||'')))return;
   setFavDock(false);
@@ -662,10 +704,34 @@ document.addEventListener('click',e=>{if(favDockOpen()&&!e.target.closest('#favD
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&favDockOpen())setFavDock(false);});
 $('favCard').addEventListener('click',e=>{
   e.stopPropagation();                                  // 卡片内点击不算「点外面」
+  if(e.target.closest('[data-fav-export]')){exportFavBackup();return;}
+  if(e.target.closest('[data-fav-import]')){const inp=$('favBackupInput');if(inp)inp.click();return;}
+  if(e.target.closest('[data-fav-code-copy]')&&typeof backupCodeExport==='function'){
+    const code=backupCodeExport();
+    copyBackupText(code).then(ok=>{if(ok)alert('备份码已复制。\n\n可粘贴到「备忘录」保存；以后若 Safari 清空了数据，点「粘贴恢复」即可找回。');else prompt('复制下面这串备份码保存到备忘录：',code);});
+    return;
+  }
+  if(e.target.closest('[data-fav-code-paste]')&&typeof backupCodeImport==='function'){
+    const code=prompt('粘贴之前保存的备份码（以 GSX1: 开头）：');
+    if(!code)return;
+    const r=backupCodeImport(code);
+    if(!r.ok){alert(r.msg);return;}
+    if(typeof applyLocalState==='function')applyLocalState();
+    renderFavCard();updateFavBtn();
+    alert('已恢复。自选共 '+r.total+' 只（新增 '+r.added+' 只），副图与主图设置已套用。');
+    return;
+  }
   const del=e.target.closest('[data-fav-del]');
   if(del){e.stopPropagation();removeFav(del.dataset.favDel);updateFavBtn();renderFavCard();return;}
   const row=e.target.closest('[data-fav-code]');
   if(row)switchFav(row.dataset.favCode);
+});
+$('favCard').addEventListener('change',e=>{
+  if(e.target&&e.target.id==='favBackupInput'){
+    const f=e.target.files&&e.target.files[0];
+    e.target.value='';
+    if(f)importFavBackup(f);
+  }
 });
 $('favCard').addEventListener('keydown',e=>{
   if(e.key!=='Enter'&&e.key!==' ')return;

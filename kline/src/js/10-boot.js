@@ -15,7 +15,7 @@ renderFavCard();
 /* 本地偏好（主图口径 / 自选悬浮件 / 离线模式）在这里统一恢复：
    硬盘存档合并完之后还要再来一次，原因见下方 applyLocalState() */
 function applyLocalState(){
-  offlineMode=store.get('settings:offline')==='1';
+  offlineMode=false;
   /* 手机版筹码图默认关闭；只有用户显式开过才恢复为开 */
   st.chipOn=store.get('settings:chipOn')==='1';
   const chipBtn=document.getElementById('chipToggle');
@@ -23,31 +23,35 @@ function applyLocalState(){
     chipBtn.setAttribute('aria-pressed',String(!!st.chipOn));
     chipBtn.classList.toggle('on',!!st.chipOn);
   }
+  let nextSub=DEFAULT_SUB_CHARTS.slice();
   try{
     const rawSub=store.get('settings:subCharts');
     if(rawSub){
       const parsed=JSON.parse(rawSub);
       const validIds=new Set(SUB_CHARTS_CATALOG.map(x=>x.id));
       const clean=Array.isArray(parsed)?parsed.filter(id=>validIds.has(id)).slice(0,10):[];
-      if(clean.length>=1)st.subCharts=clean;
+      if(clean.length>=1)nextSub=clean;
     }
   }catch(e){}
+  st.subCharts=nextSub;
   if(typeof syncChartPanelHeight==='function')syncChartPanelHeight();
-  setMainMode((m=>['zhiyan','simple','bbi'].includes(m)?m:'huiyan')(store.get('settings:mainMode')));
+  const savedMode=store.get('settings:mainMode');
+  setMainMode(MAIN_MODES.includes(savedMode)?savedMode:'zhiyan',false);
   setFavDock(false);                       // 手机版自选是贴底浮层，不随上次状态自动弹开
   renderFavCard();
   if(st.code)updateFavBtn();
 }
 applyLocalState();
 
-/* 启动：探测同源代理 → 对账硬盘存档 → 加载默认标的。
-   顺序不能反：存档要先合并完，load() 里第一次算信号才能拿到完整的历史存档。 */
-detectProxy()
-  .then(()=>fileStorePull())
-  .then(changed=>{
-    // 存档合并会把 localStorage 换掉（watchlist / favlist 已由 fileStorePull 内部刷新），
-    // 但偏好设置是合并之后才该生效的，所以这里再套一遍
-    if(changed)applyLocalState();
+/* 启动：先核对 IndexedDB 异构备份（防 Safari 清空 localStorage），再探测代理与硬盘存档，然后加载默认标的。 */
+const restoreReady=typeof idbRestoreProfile==='function'
+  ? idbRestoreProfile().then(res=>{if(res&&res.restored)applyLocalState();}).catch(()=>{})
+  : Promise.resolve();
+
+Promise.allSettled([restoreReady,detectProxy().then(()=>fileStorePull())])
+  .then(results=>{
+    const fsRes=results[1];
+    if(fsRes&&fsRes.status==='fulfilled'&&fsRes.value)applyLocalState();
     updateSourceBadge();load('603893');
   })
   .catch(()=>{updateSourceBadge();load('603893');});

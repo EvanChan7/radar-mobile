@@ -200,7 +200,9 @@ function renderStageDetail(){
 /* 右侧主结论：结论 → 策略 → 五图依据 → 风险。
    这一块的定位是「只给做什么」：先看动作，再看价位，最后才看理由；
    理由按副图拆成五行，方便和左边图上的形态逐一对上。 */
-const TONE_COLOR={buy:'#ff453a',buy2:'#ff8a80',wait:'#c7c7cc',sell2:'#8fdc9f',sell:'#30d158'};
+const TONE_COLOR={buy:'#ff453a',buy2:'#ff8a80',warn:'#ff9f0a',wait:'#d1d1d6',sell2:'#8fdc9f',sell:'#30d158'};
+const TONE_BG={buy:'rgba(255,69,58,.15)',buy2:'rgba(255,138,128,.14)',warn:'rgba(255,159,10,.15)',wait:'rgba(255,255,255,.08)',sell2:'rgba(143,220,159,.14)',sell:'rgba(48,209,88,.15)'};
+const PILLAR_COLOR={bull:'#ff453a',bull2:'#ff8a80',warn:'#ff9f0a',flat:'#98989f',bear2:'#8fdc9f',bear:'#30d158'};
 const TONE_DOT={bull2:'#ff453a',bull:'#ff8a80',flat:'#8e8e93',bear:'#8fdc9f',bear2:'#30d158'};
 /* 价位单元格：没有该价位（如卖出时没有目标位）就显示灰色破折号，不要染成红色假装有数值 */
 function planCell(v,color){
@@ -212,16 +214,15 @@ function renderSignalCard(){
   if(!d){
     if(el)el.innerHTML=`<div id="empty">数据不足：BOLL 需要至少 20 根${escapeHTML(label)}。</div>`;
     const hero=$('heroBody');
-    if(hero)hero.innerHTML=`<div class="heroTop"><div class="heroStock"><div class="heroName">${escapeHTML(st.name||st.code||'—')}</div><div class="heroCode">${escapeHTML(st.code||'')}</div></div></div><div class="heroAct" style="color:var(--muted);font-size:20px">等待数据</div><div class="heroHeadline">至少需要 20 根${escapeHTML(label)}才能生成综合判断</div>`;
+    if(hero)hero.innerHTML=`<div class="heroTop"><div class="heroStock"><div class="heroName">${escapeHTML(st.name||st.code||'—')}</div><div class="heroCode">${escapeHTML(st.code||'')}</div></div></div><div class="heroAct" style="color:var(--muted);font-size:20px">等待数据</div><div class="heroHeadline">至少需要 20 根${escapeHTML(label)}才能生成多维趋势研判</div>`;
     return;
   }
-  const col=TONE_COLOR[d.tone],prov=isLastBarProvisional(b),K=st.k[b];
+  const col=TONE_COLOR[d.tone]||TONE_COLOR.wait,bgCol=TONE_BG[d.tone]||TONE_BG.wait,prov=isLastBarProvisional(b),K=st.k[b];
   const unit=isMinutePeriod()?'根':'天';
   const last=d.last?`${glyphHTML(d.last.side==='buy'?'buy':'sell',{title:d.last.side==='buy'?'买入信号':'卖出信号'})}<span>${d.last.days===0?'今日':d.last.days+' '+unit+'前'} ${d.last.side==='buy'?'买入':'卖出'}信号 · ${escapeHTML(d.last.name)}</span>`:`近 30 ${unit}没有明确的 BOLL 买卖信号`;
   const availableWeight=d.panels.filter(p=>p.available).reduce((sum,p)=>sum+p.weight,0)||1;
   const panes=d.panels.map(p=>{
     const delta=p.available?50*p.weight*p.direction/availableWeight:NaN;
-    const dir=p.available?(p.direction>.15?'偏多':p.direction<-.15?'偏空':'中性'):'缺数据';
     const factorColor=!p.available?'#636366':p.direction>.15?TONE_DOT.bull2:p.direction<-.15?TONE_DOT.bear2:'#98989f';
     const deltaText=Number.isFinite(delta)?`${delta>0?'+':''}${delta.toFixed(1)}`:'—';
     const effectiveWeight=p.available?`${(p.weight/availableWeight*100).toFixed(1)}%`:'未计入';
@@ -231,26 +232,70 @@ function renderSignalCard(){
       <div class="paneScore"><strong style="color:${factorColor}">${deltaText}</strong><small>设定 ${p.weight}%</small><small>有效 ${effectiveWeight}</small></div>
     </div>`;
   }).join('');
-  const risks=d.risks.length?d.risks.map(r=>`<li>${escapeHTML(r)}</li>`).join(''):'<li>当前列出的风险条件未触发；仍需按预设交易纪律管理回撤</li>';
+  const risks=d.risks.length?d.risks.map(r=>`<li>${escapeHTML(r)}</li>`).join(''):'<li>当前未触发高乖离或破位警报，按防守位纪律跟踪即可</li>';
   const scoreColor=d.score>=62?'#ff453a':d.score>=45?'#ff9f0a':'#30d158';
   const scorePct=clamp(d.score,0,100);
   const consistencyTone=d.agreement>=.8?'#ff453a':d.agreement>=.6?'#ff9f0a':'#98989f';
-  /* ---- 手机版顶部摘要卡：股票名称 + 结论 + 评分，与详细卡共用同一次 decide() ---- */
+  const lv=d.levels;
+  const fmtLv=v=>Number.isFinite(v)?v.toFixed(2):'—';
+  const pillarsHtml=(d.pillars||[]).map(p=>{
+    const pc=PILLAR_COLOR[p.tone]||'#98989f';
+    return `<div class="heroPillar">
+      <div class="hpTop"><span class="hpTitle">${escapeHTML(p.title)}</span><b class="hpBadge" style="color:${pc}">${escapeHTML(p.badge)}</b></div>
+      <div class="hpDesc">${escapeHTML(p.summary)}</div>
+    </div>`;
+  }).join('');
+  const heroRisksHtml=d.risks.length?`<ul class="heroRisks">${d.risks.slice(0,3).map(r=>`<li>${escapeHTML(r)}</li>`).join('')}</ul>`:'';
+  const scenColor={bull:'#ff453a',neutral:'#8e8e93',bear:'#30d158'};
+  const scenHtml=(d.scenarios||[]).length?`<div class="heroScens">${d.scenarios.map(s=>`<div class="hsRow"><i style="background:${scenColor[s.tone]||'#8e8e93'}">${escapeHTML(s.k)}</i><span>${escapeHTML(s.text)}</span></div>`).join('')}</div>`:`<div class="heroThesis">${escapeHTML(d.thesis)}</div>`;
+  let histHtml='';
+  if(d.histStats){
+    const h5=d.histStats[5],h10=d.histStats[10];
+    let hText='';
+    if(!h5||!h5.n)hText='本股已加载历史中尚未出现过同类状态，无法做历史对照。';
+    else if(!h5.enough)hText=`本股历史出现过 ${h5.n} ${unit}（约 ${h5.episodes} 段），样本偏少，不作为统计依据。`;
+    else{
+      const seg=(H,v)=>`${H}${unit}后上涨占比 ${(v.win*100).toFixed(0)}%、中位涨跌 ${v.med>=0?'+':''}${(v.med*100).toFixed(1)}%、期间中位最大回撤 ${(v.mae*100).toFixed(1)}%`;
+      hText=`本股历史同类状态共 ${h5.n} ${unit}（${h5.episodes} 段）：${seg(5,h5)}${h10&&h10.n>=15?'；'+seg(10,h10):''}。（仅作历史统计参考，相邻交易日高度相关，非胜率保证）`;
+    }
+    histHtml=`<details class="heroHist"${st.heroHistOpen?' open':''}><summary>本股历史同类状态对照</summary><p>${escapeHTML(hText)}</p></details>`;
+  }
+  const dateTag=K?.d?`${K.d}${isMinutePeriod()?' · '+label:''}`:label;
+  /* ---- 手机版顶部投研研判卡：前瞻趋势推演 + 四维体检 + 关键攻防锚点 + 三分支推演 + 风险提示 ---- */
   const hero=$('heroBody');
   if(hero){
     hero.innerHTML=`
       <div class="heroTop">
-        <div class="heroStock"><div class="heroName">${escapeHTML(st.name||st.code||'—')}</div><div class="heroCode">${escapeHTML(st.code||'')}</div></div>
+        <div class="heroStock">
+          <div class="heroName">${escapeHTML(st.name||st.code||'—')}</div>
+          <div class="heroCode">${escapeHTML(st.code||'')} · ${escapeHTML(dateTag)}${prov?' · 盘中':''}</div>
+        </div>
+        <span class="heroStance" style="color:${col};background:${bgCol}">${escapeHTML(d.stance)}</span>
       </div>
       <div class="heroAct" style="color:${col}">${escapeHTML(d.act)}</div>
       <div class="heroHeadline">${escapeHTML(d.headline)}</div>
-      <div class="heroScoreRow">
-        <div class="heroScore"><strong style="color:${scoreColor}">${d.score}</strong><span>/ 100</span></div>
-        <div class="heroScoreMeta"><b style="color:${consistencyTone}">${escapeHTML(d.agreementLabel)}</b></div>
+      <div class="heroPillars">${pillarsHtml}</div>
+      <div class="heroLevels">
+        <div class="hlCell">
+          <span class="hlK">压力 · ${escapeHTML(lv.resist.name)}</span>
+          <b class="hlV" style="color:#ff8a80">${fmtLv(lv.resist.val)}<em>+${lv.distResist.toFixed(1)}%</em></b>
+        </div>
+        <div class="hlCell hlDefend">
+          <span class="hlK">防守 · ${escapeHTML(lv.defend.name)}</span>
+          <b class="hlV" style="color:var(--cyan)">${fmtLv(lv.defend.val)}<em>-${Math.max(0,lv.distDefend).toFixed(1)}%</em></b>
+        </div>
+        <div class="hlCell">
+          <span class="hlK">下看 · ${escapeHTML(lv.nextSupport.name)}</span>
+          <b class="hlV" style="color:#8fdc9f">${fmtLv(lv.nextSupport.val)}<em>-${Math.max(0,lv.distNextSup).toFixed(1)}%</em></b>
+        </div>
       </div>
-      <div class="scoreMeter" role="img" aria-label="综合方向分 ${d.score} 分"><i class="scoreBear"></i><i class="scoreNeutral"></i><i class="scoreBull"></i><b style="left:clamp(3px,${scorePct}%,calc(100% - 3px));--marker:${scoreColor}"></b></div>
-      <div class="scoreAxis"><span>偏空</span><span>均衡 · 50</span><span>偏多</span></div>
-      ${prov?`<div class="heroProv">${isMinutePeriod()?'本根 K 线尚未走完，评分可能变化':'盘中临时结论，收盘后确认'}</div>`:''}`;
+      ${scenHtml}
+      ${heroRisksHtml}
+      ${histHtml}`;
+    if(!hero.dataset.histBound){
+      hero.dataset.histBound='1';
+      hero.addEventListener('toggle',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('heroHist'))st.heroHistOpen=e.target.open;},true);
+    }
   }
   /* ---- 详细卡：折叠区已从前端移除，这里仅在隐藏容器里保留 DOM，避免旧代码空指针 ---- */
   if(el)el.innerHTML=`

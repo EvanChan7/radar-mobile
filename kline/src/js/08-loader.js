@@ -2,19 +2,12 @@
  * chip_lab · loader
  * 文件：src/js/08-loader.js
  * 职责：加载编排
- * 依赖：全部模块。load()：在线优先 → 失败回退本地缓存 → 都没有才报错
+ * 依赖：全部模块。load()：每次实时拉取最新 K 线与资金流，不持久化 K 线缓存
  * 导出（全局）：load
  * 说明：classic script 共享全局作用域，跨文件符号在「调用时」求值；
  *       编号即加载顺序，新增模块请同步修改 index.html 的 script 列表。
  * ============================================================ */
 'use strict';
-/* ===== 加载主流程：在线优先 → 失败回退本地缓存 → 都没有才报错 ===== */
-/* 缓存兜底优先，但不能丢掉「上游为什么失败」：直接返回 cacheResult 的 reason 会让界面
-   统一显示成「本地缓存没有记录」，把真正的限流信息掩盖掉，用户只会反复点重试。 */
-function keepUpstreamReason(cached,upstreamReason){
-  if(cached.status==='fulfilled')return cached;
-  return {status:'rejected',reason:upstreamReason||cached.reason};
-}
 async function load(code){
   code=String(code||'').trim();if(!/^\d{6}$/.test(code))return;
   /* 右侧首屏现在是选股面板，「正在读取…」不再有地方显示，
@@ -83,29 +76,25 @@ async function load(code){
       <rect x="2" y="0" width="4" height="10" fill="#ffd60a"/><rect x="1" y="2" width="6" height="6" fill="#ffd60a"/>
       <rect x="3" y="2" width="2" height="6" fill="#fff3b0"/>
     </svg>`;
-    hero0.innerHTML=`<div class="heroTop"><div class="heroStock"><div class="heroName">${escapeHTML(st.name||code)}</div><div class="heroCode">${escapeHTML(code)}</div></div></div><div class="marioLoader"><div class="marioStage"><div class="marioGround"></div><div class="marioProg"></div>${mushSVG}<div class="marioObs marioPipeWrap">${plantSVG}${pipeSVG}</div>${blockSVG}${coinSVG}<div class="marioRunner"><div class="marioJump">${marioSVG}</div></div></div><div class="marioStatus">${offlineMode?'读取本地缓存中…':'加载行情中…'}</div></div>`;
+    hero0.innerHTML=`<div class="heroTop"><div class="heroStock"><div class="heroName">${escapeHTML(st.name||code)}</div><div class="heroCode">${escapeHTML(code)}</div></div></div><div class="marioLoader"><div class="marioStage"><div class="marioGround"></div><div class="marioProg"></div>${mushSVG}<div class="marioObs marioPipeWrap">${plantSVG}${pipeSVG}</div>${blockSVG}${coinSVG}<div class="marioRunner"><div class="marioJump">${marioSVG}</div></div></div><div class="marioStatus">加载最新行情中…</div></div>`;
   }
   if(minute){
     st.flowStatus='na';
     $('res').innerHTML=`<div id="empty">正在读取 ${escapeHTML(code)} 的 ${pLabel} 行情…</div>`;
     $('flowCard').innerHTML=`<div class="cardHead"><h2>资金结构 · 东方财富</h2><span class="badge">仅日线</span></div><div class="note">资金流是日频数据，${pLabel} 视图不提供。</div>`;
   }else{
-    $('res').innerHTML=`<div id="empty">${offlineMode?'正在读取本地缓存…':'正在从东方财富读取日K与资金流数据…'}</div>`;
+    $('res').innerHTML='<div id="empty">正在从东方财富读取日K与资金流数据…</div>';
     $('flowCard').innerHTML='<div class="cardHead"><h2>资金结构 · 东方财富</h2><span class="badge">连接中</span></div><div class="note">正在拉取历史资金流…</div>';
   }
   updateSourceBadge();
 
   let kr,fr;
   if(minute){
-    // 分钟周期只做看图：不请求资金流，也不读写本地缓存——分钟数据时效性强，缓存价值很低，
-    // 而且同一只股票的日线缓存会被挤掉。资金流状态置 na，由 render() 显示「仅日线支持」。
     const r=await Promise.allSettled([fetchKlineWithFallback(code,period)]);
     kr=r[0];
     fr={status:'rejected',reason:new Error('资金流为日频数据，'+pLabel+' 视图不提供')};
-  }else if(offlineMode){
-    kr=cacheResult('kline',code);fr=cacheResult('flow',code);
   }else{
-    // 日K 走多源：东财优先，被限流时自动切腾讯备用源（07b-source.js）
+    // 每次加载实时拉取最新日K与资金流，不将 K 线数据缓存进本地存储
     let idxRes;
     [kr,fr,idxRes]=await Promise.allSettled([
       fetchKlineWithFallback(code,period),
@@ -113,26 +102,16 @@ async function load(code){
       typeof fetchIndexKline==='function'?fetchIndexKline('day').catch(()=>null):Promise.resolve(null)
     ]);
     if(idxRes.status==='fulfilled'&&idxRes.value)st.indexMap=idxRes.value;
-    // 在线成功即落缓存；任一路失败则用缓存兜底（允许使用过期数据，界面会标注）
-    if(kr.status==='fulfilled')cacheSet('kline',code,kr.value);
-    if(fr.status==='fulfilled')cacheSet('flow',code,fr.value);
-    if(kr.status==='rejected')kr=keepUpstreamReason(cacheResult('kline',code),kr.reason);
-    if(fr.status==='rejected')fr=keepUpstreamReason(cacheResult('flow',code),fr.reason);
   }
   if(requestId!==st.loadId)return;
 
   let raw=null;
   if(kr.status==='fulfilled'){
-    raw=kr.value;st.klineFromCache=!!kr.value.fromCache;
-    st.klineAt=st.klineFromCache?(Number(kr.value.cachedAt)||0):Date.now();   // 行情实际拉取时刻：14:57 记录只认「之后新拉的」
-    if(st.klineFromCache){
-      st.klineSource=`本地缓存 · 数据截至 ${fmtTime(kr.value.cachedAt)}`;
-      st.klineDegraded=false;st.klineNote='';
-    }else{
-      st.klineSource=kr.value.source||'东财在线 · 历史日K';
-      st.klineDegraded=!!kr.value.degraded;
-      st.klineNote=kr.value.note||'';
-    }
+    raw=kr.value;st.klineFromCache=false;
+    st.klineAt=Date.now();
+    st.klineSource=kr.value.source||'东财在线 · 历史日K';
+    st.klineDegraded=!!kr.value.degraded;
+    st.klineNote=kr.value.note||'';
   }
   if(!raw){
     // 两个源都失败才会到这里：把「上游限流」和「真没数据」分开讲，否则用户只会反复刷新
@@ -140,7 +119,7 @@ async function load(code){
     const limited=/拒绝连接|限流|熔断|暂停请求|Failed to fetch|超时/.test(reason);
     const head=limited?'行情数据获取失败 · 上游限流':'行情数据获取失败';
     const advice=limited
-      ? `东财与腾讯两个${pLabel}源都没能取到数据，且失败发生在网络层（连接被上游直接断开），通常是你当前的出口 IP 短时间内请求过多被东财限流。处理方式：① 换一个网络（手机热点最有效，IP 一变即恢复）；② 等待 10 分钟到数小时不等；③ 若本机缓存里有该股票的日K，切回「日K」并打开离线模式仍可复盘。`
+      ? `东财与腾讯两个${pLabel}源都没能取到数据，且失败发生在网络层（连接被上游直接断开），通常是你当前的出口 IP 短时间内请求过多被东财限流。处理方式：① 换一个网络（手机热点最有效，IP 一变即恢复）；② 等待数分钟后重新点击股票加载。`
       : `两个${pLabel}源都没返回有效数据。请确认代码是否正确、该股是否已停牌退市，或稍后重试。`;
     st.flowError=fr.status==='rejected'?(fr.reason?.message||'资金流获取失败'):'K线不可用';
     const hero=$('heroBody');
@@ -180,13 +159,14 @@ async function load(code){
     // 手机默认视野＝近 3 个月（约 60 根日 K）；分钟周期保持 200 根
     setView(minute?200:60);
     analyze();
-    if(!minute&&!offlineMode&&typeof fetchDarkHistory==='function'){
+    if(!minute&&typeof fetchDarkHistory==='function'){
       const dates=st.k.slice(-120).map(k=>k.d.slice(0,10));
       fetchDarkHistory(code,dates,map=>{
         if(requestId!==st.loadId)return;
         st.darkMap=map;
         if(typeof calcJcdyNetBuy==='function')st.jcdyNetBuy=calcJcdyNetBuy(st.k,st.flowMap,st.darkMap);
         if(typeof calcCumNetBuy==='function')st.jcdyCumNetBuy=calcCumNetBuy(st.k,st.flowMap,st.darkMap);
+        if(typeof renderSignalCard==='function')renderSignalCard();
         requestDraw();
       });
     }

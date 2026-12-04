@@ -225,7 +225,7 @@ async function fetchIndexKline(period='day'){
 }
 /* ===== 暗盘历史资金（含暗盘 m8，与股票卡片【主力资金】同源） =====
    quotederivates.eastmoney.com 支持按 date=YYYYMMDD 查询单只个股的 m8（含暗盘总额）。
-   历史交易日结果永久缓存在 localStorage，仅最新一天实时刷新；分批并发拉取后回调刷新画布。 */
+   仅在当前会话内存中短暂保留，不再写入 localStorage，避免挤占 Safari 存储配额。 */
 const DARK_HOST='https://quotederivates.eastmoney.com/datacenter/darktrade';
 const darkMemCache=new Map();
 function darkMarketOf(code){
@@ -237,20 +237,13 @@ function darkMarketOf(code){
 function loadDarkCache(code){
   if(darkMemCache.has(code))return darkMemCache.get(code);
   const map=new Map();
-  try{
-    const raw=localStorage.getItem('dark_hist:'+code);
-    if(raw){const obj=JSON.parse(raw);Object.entries(obj).forEach(([k,v])=>{if(Number.isFinite(+v))map.set(k,+v);});}
-  }catch(e){}
+  if(darkMemCache.size>=20)darkMemCache.delete(darkMemCache.keys().next().value);
   darkMemCache.set(code,map);
   return map;
 }
 function saveDarkCache(code,map){
-  try{
-    const obj={};
-    const entries=[...map.entries()].slice(-180);
-    entries.forEach(([k,v])=>{obj[k]=v;});
-    localStorage.setItem('dark_hist:'+code,JSON.stringify(obj));
-  }catch(e){}
+  if(darkMemCache.size>=20&&!darkMemCache.has(code))darkMemCache.delete(darkMemCache.keys().next().value);
+  darkMemCache.set(code,map);
 }
 async function fetchDarkOneDay(code,dateStr){
   const ymd=dateStr.replace(/-/g,'');
