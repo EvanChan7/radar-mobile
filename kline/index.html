@@ -13,8 +13,29 @@
 <link rel="apple-touch-icon" href="src/assets/apple-touch-icon.png">
 <!-- 行情与搜索都来自东方财富在线接口（日K / 资金流 / suggest 代码·名称·拼音联想）；本地只保留 localStorage 缓存与查询历史 -->
 <!-- 样式：01 基础 → 02 组件，顺序不可颠倒（后者含 @media 覆盖） -->
-<link rel="stylesheet" href="src/css/01-base.css">
-<link rel="stylesheet" href="src/css/02-components.css">
+<script>
+/* 兼容探针：iOS 14.0–14.4（Safari 14.0）没有 flex gap（14.5 才有）。
+   不生效就给 <html> 打 no-flex-gap，由 03-compat.css 用 margin 兜底。
+   本页跑在 iframe 里，父页面的 <html> 类不会传进来，所以这里要单独量一次。 */
+(function () {
+  'use strict';
+  var ok = true;
+  try {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute;left:-9999px;top:0;display:flex;gap:12px;visibility:hidden;pointer-events:none';
+    d.innerHTML = '<i style="display:block;width:10px;height:1px"></i><i style="display:block;width:10px;height:1px"></i>';
+    document.documentElement.appendChild(d);
+    var a = d.firstChild.getBoundingClientRect(), b = d.lastChild.getBoundingClientRect();
+    ok = !(a.width > 0) || (b.left - a.right) > 6;
+    if (d.parentNode) d.parentNode.removeChild(d);
+  } catch (e) { /* 同上：量不出来按支持处理 */ }
+  document.documentElement.className += ok ? ' has-flex-gap' : ' no-flex-gap';
+})();
+</script>
+<!-- 样式：01 基础 → 02 组件，顺序不可颠倒（后者含 @media 覆盖）；03 是老 WebKit 兜底，必须最后 -->
+<link rel="stylesheet" href="src/css/01-base.css?v=20261205">
+<link rel="stylesheet" href="src/css/02-components.css?v=20261205">
+<link rel="stylesheet" href="src/css/03-compat.css?v=20261205">
 <script>
 if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
   document.documentElement.classList.add('is-embed');
@@ -255,6 +276,7 @@ if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
 <script src="src/js/02-cache.js"></script>
 <script src="src/js/02b-glyph.js"></script>
 <script src="src/js/03-indicators.js"></script>
+<script src="src/js/03e-momentum2.js"></script>
 <script src="src/js/03b-huiyan.js"></script>
 <script src="src/js/03c-jcdy.js"></script>
 <script src="src/js/03d-yueniu.js"></script>

@@ -17,13 +17,38 @@
 <link rel="dns-prefetch" href="//push2.eastmoney.com">
 <link rel="dns-prefetch" href="//push2his.eastmoney.com">
 
-<link rel="stylesheet" href="radar/css/fonts.css">
-<link rel="stylesheet" href="radar/css/tokens.css">
-<link rel="stylesheet" href="radar/css/base.css">
-<link rel="stylesheet" href="radar/css/layout.css">
-<link rel="stylesheet" href="radar/css/watchlist.css">
-<link rel="stylesheet" href="radar/css/radar-card.css">
-<link rel="stylesheet" href="radar/css/modal.css">
+<script>
+/* 兼容探针：iOS 14.0–14.4（Safari 14.0）没有 flex 的 gap（14.5 才有），
+   全站吸顶胶囊、底部导航、卡片内标签的间距都写在 gap 上，在 14.2 上会全部贴死。
+   这里量一次真实排版（@supports 靠不住，Safari 14 对 gap 是伪支持），
+   不生效就给 <html> 打 no-flex-gap，交给 compat-ios14.css 用 margin 兜底。
+   必须在样式表之前执行，否则第一帧会闪一下「全部贴在一起」。 */
+(function () {
+  'use strict';
+  var ok = true;
+  try {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute;left:-9999px;top:0;display:flex;gap:12px;visibility:hidden;pointer-events:none';
+    d.innerHTML = '<i style="display:block;width:10px;height:1px"></i><i style="display:block;width:10px;height:1px"></i>';
+    document.documentElement.appendChild(d);
+    var a = d.firstChild.getBoundingClientRect(), b = d.lastChild.getBoundingClientRect();
+    /* 元素真被排版了（宽度非 0）才相信测量结果；万一没排版，当作支持，避免误加 margin */
+    ok = !(a.width > 0) || (b.left - a.right) > 6;
+    if (d.parentNode) d.parentNode.removeChild(d);
+  } catch (e) { /* 量不出来就按支持处理，宁可间距多 4px 也不要全部贴死 */ }
+  document.documentElement.className += ok ? ' has-flex-gap' : ' no-flex-gap';
+})();
+</script>
+
+<link rel="stylesheet" href="radar/css/fonts.css?v=20261205">
+<link rel="stylesheet" href="radar/css/tokens.css?v=20261205">
+<link rel="stylesheet" href="radar/css/base.css?v=20261205">
+<link rel="stylesheet" href="radar/css/layout.css?v=20261205">
+<link rel="stylesheet" href="radar/css/watchlist.css?v=20261205">
+<link rel="stylesheet" href="radar/css/radar-card.css?v=20261205">
+<link rel="stylesheet" href="radar/css/modal.css?v=20261205">
+<!-- 兼容层必须最后加载：只补老 WebKit 缺的东西，不改现代浏览器的排版 -->
+<link rel="stylesheet" href="radar/css/compat-ios14.css?v=20261205">
 </head>
 <body>
 
@@ -42,6 +67,16 @@
     <symbol id="i-kline" viewBox="0 0 24 24"><rect x="4.8" y="4.8" width="1.8" height="3.2" rx=".9" fill="currentColor" stroke="none" opacity=".52"/><rect x="3.2" y="8" width="5" height="8" rx="1.8" fill="currentColor" stroke="none" opacity=".82"/><rect x="4.8" y="16" width="1.8" height="3.2" rx=".9" fill="currentColor" stroke="none" opacity=".52"/><rect x="11.1" y="3.2" width="1.8" height="2.6" rx=".9" fill="currentColor" stroke="none" opacity=".62"/><rect x="9.5" y="5.8" width="5" height="11.2" rx="1.8" fill="currentColor" stroke="none"/><rect x="11.1" y="17" width="1.8" height="3.8" rx=".9" fill="currentColor" stroke="none" opacity=".62"/><rect x="17.4" y="4.2" width="1.8" height="2.8" rx=".9" fill="currentColor" stroke="none" opacity=".48"/><rect x="15.8" y="7" width="5" height="8.6" rx="1.8" fill="currentColor" stroke="none" opacity=".66"/><rect x="17.4" y="15.6" width="1.8" height="3.4" rx=".9" fill="currentColor" stroke="none" opacity=".48"/></symbol>
     <symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></symbol>
     <symbol id="i-arrow-down" viewBox="0 0 16 16"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></symbol>
+    <!-- 识图：用户提供的相机图标（保持原始矢量轮廓） -->
+    <symbol id="i-scan-camera" viewBox="0 0 1024 1024">
+      <path fill="currentColor" d="M292.1472 280.4224l21.0944-68.3008a66.7648 66.7648 0 0 1 18.3296-29.3376 66.56 66.56 0 0 1 27.7504-15.7696 68.096 68.096 0 0 1 18.5856-2.56h268.1856a67.2256 67.2256 0 0 1 46.3872 18.3296 66.6624 66.6624 0 0 1 18.2784 29.3376l21.1456 68.3008h60.5184c58.7264 0 106.3424 47.616 106.3424 106.3936v386.7648c0 58.7264-47.616 106.3424-106.3424 106.3424H231.5776a106.3424 106.3424 0 0 1-106.3424-106.3424V386.816c0-58.7264 47.616-106.3936 106.3424-106.3936h60.5696z m21.4016 58.0608h-81.92a48.128 48.128 0 0 0-46.9504 36.5568 49.0496 49.0496 0 0 0-1.4336 11.776v386.7648a47.7696 47.7696 0 0 0 9.5232 28.8256 47.5648 47.5648 0 0 0 24.7808 17.408 44.2368 44.2368 0 0 0 11.6736 2.048l2.3552 0.0512h560.8448a52.5312 52.5312 0 0 0 11.776-1.4336 45.8752 45.8752 0 0 0 13.056-5.4272 50.7392 50.7392 0 0 0 12.544-10.752 47.0528 47.0528 0 0 0 8.9088-16.6912 48.4864 48.4864 0 0 0 2.048-14.0288V386.816a52.3776 52.3776 0 0 0-1.4336-11.776 50.0224 50.0224 0 0 0-9.5232-18.944 47.0016 47.0016 0 0 0-14.592-11.9296 51.9168 51.9168 0 0 0-13.312-4.7616 46.6944 46.6944 0 0 0-9.472-0.9216h-81.92a28.8256 28.8256 0 0 1-27.6992-20.48L655.36 229.2224a9.4208 9.4208 0 0 0-0.5632-1.3824l-0.2048-0.3584a8.6016 8.6016 0 0 0-1.5872-2.1504 19.2512 19.2512 0 0 0-0.256-0.256l-0.3072-0.256-0.3072-0.256-0.3072-0.256a7.2704 7.2704 0 0 0-1.28-0.8192l-0.3584-0.1536a10.5984 10.5984 0 0 0-3.328-0.8704 8.7552 8.7552 0 0 0-0.768 0H377.9072a8.704 8.704 0 0 0-2.6624 0.3584 8.96 8.96 0 0 0-3.072 1.536 9.728 9.728 0 0 0-3.4816 4.864l-27.4432 88.7808a32.5632 32.5632 0 0 1-3.4304 7.2704 29.696 29.696 0 0 1-14.1312 11.3664 30.3616 30.3616 0 0 1-10.1376 1.8432zM512 705.8944a145.0496 145.0496 0 1 1 0-290.0992 145.0496 145.0496 0 0 1 0 290.0992z m0-58.0096a91.4432 91.4432 0 0 0 21.1456-2.6112 87.3984 87.3984 0 0 0 60.8256-55.0912 85.2992 85.2992 0 0 0 5.0688-29.3376 91.392 91.392 0 0 0-2.6112-21.1456 87.3984 87.3984 0 0 0-55.0912-60.7744 87.9616 87.9616 0 0 0-46.2848-3.4304 87.7568 87.7568 0 0 0-44.544 23.808 84.3776 84.3776 0 0 0-15.2576 20.5312 86.784 86.784 0 0 0 9.472 96.256 85.504 85.504 0 0 0 30.1056 23.4496 83.9168 83.9168 0 0 0 24.4224 7.424 84.1216 84.1216 0 0 0 12.8 0.9216z"/>
+      <path fill="currentColor" d="M286.464 272.7424H231.5776c-62.976 0-114.0224 51.0976-114.0224 114.0736v386.7648c0 62.976 51.0464 114.0736 114.0224 114.0736h560.8448c62.976 0 114.0224-51.0976 114.0224-114.0736V386.816c0-62.976-51.0464-114.0736-114.0224-114.0736h-54.8864l-19.456-62.8736a72.8576 72.8576 0 0 0-10.5472-21.4016 67.584 67.584 0 0 0-7.68-9.216 81.6128 81.6128 0 0 0-11.4688-9.5232 77.6704 77.6704 0 0 0-21.6064-10.0864 75.1104 75.1104 0 0 0-20.6848-2.9184H377.9072a75.776 75.776 0 0 0-55.808 24.7296 74.9056 74.9056 0 0 0-16.1792 28.416l-19.456 62.8736z m-54.8864 15.36h66.2016l1.6896-5.376 21.0944-68.352a58.6752 58.6752 0 0 1 12.9024-22.5792 60.672 60.672 0 0 1 32.6144-18.5344 59.904 59.904 0 0 1 11.8272-1.1776h268.1856a59.8016 59.8016 0 0 1 55.7568 37.7856 58.5728 58.5728 0 0 1 1.5872 4.5056l22.784 73.728h66.2016c54.4768 0 98.6624 44.1856 98.6624 98.7136v386.7648a98.6624 98.6624 0 0 1-98.6624 98.7136H231.5776a98.6624 98.6624 0 0 1-98.6624-98.7136V386.816c0-54.528 44.1856-98.7136 98.6624-98.7136z m82.7904 42.6496a21.504 21.504 0 0 1-0.8192 0h-81.92a55.6032 55.6032 0 0 0-41.5232 18.432 55.808 55.808 0 0 0-14.5408 37.632v386.7648a55.6544 55.6544 0 0 0 18.432 41.472 56.9856 56.9856 0 0 0 26.6752 13.4656 64.512 64.512 0 0 0 10.9056 1.0752h560.8448a60.8256 60.8256 0 0 0 13.6192-1.6384 56.4224 56.4224 0 0 0 37.0176-30.4128 60.8256 60.8256 0 0 0 4.3008-13.0048 55.9104 55.9104 0 0 0 1.0752-10.9568V386.816a55.0912 55.0912 0 0 0-5.376-23.9616 56.32 56.32 0 0 0-42.3936-31.488 54.9888 54.9888 0 0 0-8.2432-0.5632h-81.92a21.2992 21.2992 0 0 1-20.3776-15.0528l-27.4432-88.7808a11.264 11.264 0 0 0-0.7168-1.8944l-0.3072-0.6144a15.6672 15.6672 0 0 0-3.1744-4.5056 17.8176 17.8176 0 0 0-1.024-0.9216l-0.512-0.4608a20.5824 20.5824 0 0 0-4.096-2.4576 16.9984 16.9984 0 0 0-6.7584-1.3824H377.9072a17.3056 17.3056 0 0 0-16.5888 12.288l-27.392 88.7296a25.856 25.856 0 0 1-2.56 5.3248 22.272 22.272 0 0 1-8.0896 7.3216 21.7088 21.7088 0 0 1-8.9088 2.3552z m-82.7904 15.36h81.92a36.0448 36.0448 0 0 0 21.8112-7.168 37.6832 37.6832 0 0 0 11.776-14.592 38.1952 38.1952 0 0 0 1.536-4.096l27.392-88.7808 0.0512-0.1024 0.0512-0.1024v-0.0512l0.0512-0.1024 0.0512-0.0512 0.0512-0.1024 0.1024-0.1024 0.0512-0.0512 0.1024-0.1536h0.0512l0.0512-0.0512v-0.0512l0.1536-0.0512V230.4h0.0512l0.1536-0.1024 0.1024-0.0512h0.0512l0.1024-0.0512h0.0512l0.1024-0.0512h0.0512l0.1024-0.0512h269.1072v0.0512h0.1536l0.0512 0.0512h0.1024V230.4h0.1024l0.1024 0.0512 0.0512 0.0512 0.0512 0.0512h0.0512l0.0512 0.1024 0.1024 0.0512 0.1024 0.1024v0.0512l0.1024 0.0512 0.0512 0.1024v0.0512l0.0512 0.0512 0.0512 0.0512v0.1024l0.1024 0.0512v0.1024a2.048 2.048 0 0 1 0.0512 0.1536l27.4432 88.7808a33.792 33.792 0 0 0 4.352 9.216 30.6688 30.6688 0 0 0 4.5568 5.632 38.3488 38.3488 0 0 0 11.9808 8.1408 35.4304 35.4304 0 0 0 14.1824 2.8672h81.92a39.936 39.936 0 0 1 22.5792 6.8096 41.8304 41.8304 0 0 1 13.312 14.6432 45.1584 45.1584 0 0 1 3.584 9.3184 43.4176 43.4176 0 0 1 1.1776 9.8816v386.7648a37.376 37.376 0 0 1-1.2288 9.8816 39.7312 39.7312 0 0 1-9.2672 17.408 39.7312 39.7312 0 0 1-16.4352 11.008 45.2608 45.2608 0 0 1-9.728 2.2016 50.8416 50.8416 0 0 1-3.9936 0.1536H231.5776a42.752 42.752 0 0 1-13.6704-2.3552 49.2032 49.2032 0 0 1-7.168-3.4304 47.2064 47.2064 0 0 1-6.4512-4.7104 43.4688 43.4688 0 0 1-8.5504-11.008 42.5984 42.5984 0 0 1-4.608-15.1552 41.5232 41.5232 0 0 1-0.2048-3.9936V386.816a40.0896 40.0896 0 0 1 7.9872-24.2176 41.2672 41.2672 0 0 1 20.8896-14.6944 39.5264 39.5264 0 0 1 11.776-1.7408z m127.6928 214.7328a152.7296 152.7296 0 1 0 305.4592 0 152.7296 152.7296 0 0 0-305.4592 0z m290.0992 0a137.3696 137.3696 0 1 1-274.7392 0 137.3696 137.3696 0 0 1 274.7392 0z m-142.0288 94.6176a93.3376 93.3376 0 0 0 36.5568-5.4272 90.3168 90.3168 0 0 0 20.736-10.4448 95.5392 95.5392 0 0 0 32.9728-38.2464 90.624 90.624 0 0 0 7.2704-22.016 96 96 0 0 0-1.024-41.472 101.4784 101.4784 0 0 0-6.2464-17.5104 92.416 92.416 0 0 0-18.6368-26.4704 89.7536 89.7536 0 0 0-18.2784-14.2336 97.024 97.024 0 0 0-30.208-11.6736 94.208 94.208 0 0 0-67.1744 11.6736 94.208 94.208 0 0 0-41.9328 53.76 93.696 93.696 0 0 0-2.2528 45.9264 92.0576 92.0576 0 0 0 9.3696 26.1632 92.7744 92.7744 0 0 0 19.9168 25.5488 98.2016 98.2016 0 0 0 23.0912 15.4112 93.2864 93.2864 0 0 0 35.84 9.0112z m8.5504-15.36a81.92 81.92 0 0 1-26.9312-3.328 81.6128 81.6128 0 0 1-24.2176-12.1856 79.36 79.36 0 1 1 51.2 15.5136z"/>
+    </symbol>
+    <!-- 列表排序：图标沿用用户提供的 funnel + 三条递减线（纯 fill，无描边），视觉重量与「+」一致 -->
+    <symbol id="i-sort" viewBox="0 0 1024 1024">
+      <path fill="currentColor" d="M814.6 110a79.2 79.2 0 0 0-72.2-46H240a80 80 0 0 0-62.1 130L360 417.9a15.6 15.6 0 0 1 3.6 10V800a80 80 0 0 0 28.8 61.4l96 80A80 80 0 0 0 539 960a81.5 81.5 0 0 0 34.2-7.7 79.2 79.2 0 0 0 46-72.3V428a16.2 16.2 0 0 1 3.6-10l181.7-223.6A79.4 79.4 0 0 0 814.6 110z m-60 44.4L573.1 377.5a80.9 80.9 0 0 0-17.9 50V880a16 16 0 0 1-26.2 12.2l-96-80a15.7 15.7 0 0 1-5.8-12.2V428a80 80 0 0 0-17.9-50L227.7 154a15.4 15.4 0 0 1-2.1-16.9A15.6 15.6 0 0 1 240 128h502.4a16 16 0 0 1 12.4 26z"/>
+      <path fill="currentColor" d="M672 475a32 32 0 0 0 32 32h128a32 32 0 1 0 0-64H704a32 32 0 0 0-32 32zM832 571H704a32 32 0 0 0 0 64h128a32 32 0 1 0 0-64zM832 699H704a32 32 0 0 0 0 64h128a32 32 0 1 0 0-64z"/>
+    </symbol>
   </defs>
 </svg>
 
@@ -130,6 +165,15 @@
         <b class="m-ov-v num val-flat" data-role="val">-</b>
         <span class="m-ov-sub num" data-role="sub">-</span>
       </div>
+      <!-- 竞价战绩（文档 §9）：按主信号分组统计竞价价 → 10:00 的溢价，用于人工校准阈值 -->
+      <div class="m-ov-card m-ov-wide" id="ovAucCard">
+        <div class="m-ov-head">
+          <span class="m-ov-k">竞价战绩 · 竞价价 → 10:00</span>
+          <span class="m-ov-tag" id="ovAucCount">0 条</span>
+        </div>
+        <div class="m-auc-table" id="ovAucTable" role="table" aria-label="竞价战绩统计"></div>
+        <p class="m-auc-note">口径：T+0 溢价，不含手续费与滑点，只统计自选池，<b>不是回测</b>。n&lt;10 只显示条数。</p>
+      </div>
     </div>
   </section>
 
@@ -165,6 +209,25 @@
     </div>
   </nav>
   <div class="m-fab-slot">
+    <!-- 排序菜单遮罩：拦截一切穿透点击，盖住底层股票卡片 -->
+    <div class="m-sort-backdrop" id="sortBackdrop" hidden></div>
+    <button class="m-fab-add m-liquid-glass m-sort-fab" id="fabSortBtn" type="button" aria-label="股票列表排序" aria-haspopup="menu" aria-expanded="false" title="股票列表排序">
+      <svg class="ic sort-ic" aria-hidden="true"><use href="#i-sort"/></svg>
+    </button>
+    <div class="m-sort-menu" id="sortMenu" role="menu" aria-label="排序方式" hidden>
+      <button class="sort-menu-item" type="button" role="menuitemradio" data-sort="pct" aria-checked="false">
+        <span class="sort-menu-label">涨跌幅</span><span class="sort-menu-hint" data-sort-hint="pct">涨最多在前</span>
+      </button>
+      <button class="sort-menu-item" type="button" role="menuitemradio" data-sort="flow" aria-checked="false">
+        <span class="sort-menu-label">主力资金</span><span class="sort-menu-hint" data-sort-hint="flow">流入最多在前</span>
+      </button>
+      <button class="sort-menu-item" type="button" role="menuitemradio" data-sort="turnover" aria-checked="false">
+        <span class="sort-menu-label">换手率</span><span class="sort-menu-hint" data-sort-hint="turnover">换手最高在前</span>
+      </button>
+      <button class="sort-menu-item" type="button" role="menuitemradio" data-sort="none" aria-checked="true">
+        <span class="sort-menu-label">无</span><span class="sort-menu-hint">添加顺序</span>
+      </button>
+    </div>
     <button class="m-fab-add m-liquid-glass" id="fabAddBtn" type="button" aria-label="搜索添加股票或 ETF">
       <svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>
     </button>
@@ -182,6 +245,74 @@
     <div class="wl-search">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <input class="field" id="addStockInput" type="text" placeholder="输入代码或名称搜索添加，回车加入" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="添加股票或 ETF" aria-autocomplete="list" aria-controls="searchSuggest">
+      <button class="wl-scan-btn" id="scanBtn" type="button" aria-label="从截图识别股票代码" title="从截图识别股票代码">
+        <svg class="ic" aria-hidden="true"><use href="#i-scan-camera"/></svg>
+      </button>
+      <!-- 透明 input 直接盖在相机图标上：iOS 只认用户直接点 input 的手势激活 -->
+      <input type="file" id="scanFile" class="wl-scan-file" accept="image/*" aria-label="从截图识别股票代码">
+    </div>
+  </div>
+</div>
+
+<!-- ========== 分时副图管理弹层（与 K 线副图管理能力一致） ========== -->
+<div class="sub-sheet-backdrop" id="subSheetBackdrop" hidden>
+  <div class="sub-sheet" id="subSheet" role="dialog" aria-modal="true" aria-label="分时副图管理">
+    <div class="sub-sheet-head">
+      <div>
+        <div class="sub-sheet-title">副图管理</div>
+        <div class="sub-sheet-count" id="subSheetCount">已选 5 / 10</div>
+      </div>
+      <div class="sub-sheet-actions">
+        <button class="btn btn-gray" id="subSheetReset" type="button">默认</button>
+        <button class="btn btn-filled" id="subSheetDone" type="button">完成</button>
+      </div>
+    </div>
+    <div class="sub-sheet-body scroll-y scroll-hidden">
+      <div class="sub-sheet-section">展示顺序（最少 1 个，最多 10 个 · 可排序）</div>
+      <div class="sub-sheet-list" id="subSheetActive"></div>
+      <div class="sub-sheet-section sub-sheet-section-more">更多副图指标（点击添加）</div>
+      <div class="sub-sheet-list" id="subSheetAll"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 竞价体检详情：点卡片上的竞价胶囊弹出（文档 §8 的 7 段） ========== -->
+<div class="auc-sheet-backdrop" id="aucSheetBackdrop" hidden>
+  <div class="auc-sheet" id="aucSheet" role="dialog" aria-modal="true" aria-label="竞价体检">
+    <div class="auc-sheet-head">
+      <div class="auc-sheet-id">
+        <div class="auc-sheet-title" id="aucSheetTitle">—</div>
+        <div class="auc-sheet-sub" id="aucSheetSub">—</div>
+      </div>
+      <div class="auc-sheet-hero">
+        <b class="auc-sheet-score num is-mid" id="aucSheetScore">—</b>
+        <span class="auc-sheet-band is-mid" id="aucSheetBand"></span>
+      </div>
+      <button class="icon-btn" id="aucSheetClose" type="button" aria-label="关闭">
+        <svg class="ic" aria-hidden="true"><use href="#i-xmark"/></svg>
+      </button>
+    </div>
+    <div class="auc-sheet-body scroll-y scroll-hidden" id="aucSheetBody"></div>
+  </div>
+</div>
+
+<!-- ========== 截图识别结果：勾选后批量加入当前分组 ========== -->
+<div class="scan-sheet-backdrop" id="scanSheetBackdrop" hidden>
+  <div class="scan-sheet" id="scanSheet" role="dialog" aria-modal="true" aria-label="截图识别结果">
+    <div class="scan-sheet-head">
+      <div>
+        <div class="scan-sheet-title">识别结果</div>
+        <div class="scan-sheet-sub" id="scanSheetSub">正在读取截图…</div>
+      </div>
+      <button class="icon-btn" id="scanCloseBtn" type="button" aria-label="关闭">
+        <svg class="ic" aria-hidden="true"><use href="#i-xmark"/></svg>
+      </button>
+    </div>
+    <div class="scan-sheet-body scroll-y scroll-hidden" id="scanList"></div>
+    <div class="scan-status" id="scanStatus" hidden></div>
+    <div class="scan-sheet-actions">
+      <button class="btn btn-gray" id="scanRetryBtn" type="button">重选图片</button>
+      <button class="btn btn-filled" id="scanConfirmBtn" type="button" disabled>识别中…</button>
     </div>
   </div>
 </div>
@@ -207,6 +338,7 @@
       </div>
       <div class="m-chart-right">
         <button class="m-view-pill" id="btnMin1Toggle" type="button" aria-pressed="false" title="切换分时图 / 1分钟K线图">1分</button>
+        <button class="m-view-pill" id="btnSubEdit" type="button" aria-haspopup="dialog" aria-expanded="false" title="管理副图显示与排序">副图</button>
         <button class="m-intent-pill m-flow-only act-neutral" id="mainActionBadge" type="button" hidden aria-label="主力意图判断">
           <span id="mainActionText">-</span>
         </button>
@@ -292,6 +424,9 @@
 <script src="radar/js/data/eastmoney-api.js"></script>
 <script src="radar/js/data/macro-quotes.js"></script>
 
+<script src="radar/js/model/auction-config.js"></script>
+<script src="radar/js/data/auction-data.js"></script>
+<script src="radar/js/model/auction-log.js"></script>
 <script src="radar/js/model/auction-model.js"></script>
 <script src="radar/js/model/dark-model.js"></script>
 <script src="radar/js/model/main-force.js"></script>
@@ -310,9 +445,13 @@
 <script src="radar/js/ui/scroll-fade.js"></script>
 <script src="radar/js/ui/topbar.js"></script>
 <script src="radar/js/ui/watchlist.js"></script>
+<script src="radar/js/ui/scan-stock.js"></script>
+<script src="radar/js/ui/sort.js"></script>
 <script src="radar/js/ui/watchlist-groups.js"></script>
 <script src="radar/js/ui/hold-pnl.js"></script>
 <script src="radar/js/ui/overview.js"></script>
+<script src="radar/js/ui/auction-sheet.js"></script>
+<script src="radar/js/ui/sub-charts.js"></script>
 <script src="radar/js/ui/radar-panel.js"></script>
 <script src="radar/js/ui/pixel-arena.js"></script>
 

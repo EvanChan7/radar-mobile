@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>竞价字段实测 · 3.5</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 16px 40px;
+    background: var(--bg); color: var(--label-1);
+    font: 14px/20px -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 { font-size: 20px; line-height: 26px; margin: 0 0 4px; font-weight: 600; }
+  .sub { color: var(--label-2); font-size: 13px; margin: 0 0 16px; }
+  .card {
+    background: var(--surface); border-radius: 20px; padding: 14px 16px; margin-bottom: 12px;
+  }
+  .card h2 { font-size: 13px; line-height: 18px; color: var(--label-2); margin: 0 0 10px; font-weight: 500; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=text] {
+    flex: 1 1 96px; min-width: 0; height: 36px; padding: 0 12px;
+    border: 0; border-radius: 12px; background: var(--surface-2); color: var(--label-1);
+    font: 15px/20px "SF Mono", ui-monospace, Menlo, monospace;
+  }
+  button {
+    height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-pill, 999px);
+    background: var(--surface-2); color: var(--label-1); font-size: 14px; font-weight: 500;
+    transition: transform .12s ease, background .12s ease;
+  }
+  button:active { transform: scale(.96); }
+  button.primary { background: var(--blue, #0A84FF); color: #fff; }
+  button:disabled { opacity: .4; }
+  .clock { font: 600 22px/26px "SF Mono", ui-monospace, Menlo, monospace; }
+  .slot { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--label-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--label-3); flex: none; }
+  .slot.done .dot { background: var(--green, #30D158); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 17px; }
+  th, td { text-align: right; padding: 3px 4px; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; color: var(--label-2); }
+  th { color: var(--label-3); font-weight: 500; }
+  .num { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  pre {
+    margin: 8px 0 0; padding: 10px; border-radius: 12px; background: var(--surface-2);
+    font: 11px/16px "SF Mono", ui-monospace, Menlo, monospace; color: var(--label-2);
+    white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto;
+  }
+  .q { margin: 0 0 10px; }
+  .q b { display: block; font-weight: 600; margin-bottom: 2px; }
+  .q span { color: var(--label-2); font-size: 13px; }
+  .verdict { display: flex; gap: 8px; margin-top: 8px; }
+  .verdict label {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; border-radius: 12px; background: var(--surface-2); font-size: 13px;
+  }
+  .verdict input { accent-color: var(--blue, #0A84FF); }
+  .hint { color: var(--label-3); font-size: 12px; line-height: 17px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<h1>竞价字段实测（文档 3.5）</h1>
+<p class="sub">在 9:16 / 9:21 / 9:24 / 9:25:10 各抓一次腾讯原始串，核对 (a)~(e)。开工前做一次即可，结论会写进 <code>em_radar_auction_probe_v1</code>，主页面自动读取。</p>
+
+<div class="card">
+  <h2>跟踪标的（建议 2 只普通 + 1 只涨停竞价）</h2>
+  <div class="row">
+    <input type="text" id="c1" value="600000" inputmode="numeric" maxlength="6" aria-label="代码 1">
+    <input type="text" id="c2" value="000001" inputmode="numeric" maxlength="6" aria-label="代码 2">
+    <input type="text" id="c3" value="300750" inputmode="numeric" maxlength="6" aria-label="代码 3">
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="btnNow">立即抓一次</button>
+    <button id="btnAuto">开始自动抓</button>
+    <button id="btnExport">导出 JSON</button>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:space-between">
+    <span class="clock num" id="clock">--:--:--</span>
+    <span class="slot" id="slotList"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>要核对的五件事</h2>
+  <p class="q"><b>(a) 竞价期 price 是不是虚拟匹配价</b><span>看 9:16 / 9:21 / 9:24 三次「现价」是否随时间变化、且不等于昨收。</span></p>
+  <p class="q"><b>(b) volume / amount 的单位</b><span>核对「成交量(手)」与「价/量/额」串里的量是否一致；成交额(万)×10000 是否等于串里的元。</span></p>
+  <p class="q"><b>(c) 竞价期五档的含义</b><span>是「未匹配委托」还是普通挂单；涨停竞价的票卖一量是否为 0。<b>这一条决定 E5 / X1 / V6 开不开。</b></span></p>
+  <p class="q"><b>(d) 量比在竞价期是否有值</b><span>本模型不依赖它（用自算 AVR / QB），只是确认。</span></p>
+  <p class="q"><b>(e) timeTag 相对本地时钟的滞后</b><span>差值超过 20 秒的快照会被模型丢弃。</span></p>
+</div>
+
+<div id="shots"></div>
+
+<div class="card">
+  <h2>结论（写进主页面）</h2>
+  <div class="verdict">
+    <label><input type="radio" name="book" value="1" checked> (c) 成立 → 开 E5 / X1 / V6</label>
+    <label><input type="radio" name="book" value="0"> (c) 不成立 → 关掉</label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="btnSave">保存结论</button>
+    <span class="hint" id="saved" style="margin:0"></span>
+  </div>
+  <p class="hint">保存后主页面 <code>Radar.AuctionCfg.E5.enabled</code> 会被同步（同一 localStorage 键）。仍需在主页面控制台执行一次 <code>Radar.AuctionData.probeSet({bookValid:false})</code> 才会立即生效，或直接刷新页面。</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'em_radar_auction_probe_v1';
+  var SLOTS = [
+    { k: '91600', label: '9:16' },
+    { k: '92100', label: '9:21' },
+    { k: '92400', label: '9:24' },
+    { k: '92510', label: '9:25:10' }
+  ];
+  var shots = {};
+  var auto = false, taken = {}, lastKey = '';
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function nowParts() {
+    var d = new Date();
+    return { hms: pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()), d: d };
+  }
+  function codes() {
+    return ['c1', 'c2', 'c3'].map(function (id) { return ($(' + id).value || '').replace(/\D/g, ''); })
+      .filter(function (c) { return c.length === 6; });
+  }
+  function symOf(code) {
+    var h = code.charAt(0);
+    return ((h === '6' || h === '5') ? 'sh' : (h === '4' || h === '8' || code.indexOf('92') === 0) ? 'bj' : 'sz') + code;
+  }
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+
+  function parse(sym, body) {
+    var f = String(body || '').split('~');
+    var tag = String(f[30] || '');
+    var p35 = String(f[35] || '').split('/');
+    return {
+      sym: sym, name: f[1], code: f[2],
+      px: num(f[3]), pc: num(f[4]), open: num(f[5]),
+      vol: num(f[6]), outer: num(f[7]), inner: num(f[8]),
+      bid: [0, 1, 2, 3, 4].map(function (i) { return { p: num(f[9 + i * 2]), v: num(f[10 + i * 2]) }; }),
+      ask: [0, 1, 2, 3, 4].map(function (i) { return { p: num(f[19 + i * 2]), v: num(f[20 + i * 2]) }; }),
+      timeTag: tag,
+      vol36: num(f[36]), amtWan: num(f[37]),
+      p35: p35, amtYuan: p35.length >= 3 ? num(p35[2]) : 0,
+      limitUp: num(f[47]), limitDown: num(f[48]), volRatio: num(f[49]), vwap: num(f[51]),
+      raw: 'v_' + sym + '="' + body + '"'
+    };
+  }
+
+  function fetchTx(syms) {
+    var url = 'https://qt.gtimg.cn/q=' + syms.join(',') + '&_=' + Date.now();
+    return fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.arrayBuffer(); })
+      .then(function (buf) {
+        var txt;
+        try { txt = new TextDecoder('gbk').decode(buf); } catch (e) { txt = new TextDecoder('utf-8').decode(buf); }
+        var out = {};
+        txt.split('\n').forEach(function (line) {
+          var i = line.indexOf('="');
+          if (i < 0) return;
+          var sym = line.slice(0, i).replace(/^v_/, '').trim();
+          out[sym] = parse(sym, line.slice(i + 2).replace(/";?\s*$/, ''));
+        });
+        return out;
+      });
+  }
+
+  function grab(slotKey) {
+    var cs = codes();
+    if (!cs.length) return Promise.resolve();
+    var syms = cs.map(symOf);
+    var t0 = nowParts();
+    return fetchTx(syms).then(function (map) {
+      var rec = { t: Date.now(), localHms: t0.hms, items: {} };
+      Object.keys(map).forEach(function (s) {
+        var o = map[s];
+        var lag = 0;
+        if (/^\d{14}$/.test(o.timeTag)) {
+          var tag = o.timeTag.slice(8, 14);
+          lag = (num(t0.hms.slice(0, 2)) * 3600 + num(t0.hms.slice(2, 4)) * 60 + num(t0.hms.slice(4, 6)))
+            - (num(tag.slice(0, 2)) * 3600 + num(tag.slice(2, 4)) * 60 + num(tag.slice(4, 6)));
+        }
+        o.lagSec = lag;
+        rec.items[s] = o;
+      });
+      shots[slotKey] = rec;
+      persist();
+      render();
+    }).catch(function (e) { console.warn('grab fail', e); });
+  }
+
+  function persist() {
+    var store = { day: new Date().toISOString().slice(0, 10), shots: {} };
+    Object.keys(shots).forEach(function (k) { store.shots[k] = shots[k]; });
+    try {
+      var old = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+      store.verdict = old.verdict;
+      localStorage.setItem(KEY, JSON.stringify(store));
+    } catch (e) {}
+  }
+
+  function render() {
+    var box = $('shots');
+    var html = '';
+    SLOTS.forEach(function (s) {
+      var rec = shots[s.k];
+      var el = $('slot_' + s.k);
+      if (el) el.className = 'slot' + (rec ? ' done' : '');
+      if (!rec) return;
+      html += '<div class="card"><h2>' + s.label + ' · 本地 ' + rec.localHms + '</h2>';
+      Object.keys(rec.items).forEach(function (sym) {
+        var o = rec.items[sym];
+        html += '<table><thead><tr><th>' + o.name + ' ' + sym + '</th><th>值</th><th>口径</th></tr></thead><tbody>';
+        html += row('现价 f3', o.px, '(a) 竞价期应为虚拟匹配价');
+        html += row('昨收 f4', o.pc, '');
+        html += row('今开 f5', o.open, '竞价期通常为 0 或昨收');
+        html += row('成交量 f6', o.vol, '(b) 单位：手');
+        html += row('成交量 f36', o.vol36, '(b) 应与 f6 相同');
+        html += row('成交额 f37', o.amtWan, '(b) 单位：万');
+        html += row('成交额 f35', o.amtYuan, '(b) 单位：元 = f37×10000');
+        html += row('涨停价 f47', o.limitUp, '交易所口径');
+        html += row('跌停价 f48', o.limitDown, '');
+        html += row('量比 f49', o.volRatio, '(d) 竞价期是否有值');
+        html += row('均价 f51', o.vwap, '');
+        html += row('外盘 f7', o.outer, '主动买（手）');
+        html += row('内盘 f8', o.inner, '主动卖（手）');
+        html += row('timeTag', o.timeTag, '(e) 滞后 ' + o.lagSec + ' 秒');
+        html += '</tbody></table>';
+        html += '<table style="margin-top:6px"><thead><tr><th>档</th><th>买价</th><th>买量</th><th>卖价</th><th>卖量</th></tr></thead><tbody>';
+        for (var i = 0; i < 5; i++) {
+          html += '<tr><td>' + (i + 1) + '</td><td class="num">' + o.bid[i].p + '</td><td class="num">' + o.bid[i].v +
+            '</td><td class="num">' + o.ask[i].p + '</td><td class="num">' + o.ask[i].v + '</td></tr>';
+        }
+        html += '</tbody></table>';
+        html += '<pre>' + o.raw.replace(/</g, '&lt;') + '</pre>';
+      });
+      html += '</div>';
+    });
+    box.innerHTML = html;
+  }
+  function row(k, v, note) {
+    return '<tr><td>' + k + '</td><td class="num">' + v + '</td><td style="text-align:left;color:var(--label-3)">' + note + '</td></tr>';
+  }
+
+  function tick() {
+    var p = nowParts();
+    $('clock').textContent = p.hms.slice(0, 2) + ':' + p.hms.slice(2, 4) + ':' + p.hms.slice(4, 6);
+    if (!auto) return;
+    var cur = +p.hms;
+    SLOTS.forEach(function (s) {
+      var k = +s.k;
+      if (!taken[s.k] && cur >= k && cur <= k + 1200) { taken[s.k] = 1; grab(s.k); }
+    });
+  }
+
+  $('slotList').innerHTML = SLOTS.map(function (s) {
+    return '<span class="slot" id="slot_' + s.k + '"><i class="dot"></i>' + s.label + '</span>';
+  }).join(' ');
+
+  $('btnNow').onclick = function () { grab('manual_' + Date.now()); };
+  $('btnAuto').onclick = function () {
+    auto = !auto; taken = {};
+    this.textContent = auto ? '停止自动抓' : '开始自动抓';
+  };
+  $('btnExport').onclick = function () {
+    var blob = new Blob([JSON.stringify(shots, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'auction-probe.json';
+    a.click();
+  };
+  $('btnSave').onclick = function () {
+    var v = document.querySelector('input[name=book]:checked').value;
+    var store = {};
+    try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    store.verdict = { bookValid: v === '1', at: Date.now() };
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+    $('saved').textContent = '已保存：' + (v === '1' ? 'E5 开启' : 'E5 关闭') + '（刷新主页面生效）';
+  };
+
+  /* 恢复当天已抓的存档 */
+  try {
+    var old = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (old && old.shots) { shots = old.shots; render(); }
+    if (old && old.verdict) {
+      var r = document.querySelector('input[name=book][value="' + (old.verdict.bookValid ? '1' : '0') + '"]');
+      if (r) r.checked = true;
+    }
+  } catch (e) {}
+
+  setInterval(tick, 500);
+  tick();
+})();
+</script>
+</body>
+</html>

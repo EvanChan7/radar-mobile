@@ -443,6 +443,7 @@ function build(raw){
   st.zy=typeof calcZhiyan==='function'?calcZhiyan(K):null;
   st.cy=typeof calcChangying==='function'?calcChangying(K):null;
   st.yn=typeof calcYueniuSubs==='function'?calcYueniuSubs(K):null;
+  st.momentum2=typeof calcMomentum2==='function'?calcMomentum2(K):null;
   st.jcdy=typeof calcJcdySubs==='function'?calcJcdySubs(K,st.indexMap):null;
   st.jcdyNetBuy=typeof calcJcdyNetBuy==='function'?calcJcdyNetBuy(K,st.flowMap,st.darkMap):null;
   st.jcdyCumNetBuy=typeof calcCumNetBuy==='function'?calcCumNetBuy(K,st.flowMap,st.darkMap):null;

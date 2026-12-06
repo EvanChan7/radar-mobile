@@ -29,16 +29,19 @@
 
 .pnl-pill {
   flex-shrink: 0;
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 48px; padding: 0 12px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; gap: 3px;
+  /* 尺寸是按 390pt（iPhone 12）量出来的：四枚胶囊 12/11px 字、左右 8px 内距，
+     总宽 381，正好落在 382 的可视宽度里 —— 不再出现「韩国 -5.0」被右边缘切一半。
+     数字位数变多（如 +1,234.56亿）时仍会横向滚动，这是这一行的兜底。 */
+  height: 44px; padding: 0 8px; border-radius: var(--r-pill);
   background: rgba(68, 68, 74, .52);
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
-  font-size: 13px; white-space: nowrap;
+  font-size: 12px; white-space: nowrap;
 }
 .pnl-pill[hidden] { display: none; }
-.pnl-k { color: var(--label-2); font-weight: 500; }
-.pnl-v { font-family: "MiSans Num Text", var(--font); font-weight: 400; }
+.pnl-k { font-size: 11px; color: var(--label-2); font-weight: 500; }
+.pnl-v { font-family: "MiSans Num Text", var(--font); font-size: 12px; font-weight: 400; }
 .pnl-sep { color: var(--label-3); margin: 0 1px; font-weight: 400; }
 .val-shrink { color: var(--amber); }
 
@@ -59,8 +62,11 @@
 
 /* —— K 线标签页：全屏铺满内嵌同级 chip_lab_mobile_web（用透明度+可见性切换，保持 iframe 动效同步不卡顿） —— */
 .m-kline-pane {
+  /* 不用 inset 简写：Safari 14.0（iOS 14.0–14.4）不认，position:fixed 会退化成
+     shrink-to-fit 的小方块 —— 整页 K 线只剩左上角一小块，这就是 14.2 上的崩坏点之一。
+     四个方向分开写，所有浏览器一致。 */
   position: fixed;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -130,6 +136,29 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* —— 竞价战绩卡（跨两列）—— */
+.m-ov-wide { grid-column: 1 / -1; }
+.m-ov-wide .m-ov-head { margin-bottom: 12px; }
+.m-auc-table { display: flex; flex-direction: column; gap: 4px; }
+.m-auc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 44px minmax(0, 1fr) 52px 64px;
+  align-items: center; gap: 8px;
+  min-height: 28px;
+  font-size: 13px; line-height: 18px;
+  color: var(--label-1);
+}
+.m-auc-row > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.m-auc-row > span:first-child { text-align: left; }
+.m-auc-head { font-size: 11px; color: var(--label-3); min-height: 20px; }
+.m-auc-sig { font-weight: 500; }
+.m-auc-warn { font-style: normal; color: var(--orange, #ff9f0a); margin-left: 4px; }
+.m-auc-empty { font-size: 13px; line-height: 18px; color: var(--label-3); padding: 8px 0 4px; }
+.m-auc-note {
+  margin: 10px 0 0; font-size: 11px; line-height: 16px; color: var(--label-3);
+}
+.m-auc-note b { font-weight: 600; color: var(--label-2); }
+
 /* —— 极简磨砂玻璃态（无描边、无内高光、无投影） —— */
 .m-liquid-glass {
   position: relative;
@@ -195,7 +224,7 @@
   pointer-events: none;
 }
 .m-fab-add {
-  position: absolute; inset: 0;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0;
   color: #FFFFFF;
   display: inline-flex; align-items: center; justify-content: center;
@@ -209,6 +238,59 @@
   pointer-events: none;
 }
 .m-fab-add .ic { width: 22px; height: 22px; stroke-width: 2.3; }
+
+/* —— 「+」上方的列表排序按钮：尺寸/背景与「+」及 K 线收藏一致，图标纯 fill 视觉更轻 —— */
+.m-sort-fab {
+  top: auto; bottom: calc(100% + 10px);
+  width: 52px; height: 52px;
+  color: #FFFFFF;
+}
+.m-sort-fab .sort-ic {
+  width: 20px; height: 20px;
+  fill: currentColor; stroke: none;
+}
+.m-sort-fab { z-index: calc(var(--z-bar) + 2); }
+.m-sort-fab:hover { background: rgba(84, 84, 88, .68); }
+.m-sort-fab.is-active { background: var(--blue-fill); color: var(--blue); }
+.m-sort-fab.is-active:hover { background: var(--blue-fill-hover); }
+.m-sort-fab:active { transform: scale(.94); }
+/* 全屏遮罩：盖住底层卡片，点击即关闭菜单，杜绝穿透 */
+.m-sort-backdrop {
+  position: fixed; inset: 0;
+  z-index: calc(var(--z-bar) + 1);
+  background: rgba(0, 0, 0, .28);
+  pointer-events: auto;
+  animation: sort-scrim-in 180ms var(--ease);
+}
+.m-sort-backdrop[hidden] { display: none; }
+@keyframes sort-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+.m-sort-menu {
+  position: absolute; right: 0; bottom: calc(100% + 70px);
+  z-index: calc(var(--z-bar) + 2);
+  pointer-events: auto;
+  display: flex; flex-direction: column; gap: var(--sp-1);
+  width: 154px; padding: var(--sp-2);
+  border-radius: var(--r-ctl); background: var(--surface-2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .4);
+  animation: sort-menu-in 180ms var(--ease);
+}
+.m-sort-menu[hidden] { display: none; }
+@keyframes sort-menu-in {
+  from { opacity: 0; transform: translateY(6px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+.sort-menu-item {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-height: 44px; padding: 6px 12px; border-radius: var(--r-sm);
+  color: var(--label); text-align: left;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.sort-menu-item:hover { background: var(--surface-3); }
+.sort-menu-item:active { transform: scale(.98); }
+.sort-menu-item[aria-checked="true"] { background: var(--blue-fill); color: var(--blue); }
+.sort-menu-label { font-size: var(--fs-footnote); font-weight: 600; line-height: 16px; }
+.sort-menu-hint { font-size: var(--fs-caption); font-weight: 400; line-height: 14px; color: var(--label-2); }
+.sort-menu-item[aria-checked="true"] .sort-menu-hint { color: var(--blue); }
 
 /* —— 位于 TabBar 后方的通栏像素舞台（覆盖左右留白、缝隙与屏底） —— */
 .m-stage-canvas {

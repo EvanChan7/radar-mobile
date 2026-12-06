@@ -1,0 +1,98 @@
+/* ============================================================
+   03-compat.css · iOS 14.0 ~ 14.4（Safari 14.0）兜底
+   ------------------------------------------------------------
+   同 radar/css/compat-ios14.css：14.0 没有 flex gap，只有 grid gap。
+   本页 <head> 内联脚本量一次 flex+gap 是否生效，不生效才加 no-flex-gap。
+   改间距先改 01/02，然后重跑：
+       python3 radar/tools/gen-flex-gap-fallback.py
+   ============================================================ */
+:where(.no-flex-gap) #app > * + * { margin-top: 4px; }
+:where(.no-flex-gap) #top > * { margin-right: 8px; margin-bottom: 8px; }
+:where(.no-flex-gap) #dd div > * + * { margin-left: 10px; }
+:where(.no-flex-gap) #dd .ddCode > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .group > * + * { margin-left: 5px; }
+:where(.no-flex-gap) #chartHead > * { margin-right: 14px; margin-bottom: 4px; }
+:where(.no-flex-gap) #side > * + * { margin-top: 4px; }
+:where(.no-flex-gap) .cardHead > * + * { margin-left: 8px; }
+:where(.no-flex-gap) #statusRow > * { margin-right: 7px; margin-bottom: 7px; }
+:where(.no-flex-gap) .tag > * + * { margin-left: 5px; }
+:where(.no-flex-gap) .scoreList > * + * { margin-top: 9px; }
+:where(.no-flex-gap) .evName > * + * { margin-left: 7px; }
+:where(.no-flex-gap) .bucketRow > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .bucketRow>span > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .indicatorHero > * + * { margin-left: 10px; }
+:where(.no-flex-gap) .indicatorTags > * { margin-right: 6px; margin-bottom: 6px; }
+:where(.no-flex-gap) .indicatorTag > * + * { margin-left: 5px; }
+:where(.no-flex-gap) .sigTop > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .sigChips > * { margin-right: 6px; margin-bottom: 6px; }
+:where(.no-flex-gap) .planHead > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .paneList > * + * { margin-top: 1px; }
+:where(.no-flex-gap) .sigLast > * { margin-right: 6px; margin-bottom: 6px; }
+:where(.no-flex-gap) #detail > * + * { margin-top: 4px; }
+@media(max-width:600px) { :where(.no-flex-gap) #top > * { margin-right: 6px; margin-bottom: 6px; } }
+@media(max-width:600px) { :where(.no-flex-gap) .group > * + * { margin-left: 3px; } }
+@media(max-width:600px) { :where(.no-flex-gap) #chartHead > * { margin-right: 8px; margin-bottom: 8px; } }
+:where(.no-flex-gap) .srcPanel .srcRow > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .srcPanel label > * + * { margin-left: 7px; }
+:where(.no-flex-gap) .glLabel > * + * { margin-left: 7px; }
+:where(.no-flex-gap) #favDock > * + * { margin-top: 8px; }
+:where(.no-flex-gap) .favList > * + * { margin-top: 1px; }
+:where(.no-flex-gap) .favRow > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .scoreReadout > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .scoreReadout>div > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .scoreMeter > * + * { margin-left: 2px; }
+:where(.no-flex-gap) .scoreAxis,.scoreVotes > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .paneList > * + * { margin-top: 2px; }
+:where(.no-flex-gap) .paneMeta > * { margin-right: 8px; margin-bottom: 8px; }
+:where(.no-flex-gap) .guideScaleTrack > * + * { margin-left: 2px; }
+:where(.no-flex-gap) .subEditorActions > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .subList > * + * { margin-top: 4px; }
+:where(.no-flex-gap) .subItem > * + * { margin-left: 8px; }
+@media(min-width:1101px) { :where(.no-flex-gap) #chartHead > * { margin-right: 15px; margin-bottom: 5px; } }
+:where(.no-flex-gap) .guideKdjAxis > * + * { margin-left: 5px; }
+:where(.no-flex-gap) .guideKdjKeys > * + * { margin-top: 8px; }
+:where(.no-flex-gap) .guideKdjKeys>div > * + * { margin-top: 3px; }
+:where(.no-flex-gap) .scHead > * + * { margin-left: 7px; }
+:where(.no-flex-gap) .scInput > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .scActions > * + * { margin-top: 4px; }
+:where(.no-flex-gap) .scQuick > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .scParseBar > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .scChips > * { margin-right: 5px; margin-bottom: 5px; }
+:where(.no-flex-gap) .scChip > * + * { margin-left: 3px; }
+:where(.no-flex-gap) .scSum > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .scSum .took > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .scEmpty > * + * { margin-top: 9px; }
+:where(.no-flex-gap) .scEmpty .scPresets > * { margin-right: 5px; margin-bottom: 5px; }
+:where(.no-flex-gap) .scMenuTop > * + * { margin-top: 6px; }
+:where(.no-flex-gap) .scMenuTabs > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .scMenuBody div.mi > * + * { margin-left: 5px; }
+:where(.no-flex-gap) .scWinMenu > * + * { margin-top: 2px; }
+:where(.no-flex-gap) #app > * + * { margin-left: 4px; }
+:where(.no-flex-gap) #workspace > * + * { margin-top: 4px; }
+:where(.no-flex-gap) #chartHead > * + * { margin-top: 6px; }
+:where(.no-flex-gap) #chartHead .chRow > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .mSelectBtn > * + * { margin-left: 7px; }
+:where(.no-flex-gap) .mSelectMenu > * + * { margin-top: 2px; }
+:where(.no-flex-gap) .chip-toggle > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .heroTop > * + * { margin-left: 10px; }
+:where(.no-flex-gap) .hpTop > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .hlV > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .hsRow > * + * { margin-left: 7px; }
+:where(.no-flex-gap) #detail > * + * { margin-left: 8px; }
+:where(.no-flex-gap) #searchBox > * + * { margin-top: 8px; }
+:where(.no-flex-gap) #dd div > * + * { margin-left: 10px; }
+:where(.no-flex-gap) .favHeadTools > * + * { margin-left: 5px; }
+:where(.no-flex-gap) #fabStack > * + * { margin-top: 8px; }
+/* 手工校正 1：#chartHead 在 02-components 的后段被整体改成竖排（flex-direction:column，
+   后面只改了 gap 没改方向），生成器按先出现的横排规则补了 margin-right —— 这里撤掉，
+   改成上下间距。少补这一条的话，工具条每一行都会被多挤 14px、右侧到不了边。 */
+:where(.no-flex-gap) #chartHead > * { margin-right: 0; margin-bottom: 0; }
+:where(.no-flex-gap) #chartHead > * + * { margin-top: 6px; }
+@media (max-width: 600px) { :where(.no-flex-gap) #chartHead > * + * { margin-top: 8px; } }
+
+/* 手工校正 2：这几个子项原本靠 margin-left:auto 贴住右边缘，兜底补的 margin-left
+   会把它覆盖成固定值（按钮就不再贴右）。加回来。 */
+:where(.no-flex-gap) .scHead > .scInfo,
+:where(.no-flex-gap) .scSum > .took,
+:where(.no-flex-gap) #chartHead .chRow > #helpBtn,
+:where(.no-flex-gap) #chartHead .chRow > .chip-toggle { margin-left: auto; }

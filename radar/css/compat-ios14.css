@@ -1,0 +1,59 @@
+/* ============================================================
+   compat-ios14.css · iOS 14.0 ~ 14.4（Safari 14.0）兜底
+   ------------------------------------------------------------
+   为什么单独一个文件：Safari 14.0 支持 grid-gap，但**不支持 flex 的 gap**
+   （14.1 才有）。全站 flex 容器的间距都写在 gap 上，14.0 下会全部塌成 0：
+   图标贴着文字、胶囊黏在一起、卡片互相挤压 —— 这就是 iPhone 12 / iOS 14.2
+   上「没法用」的主因之一。
+
+   做法：index.html 里一段 feature-detect（见 <head> 内联脚本）量一次
+   display:flex + gap 是否生效，不生效就给 <html> 加 no-flex-gap；
+   这里用 :where() 把类选择器权重归零，只补 margin，不影响现代浏览器。
+
+   改间距请先改原文件的 gap，然后重跑：
+       python3 radar/tools/gen-flex-gap-fallback.py
+   ============================================================ */
+:where(.no-flex-gap) .btn > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .seg > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .top-pills > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .pnl-pill > * + * { margin-left: 3px; }
+:where(.no-flex-gap) .m-ov-head > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .m-bottom-dock > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .m-tabs > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .m-tab > * + * { margin-left: 5px; }
+:where(.no-flex-gap) .wl-grp-cbtns > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .m-search-dock > * + * { margin-top: 8px; }
+:where(.no-flex-gap) .wl-sug-item > * + * { margin-left: 10px; }
+:where(.no-flex-gap) .wl-sug-l > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .wl-empty > * + * { margin-top: 6px; }
+:where(.no-flex-gap) .wl-list > * + * { margin-top: 4px; }
+:where(.no-flex-gap) .wl-id > * + * { margin-top: 8px; }
+:where(.no-flex-gap) .wl-name-row > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .wl-code-line > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .wl-quote > * + * { margin-top: 4px; }
+:where(.no-flex-gap) .wl-flow > * + * { margin-top: 4px; }
+:where(.no-flex-gap) .wl-fval > * + * { margin-left: 2px; }
+:where(.no-flex-gap) .m-chart-bar > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .m-legend > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .legend-item > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .m-hud > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .m-chart-right > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .m-min1-signals > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .m-sub-head > * + * { margin-left: 8px; }
+:where(.no-flex-gap) .m-sub-title > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .em-hud > * { margin-right: 10px; margin-bottom: 4px; }
+:where(.no-flex-gap) .chart-loading > * + * { margin-top: 10px; }
+:where(.no-flex-gap) .m-rt-cell > * + * { margin-top: 2px; }
+:where(.no-flex-gap) .m-rt-k > * + * { margin-left: 4px; }
+:where(.no-flex-gap) .sheet-head > * + * { margin-left: var(--sp-3); }
+:where(.no-flex-gap) .presets > * { margin-right: var(--sp-2); margin-bottom: var(--sp-2); }
+
+/* 手工校正 1：名称行尾那枚 8px 的「可看 K 线」小角标。原文靠 gap:6 再叠 margin-left:-1
+   得到 5px 的贴合距离；兜底模式里 gap 是 0，所以这里直接补 5px（6-1），
+   两种模式下实测都是 5px。 */
+:where(.no-flex-gap) .wl-name-row > .wl-kline-corner { margin-left: 5px; }
+
+/* 手工校正 2：.m-tabs 的第一个孩子是绝对定位的滑动指示器（.m-tab-glider），它不参与
+   flex 排布，但 `* + *` 会把紧随其后的「自选」误判成第二项、多给一份左边距
+   （实测底栏因此宽了 4px、左侧内距变成 8px）。这里把它撤掉。 */
+:where(.no-flex-gap) .m-tabs > .wl-group { margin-left: 0; }

@@ -19,12 +19,13 @@
     if (el.chartMin1) el.chartMin1.hidden = !on;
     if (el.subMin1HighLow) el.subMin1HighLow.hidden = !on;
     if (el.subMin1Diff) el.subMin1Diff.hidden = !on;
+    if (R.SubEditor) R.SubEditor.sync(on ? 'min1' : 'trend');
   }
 
   function init() {
     ['expandPane', 'mLegend', 'mLegendMin1', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
      'hudChange', 'hudPrice', 'hudVwap',
-     'mainActionBadge', 'mainActionText', 'btnMin1Toggle',
+     'mainActionBadge', 'mainActionText', 'btnMin1Toggle', 'btnSubEdit',
      'mMin1Signals', 'min1SigHigh', 'min1SigLow',
      'chartTrend', 'chartMin1', 'subMin1HighLow', 'subMin1Diff',
      'hudMin1HighLow', 'hudMin1Diff',
@@ -42,10 +43,17 @@
           R.App.fetchKline1m(S.selectedCode);
         }
         if (R.Charts) R.Charts.invalidateData('min1');
-        if (min1Mode && R.App && R.App.fetchKline1m) R.App.fetchKline1m(code);
-    updateHud();
+        updateHud();
       });
     }
+
+    if (el.btnSubEdit) {
+      el.btnSubEdit.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (R.SubEditor) R.SubEditor.open();
+      });
+    }
+    syncMin1View();
 
     if (el.mainActionBadge) {
       el.mainActionBadge.addEventListener('click', function (e) {
@@ -124,7 +132,7 @@
     else { paintEmpty(); armEmptyTimer(); }
     if (el.volScale) {
       R.setText(el.volScale, (has && R.VolumeChart) ? '峰值 ' + F.volume(R.VolumeChart.scale(cache).peak) : '-');
-    R.setText(el.absorbScale, (has && R.AbsorbChart) ? '峰值 ' + R.AbsorbChart.scale(cache).peak.toFixed(1) : '-');
+      R.setText(el.absorbScale, (has && R.AbsorbChart) ? '峰值 ' + R.AbsorbChart.scale(cache).peak.toFixed(1) : '-');
     }
 
     if (el.mainActionBadge) {

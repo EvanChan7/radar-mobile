@@ -64,11 +64,12 @@
 
 /* —— 悬浮搜索弹层（贴合键盘上方，联想向上摆） —— */
 .m-search-overlay {
-  position: fixed; inset: 0; z-index: var(--z-modal);
+  /* 四个方向分开写：Safari 14.0 不认 inset 简写，搜索浮层会缩成一个小方块（无法添加股票） */
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-modal);
 }
 .m-search-overlay[hidden] { display: none; }
 .m-search-backdrop {
-  position: absolute; inset: 0;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   background: rgba(0, 0, 0, .52);
 }
 .m-search-dock {
@@ -82,7 +83,7 @@
 .wl-search { position: relative; border-radius: var(--r-pill); overflow: hidden; }
 .wl-search > .ic { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--label-2); pointer-events: none; z-index: 1; }
 .wl-search .field {
-  height: 52px; padding-left: 46px; padding-right: 20px;
+  height: 52px; padding-left: 46px; padding-right: 60px;
   font-size: 16px; /* 防止 iOS Safari 聚焦自动放大 */
   border: none; outline: none; box-shadow: none;
   background: rgba(68, 68, 74, .68);
@@ -91,6 +92,23 @@
   border-radius: var(--r-pill);
 }
 .wl-search .field:focus { border: none; outline: none; box-shadow: none; background: rgba(68, 68, 74, .76); }
+/* 识图按钮：与搜索图标同一视觉重量，直接落在输入框右侧 */
+.wl-scan-btn {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--label-2); z-index: 2;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.wl-scan-btn .ic { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+.wl-scan-btn:hover { background: var(--surface-3); color: var(--label); }
+.wl-scan-btn:active { transform: translateY(-50%) scale(.92); }
+/* iOS WKWebView 必须点到真实 input 才稳定派发 change，所以把它透明覆盖在按钮上 */
+.wl-scan-file {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; opacity: 0; cursor: pointer; z-index: 3;
+  border-radius: var(--r-pill);
+}
 
 /* 联想列表位于搜索框上方，最新匹配贴近输入框 */
 .wl-suggest {
@@ -191,7 +209,7 @@
 .wl-name-row { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .wl-name { font-size: 22px; line-height: 28px; font-weight: 500; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wl-code-line { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 26px; }
-.wl-code { font-family: "MiSans Num Text", var(--font); font-size: 12px; font-weight: 400; color: var(--label-2); }
+.wl-code { font-family: "MiSans Num Text", var(--font); font-size: 12px; font-weight: 400; color: var(--label-2); white-space: nowrap; flex-shrink: 0; }
 .wl-kind {
   flex-shrink: 0; padding: 0 5px; border-radius: var(--r-tag);
   font-size: var(--fs-caption); line-height: 15px; font-weight: 700;
@@ -199,11 +217,20 @@
 }
 .wl-kind[hidden] { display: none; }
 .wl-auc {
-  flex-shrink: 0; padding: 0 8px; border-radius: var(--r-pill);
+  /* 可收缩 + 省略：信号名再长也只截断胶囊自己，绝不把左边的代码挤到换行 */
+  flex: 0 1 auto; min-width: 0; max-width: 100%;
+  padding: 0 8px; border-radius: var(--r-pill);
   font-family: "MiSans Num Text", var(--font); font-size: var(--fs-caption); line-height: 18px; font-weight: 400;
   color: var(--label-2); background: var(--surface-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .wl-auc[hidden] { display: none; }
+.wl-turnover {
+  flex-shrink: 0;
+  font-family: "MiSans Num Text", var(--font); font-size: 12px; line-height: 26px; font-weight: 400;
+  color: var(--label-2); opacity: .7; white-space: nowrap;
+}
+.wl-turnover[hidden] { display: none; }
 .wl-name-row { width: fit-content; max-width: 100%; cursor: pointer; padding: 4px 10px 4px 4px; margin: -4px -10px -4px -4px; border-radius: 8px; }
 .wl-name-row:active .wl-name, .wl-name-row:active .wl-kline-corner { opacity: .68; }
 .wl-kline-corner {

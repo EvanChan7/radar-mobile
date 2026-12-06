@@ -48,9 +48,16 @@
       var num = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? '-' : v; };
       var yi = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? '-' : v * 1e8; };
       var fn = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? 0 : v; };
-      /* 提取腾讯盘口五档（买一~买三 / 卖一~卖三），用于 9:15-9:25 竞价承接与挂单压力分析 */
-      var bid1P = fn(9), bid1V = fn(10), bid2V = fn(12), bid3V = fn(14);
-      var ask1P = fn(19), ask1V = fn(20), ask2V = fn(22), ask3V = fn(24);
+      /* 提取腾讯盘口五档（买一~买五 / 卖一~卖五），用于 9:15-9:25 竞价承接与挂单压力分析。
+         腾讯 47/48 位是**交易所口径的涨跌停价**（ST / 新股 / 北交所都准），44 位是流通市值(亿)，
+         一并带上：竞价模型判「一字 / 涨停开盘」和算封单强度都要用，不能靠自己按幅度推。 */
+      var bid = [], ask = [], bi, rb = 0, rs = 0;
+      for (bi = 0; bi < 5; bi++) {
+        bid.push({ p: fn(9 + bi * 2), v: fn(10 + bi * 2) });
+        ask.push({ p: fn(19 + bi * 2), v: fn(20 + bi * 2) });
+        rb += bid[bi].v; rs += ask[bi].v;
+      }
+      var bid1P = bid[0].p, bid1V = bid[0].v, ask1P = ask[0].p, ask1V = ask[0].v;
       /* 腾讯第 30 位是「行情时间」yyyyMMddHHmmss（北京时间）。转成东财 f124 同口径的秒级时间戳，
          上层的「数据归属交易日」校验才能对这条兜底通道同样生效 —— 否则盘前腾讯给的也是
          上一交易日收盘价，会被当成今天的涨跌展示。 */
@@ -68,8 +75,11 @@
         f62: '-', f66: '-', f69: '-', f72: '-', f75: '-', f78: '-', f81: '-', f84: '-', f87: '-', f184: '-',
         f124: f124,
         _txBook: {
-          bid1P: bid1P, bid1V: bid1V, bidSum3: bid1V + bid2V + bid3V,
-          ask1P: ask1P, ask1V: ask1V, askSum3: ask1V + ask2V + ask3V,
+          bid1P: bid1P, bid1V: bid1V, bidSum3: bid[0].v + bid[1].v + bid[2].v,
+          ask1P: ask1P, ask1V: ask1V, askSum3: ask[0].v + ask[1].v + ask[2].v,
+          bid: bid, ask: ask, rb: rb, rs: rs,
+          limitUp: fn(47), limitDown: fn(48), circMV: fn(44) * 1e8, vwap: fn(51),
+          outer: fn(7), inner: fn(8),
           timeTag: tag
         }
       });

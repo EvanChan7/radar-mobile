@@ -47,10 +47,11 @@ const SUB_CHARTS_CATALOG=[
   {id:'yn_qianlong',  name:'钱龙短线',          tall:false},
   {id:'yn_energyBand',name:'多空区间能量线',    tall:false},
   {id:'yn_flowGrid',  name:'分时成交额(四宫格)', tall:false},
-  {id:'yn_flowCurve', name:'分时成交额(曲线)',   tall:false}
+  {id:'yn_flowCurve', name:'分时成交额(曲线)',   tall:false},
+  {id:'momentum2',    name:'动能二号',          tall:false}
 ];
 const DEFAULT_SUB_CHARTS=['wave','macd','vol','boll','netBuy','fishing','mainState','sailor','control'];
-const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,cy:null,yn:null,jcdy:null,jcdyNetBuy:null,indexMap:null,darkMap:null,mainMode:'zhiyan',subCharts:DEFAULT_SUB_CHARTS.slice()};
+const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,cy:null,yn:null,momentum2:null,jcdy:null,jcdyNetBuy:null,indexMap:null,darkMap:null,mainMode:'zhiyan',subCharts:DEFAULT_SUB_CHARTS.slice()};
 /* 周期：day 为日线，其余为分钟线（值为该周期包含的分钟数）。
    分钟线只用于看图：阶段诊断 / 资金流 / 筹码都是日频概念，切到分钟周期时按 st.period 降级。 */
 const PERIODS=['day','m5','m15','m30','m60'];

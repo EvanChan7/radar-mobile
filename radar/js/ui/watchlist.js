@@ -11,6 +11,7 @@
   var suppressClickUntil = 0;
   var collapseTimer = 0;
   var suggestEl, addWrapEl, inputEl, overlayEl, fabEl, suggestItems = [], suggestTimer = 0, suggestReqId = 0;
+  var openSearch = function () {}, closeSearch = function () {};
 
   function closeSwiped(exceptCode) {
     if (!swipedCode || swipedCode === exceptCode) return;
@@ -39,7 +40,7 @@
             '<div class="wl-id"><div class="wl-name-row" role="button" tabindex="0" aria-label="查看K线图"><span class="wl-name"></span>' +
               '<svg class="wl-kline-corner" viewBox="0 0 10 10" aria-hidden="true"><path d="M8.5 1.8v5.9a.8.8 0 0 1-.8.8H1.8a.55.55 0 0 1-.39-.94l6.15-6.15a.55.55 0 0 1 .94.39z" fill="currentColor"/></svg>' +
               '<span class="wl-kind" hidden>ETF</span></div>' +
-              '<span class="wl-code-line"><span class="wl-code num"></span><span class="wl-auc num" hidden></span></span></div>' +
+              '<span class="wl-code-line"><span class="wl-code num"></span><span class="wl-turnover num" hidden></span><span class="wl-auc num" hidden></span></span></div>' +
             '<div class="wl-quote"><span class="wl-price num"></span><span class="wl-pill num"></span></div>' +
           '</div>' +
           '<div class="wl-flows">' +
@@ -61,6 +62,7 @@
       name: el.querySelector('.wl-name'),
       kind: el.querySelector('.wl-kind'),
       auc: el.querySelector('.wl-auc'),
+      turnover: el.querySelector('.wl-turnover'),
       code: el.querySelector('.wl-code'),
       price: el.querySelector('.wl-price'),
       pill: el.querySelector('.wl-pill'),
@@ -78,6 +80,12 @@
     R.setText(r.name, q.name || stk.name || stk.code);
     if (r.kind.hidden !== !etf) r.kind.hidden = !etf;
     R.setText(r.code, R.marketPrefix(stk.code) + ' ' + stk.code);
+    if (r.turnover) {
+      var tv = q.turnover;
+      var showTv = has && tv !== undefined && tv !== null && isFinite(+tv) && +tv > 0;
+      if (r.turnover.hidden !== !showTv) r.turnover.hidden = !showTv;
+      if (showTv) R.setText(r.turnover, '· 换 ' + (+tv).toFixed(2) + '%');
+    }
     if (r.auc) {
       var auc = (!etf && C.USE_MOCK_DATA && S.auctionMap && S.auctionMap[stk.code])
         ? S.auctionMap[stk.code]
@@ -147,7 +155,7 @@
     var g = R.App.activeGroup ? R.App.activeGroup() : null;
     if (countEl) R.setText(countEl, list.length);
 
-    var sorted = R.App.sortByPct ? R.App.sortByPct(list) : list.slice();
+    var sorted = R.ListSort ? R.ListSort.apply(list) : list.slice();
     var alive = {};
     sorted.forEach(function (s) { alive[s.code] = 1; });
 
@@ -291,7 +299,11 @@
       if (aucTap && aucTap.__tip) {
         e.stopPropagation();
         closeSwiped();
-        if (R.Toast && R.Toast.show) R.Toast.show(aucTap.__tip.replace(/\n/g, ' · '), 4200);
+        var aucRow = aucTap.closest('.wl-row');
+        var aucCode = aucRow && aucRow.getAttribute('data-code');
+        /* 7 段详情用底部弹层展示；弹层模块缺失时退回 toast（会被截断，只当兜底） */
+        if (R.AuctionSheet && R.AuctionSheet.open && aucCode) R.AuctionSheet.open(aucCode);
+        else if (R.Toast && R.Toast.show) R.Toast.show(aucTap.__tip.replace(/\n/g, ' · '), 4200);
         return;
       }
       var idTap = e.target.closest('.wl-name-row');
@@ -479,7 +491,7 @@
       addWrapEl.style.bottom = kb + 'px';
     }
 
-    function openSearch(mode) {
+    openSearch = function (mode) {
       if (!overlayEl) return;
       searchMode = mode === 'kline' ? 'kline' : 'add';
       overlayEl.hidden = false;
@@ -492,14 +504,14 @@
         if (String(inputEl.value || '').trim()) querySuggest(inputEl.value);
         else if (searchMode === 'kline') renderKlineHistory();
       }
-    }
+    };
 
-    function closeSearch() {
+    closeSearch = function () {
       if (inputEl) { inputEl.value = ''; inputEl.blur(); }
       hideSuggest();
       if (addWrapEl) addWrapEl.style.bottom = '0px';
       if (overlayEl) overlayEl.hidden = true;
-    }
+    };
 
     if (fabEl) fabEl.addEventListener('click', function () { openSearch('add'); });
     if (fabKlineEl) fabKlineEl.addEventListener('click', function () { openSearch('kline'); });
@@ -558,5 +570,5 @@
     }
   }
 
-  R.Watchlist = { init: init, render: render };
+  R.Watchlist = { init: init, render: render, closeSearch: closeSearch, openSearch: openSearch };
 })(window.Radar);

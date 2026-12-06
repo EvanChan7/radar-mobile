@@ -105,7 +105,7 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
 @media(max-width:1100px){body{height:auto;min-height:100vh;overflow:auto}#app{height:auto;min-height:100vh}#workspace{grid-template-columns:minmax(0,1fr)}#chartPanel{height:65vh;min-height:440px}#side{overflow:visible;padding-right:0}.card{padding:13px 14px}}
 @media(max-width:600px){body{padding:4px}#top{gap:6px;padding:7px 8px;border-radius:16px}.search{flex:1;min-width:145px}#q{width:100%}.stockName{font-size:12px}.group{gap:3px}.groupLabel{display:none}.pill{padding:0 9px;height:28px;font-size:11px}#chartPanel{height:56vh;min-height:350px;border-radius:16px}#chartHead{padding:0 9px;gap:8px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#verdict{font-size:19px}.card{border-radius:16px;padding:12px}}
 
-#helpMask{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+#helpMask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
 #helpMask.on{display:flex}
 #helpBox{background:var(--panel);border-radius:20px;width:min(760px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;overflow:hidden}
 #helpHead{flex:none;display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}
@@ -296,7 +296,7 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
   #helpBody{padding:6px 14px 16px}
 }
 /* 副图管理弹窗 */
-#subEditorMask{position:fixed;inset:0;background:rgba(0,0,0,.52);display:none;align-items:center;justify-content:center;z-index:999;padding:12px}
+#subEditorMask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.52);display:none;align-items:center;justify-content:center;z-index:999;padding:12px}
 #subEditorMask.on{display:flex}
 #subEditorBox{background:var(--panel);border-radius:20px;width:min(460px,100%);max-height:min(82vh,640px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 #subEditorHead{flex:none;display:flex;align-items:center;justify-content:space-between;padding:16px 14px 12px 20px;border-bottom:1px solid rgba(255,255,255,.07)}
@@ -680,7 +680,7 @@ body.sheetOpen #fabStack,html.is-embed.kline-active body.sheetOpen #fabStack{opa
 #searchFab[aria-expanded="true"]{background:var(--blue);color:#FFFFFF}
 
 /* --- 浮层打开时的遮罩：与 radar_split_mobile 一致，纯半透明暗底不做虚化 --- */
-#app::after{content:'';position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .2s ease}
+#app::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:55;background:rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .2s ease}
 body.sheetOpen #app::after{opacity:1}
 
 

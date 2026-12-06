@@ -32,7 +32,7 @@
   function switchTab(tab) {
     if (tab !== 'list' && tab !== 'overview' && tab !== 'kline') return;
     activeTab = tab;
-    var pList = $('tabList'), pOv = $('tabOverview'), pKline = $('tabKline'), fab = $('fabAddBtn'), fabKline = $('fabKlineSearchBtn');
+    var pList = $('tabList'), pOv = $('tabOverview'), pKline = $('tabKline'), fab = $('fabAddBtn'), fabKline = $('fabKlineSearchBtn'), fabSort = $('fabSortBtn');
     var topbar = document.querySelector('.topbar');
     if (pList) pList.hidden = (tab !== 'list');
     if (pOv) pOv.hidden = (tab !== 'overview');
@@ -43,7 +43,9 @@
     if (topbar) topbar.hidden = (tab !== 'list');
     if (fab) fab.classList.toggle('is-hidden', tab !== 'list');
     if (fabKline) fabKline.classList.toggle('is-hidden', tab !== 'kline');
+    if (fabSort) fabSort.classList.toggle('is-hidden', tab !== 'list');
     if (tab !== 'kline') document.body.classList.remove('m-kline-sheet-open');
+    if (R.ListSort && R.ListSort.close) R.ListSort.close();
     syncKlineFrame(tab === 'kline');
     if (tab !== 'list' && R.WatchGroups && R.WatchGroups.close) R.WatchGroups.close();
     var btns = document.querySelectorAll('#bottomTabs .m-tab');
@@ -121,8 +123,44 @@
     R.setClass(node.sub, 'm-ov-sub num ' + F.valClass(pct));
   }
 
+  function renderAucStats() {
+    var box = $('ovAucTable'), cnt = $('ovAucCount');
+    if (!box) return;
+    var L = R.AuctionLog;
+    if (!L) { R.setHtml(box, ''); return; }
+    var list = L.stats();
+    var total = 0;
+    list.forEach(function (g) { total += g.n; });
+    if (cnt) R.setText(cnt, total + ' 条');
+    if (!list.length) {
+      R.setHtml(box, '<div class="m-auc-empty">还没有战绩记录：交易日 9:25 定格后开始积累</div>');
+      return;
+    }
+    var html = '<div class="m-auc-row m-auc-head" role="row">' +
+      '<span role="columnheader">信号</span>' +
+      '<span role="columnheader" class="num">n</span>' +
+      '<span role="columnheader" class="num">10:00 均值</span>' +
+      '<span role="columnheader" class="num">胜率</span>' +
+      '<span role="columnheader" class="num">冲高≥2%</span>' +
+      '</div>';
+    list.forEach(function (g) {
+      var r10 = g.enough ? (F.pct(g.r10, 2, true)) : '—';
+      var hit = g.enough ? (g.hit10.toFixed(0) + '%') : '—';
+      var spk = g.enough ? (g.spike.toFixed(0) + '%') : '—';
+      html += '<div class="m-auc-row" role="row">' +
+        '<span role="cell" class="m-auc-sig">' + g.sig + (g.warn ? '<i class="m-auc-warn" title="' + g.warn + '">⚠</i>' : '') + '</span>' +
+        '<span role="cell" class="num">' + g.n + '</span>' +
+        '<span role="cell" class="num ' + (g.enough ? F.valClass(g.r10) : 'val-flat') + '">' + r10 + '</span>' +
+        '<span role="cell" class="num">' + hit + '</span>' +
+        '<span role="cell" class="num">' + spk + '</span>' +
+        '</div>';
+    });
+    R.setHtml(box, html);
+  }
+
   function render() {
     if (activeTab !== 'overview') return;
+    renderAucStats();
 
     /* 1. 两市主力净流入 */
     var mainYi = S.mktFlowYi;

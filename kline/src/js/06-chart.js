@@ -1551,7 +1551,8 @@ function draw(){
   paneTitle(g,'冰火量能',hx,hy);hx+=g.measureText('冰火量能').width+10;
   if(IF&&fin(IF.inertia[pi])){
     g.font='10px '+FF;const v=IF.inertia[pi];
-    g.fillStyle=v>=0?'#00a6ff':'#ff9a00';g.fillText('惯性 '+v.toFixed(2),hx,hy);
+    // 情绪：正=火（红），负=冰（青）——与参考图一致
+    g.fillStyle=v>=0?'#ff453a':'#5ee7f0';g.fillText('惯性 '+v.toFixed(2),hx,hy);
   }
   const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
   if(IF&&pB-pT>16){
@@ -1563,10 +1564,25 @@ function draw(){
     for(let i=v0;i<=v1;i++){
       const v=IF.inertia[i];if(!fin(v))continue;
       const yv=Yi(v);
-      g.fillStyle=v>=0?'#00a6ff':'#ff9a00';
-      g.fillRect(X(i)-barW/2,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+      const top=Math.min(y0,yv), h=Math.max(1,Math.abs(yv-y0)), bx=X(i)-barW/2;
+      if(v>=0){
+        // 火（能量喷发）：红边 + 黄体渐变（自下而上 黄→橙）
+        const grad=g.createLinearGradient(0,y0,0,yv);
+        grad.addColorStop(0,'#ffd60a'); grad.addColorStop(1,'#ff9f0a');
+        g.fillStyle=grad; g.fillRect(bx,top,barW,h);
+        g.strokeStyle='#ff453a'; g.lineWidth=1; g.strokeRect(bx+.5,top+.5,Math.max(1,barW-1),Math.max(1,h-1));
+      }else{
+        // 冰（能量衰减）：青蓝实心
+        g.fillStyle='#5ee7f0'; g.fillRect(bx,top,barW,h);
+      }
     }
-    polyline(g,IF.inertia,v0,v1,X,Yi,'#f5f5f7',1.1);
+    // 情绪曲线：正=红、负=青，与柱体一致
+    for(let i=v0;i<v1;i++){
+      const a=IF.inertia[i], b=IF.inertia[i+1];
+      if(!fin(a)||!fin(b))continue;
+      g.strokeStyle=a>=0?'#ff453a':'#5ee7f0'; g.lineWidth=1.1;
+      g.beginPath(); g.moveTo(X(i),Yi(a)); g.lineTo(X(i+1),Yi(b)); g.stroke();
+    }
   }
   g.restore();}
   // ==================== 约牛副图 5 · 钱龙短线 ====================
@@ -1672,6 +1688,31 @@ function draw(){
     polyline(g,FC.smDnAmt,v0,v1,X,Yc,'#538917',1.1);
   }
   g.restore();}
+  // ==================== 动能二号（通达信公式复刻：动能四色柱） ====================
+  if(panePos.momentum2){
+  const pos=panePos.momentum2,M2=st.momentum2,FF=CH_FONT,barW=Math.max(1.2,bw*.68);
+  g.save();paneBox(g,L,kx,pos.top,pos.bottom,boxPad);
+  let hx=pL;const hy=pos.top+(MOBILE?15:14);
+  paneTitle(g,'动能二号',hx,hy);hx+=g.measureText('动能二号').width+8;
+  if(M2&&fin(M2.values[pi])){
+    g.font='9.5px '+FF;
+    const v=M2.values[pi];
+    g.fillStyle=M2.colors[pi]||'#8e8e93';
+    g.fillText((v>=0?'+':'')+v.toFixed(2)+(M2.labels[pi]?' '+M2.labels[pi]:''),hx,hy);
+  }
+  const pT=pos.top+(MOBILE?24:22),pB=pos.bottom-(MOBILE?8:6);
+  if(M2&&pB-pT>16){
+    const sp=Math.max(M2.peak,.01)*1.12;
+    const Ym=v=>pT+(sp-v)/(2*sp)*(pB-pT),y0=Ym(0);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1;g.beginPath();g.moveTo(L,y0);g.lineTo(kx,y0);g.stroke();
+    for(let i=v0;i<=v1;i++){
+      const v=M2.values[i];if(!fin(v)||!M2.colors[i])continue;
+      const yv=Ym(v);
+      g.fillStyle=M2.colors[i];
+      g.fillRect(X(i)-barW/2,Math.min(y0,yv),barW,Math.max(1,Math.abs(yv-y0)));
+    }
+  }
+  g.restore();}
   /* ---------- 手机价格刻度（纯数字贴线：最上面放横线下，其余放横线上，不加底框） ---------- */
   if(MOBILE&&priceTicks.length){
     g.font='9.5px '+CH_FONT;g.textAlign='left';g.fillStyle='#8e8e93';
@@ -1735,7 +1776,7 @@ function draw(){
   }
   // ---------- 悬停十字线（贯穿主图与当前副图） ----------
   if(st.hov!=null&&st.hov>=v0&&st.hov<=v1){
-    const k=K[st.hov],x=X(st.hov);g.strokeStyle='#98989f';g.setLineDash([3,4]);g.beginPath();g.moveTo(x,HY?priceTop:top);g.lineTo(x,chartBottom);g.stroke();g.setLineDash([]);
+    const k=K[st.hov],x=X(st.hov);g.strokeStyle='rgba(152,152,159,.75)';g.lineWidth=.8;g.setLineDash([2,3]);g.beginPath();g.moveTo(x,HY?priceTop:top);g.lineTo(x,chartBottom);g.stroke();g.setLineDash([]);g.lineWidth=1;
     /* 悬停读数与均线图例共用顶部信息行：可用宽度不足时按「全量 → 去掉涨跌幅 → 只留日期+收盘」逐级退让，
        宁可少显示一个字段，也不和图例叠在一起。
        字段定为 开/高/低/收 + 涨跌幅百分比，**不再显示成交量**：量的量纲（手）容易误读，
@@ -1753,7 +1794,15 @@ function draw(){
       let rx=L;
       r1.forEach(s=>{g.fillStyle=s.c;g.fillText(s.t,rx,infoY);rx+=g.measureText(s.t).width;});
       g.fillStyle='#98989f';
-      g.fillText(`开 ${fmt(k.o)}  高 ${fmt(k.h)}  低 ${fmt(k.l)}`,L,top-2);
+      const ohlcLine=`开 ${fmt(k.o)}  高 ${fmt(k.h)}  低 ${fmt(k.l)}`;
+      g.fillText(ohlcLine,L,top-2);
+      // 换手率：紧跟开高低之后，日K有 hsl 时显示，避免与右侧图例重叠
+      if(fin(k.hsl)&&k.hsl>0){
+        const hslX=L+g.measureText(ohlcLine+'  ').width;
+        if(hslX+g.measureText('换 00.00%').width<(hideLegend?kx:legendLeft-8)){
+          g.fillStyle='#8e8e93';g.fillText(`换 ${k.hsl.toFixed(2)}%`,hslX,top-2);
+        }
+      }
     }else{
       const ohlc=`开 ${fmt(k.o)} 高 ${fmt(k.h)} 低 ${fmt(k.l)} 收 ${fmt(k.c)}`;
       const plans=[

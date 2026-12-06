@@ -125,7 +125,7 @@ html { scrollbar-width: none; }                 /* Firefox：标准属性 */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.m-tab-glider):not(.m-fab-add):not(.wl-row):not(.wl-expand):not(.wl-card-main):not(.wl-swipe-del):not(.wl-chevron),
+  *:not(.m-tab-glider):not(.m-fab-add):not(.m-sort-fab):not(.m-sort-menu):not(.sort-menu-item):not(.sub-sheet-backdrop):not(.sub-sheet):not(.sub-row):not(.sub-ctrl):not(.sub-add):not(.scan-sheet-backdrop):not(.scan-sheet):not(.scan-row):not(.scan-box):not(.wl-scan-btn):not(.wl-row):not(.wl-expand):not(.wl-card-main):not(.wl-swipe-del):not(.wl-chevron),
   *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
@@ -141,4 +141,10 @@ html { scrollbar-width: none; }                 /* Firefox：标准属性 */
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible, select:focus-visible,
 .field:focus-visible, .lg-input:focus-visible { outline: none; }
+/* ④ 手指点一下不该留蓝圈：股票卡是 tabindex=0 的 div，WebKit 把它当「获得焦点的
+      可聚焦元素」，会自己画一圈系统焦点环（用户截图里那张带蓝框的卡片就是它）。
+      只在没有 hover 的指针设备里压掉 —— 桌面键盘 Tab 的焦点环照旧（那才是无障碍需要的）。 */
+@media (hover: none) and (pointer: coarse) {
+  [tabindex]:focus, a:focus, button:focus { outline: none; }
+}
 .note-card:focus-within { outline: none; box-shadow: inset 0 0 0 1px var(--blue); }

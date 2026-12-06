@@ -89,7 +89,7 @@
 
 /* —— 分时图容器 —— */
 .chart-box { position: relative; width: 100%; user-select: none; -webkit-user-select: none; }
-.chart-box .cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.chart-box .cv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
 .chart-box .cv-base { pointer-events: none; }
 .chart-box .cv-over { touch-action: pan-y; cursor: crosshair; }
 .h-trend { height: 210px; }
@@ -118,7 +118,7 @@
 .em-hud b { font-weight: 600; color: var(--label); }
 
 .chart-loading {
-  position: absolute; inset: 0; display: none; flex-direction: column; gap: 10px;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; flex-direction: column; gap: 10px;
   align-items: center; justify-content: center;
   color: var(--label-2); font-size: var(--fs-footnote); pointer-events: none;
 }

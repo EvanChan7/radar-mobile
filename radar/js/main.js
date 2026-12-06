@@ -89,6 +89,7 @@
     if (R.WatchGroups) R.WatchGroups.render();
     if (R.HoldPnl) R.HoldPnl.render();
     if (R.Overview) R.Overview.render();
+    if (R.AuctionSheet && R.AuctionSheet.refresh) R.AuctionSheet.refresh();
 
     if (stk) {
       R.RadarPanel.update();
@@ -425,17 +426,9 @@
     return S.stocks.filter(function (s) { return s.group === id; });
   };
 
+  /* 兼容旧调用：实际排序由列表排序按钮统一控制（无 / 涨跌幅 / 主力资金） */
   App.sortByPct = function (list) {
-    return (list || []).slice().sort(function (a, b) {
-      var qa = S.quotesMap[a.code], qb = S.quotesMap[b.code];
-      var ha = !!(qa && qa.price > 0), hb = !!(qb && qb.price > 0);
-      if (!ha && !hb) return 0;
-      if (!ha) return 1;
-      if (!hb) return -1;
-      var pa = (typeof qa.changePct === 'number' && isFinite(qa.changePct)) ? qa.changePct : 0;
-      var pb = (typeof qb.changePct === 'number' && isFinite(qb.changePct)) ? qb.changePct : 0;
-      return pb - pa;
-    });
+    return R.ListSort ? R.ListSort.apply(list) : (list || []).slice();
   };
 
   App.countIn = function (id) {
@@ -666,6 +659,39 @@
     });
   };
 
+  /* 识图等批量入口：一次落盘、一次渲染、一次刷新，避免逐只添加时反复拉行情 */
+  App.addStocks = function (items) {
+    var list = Array.isArray(items) ? items : [];
+    var added = [], skipped = 0, seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p || !/^\d{6}$/.test(String(p.code || ''))) continue;
+      var code = String(p.code);
+      if (seen[code] || inGroup(code, S.activeGroupId)) { skipped += 1; continue; }
+      seen[code] = 1;
+      S.stocks.push({
+        code: code,
+        name: String(p.name || code),
+        market: p.market === 1 ? 1 : 0,
+        kind: p.kind === 'etf' ? 'etf' : '',
+        group: S.activeGroupId
+      });
+      added.push(code);
+    }
+    if (!added.length) return { added: [], skipped: skipped };
+    R.Store.saveWatchlist();
+    S.selectedCode = '';
+    S.hoverIndex = null;
+    App.render(true);
+    App.refresh(true, true);
+    if (C.USE_MOCK_DATA && R.MockData) {
+      added.forEach(function (c) { R.MockData.ensureStock(findStock(c)); });
+      App.render(true);
+    }
+    R.Toast.show('已添加 ' + added.length + ' 只' + (skipped ? '，跳过 ' + skipped + ' 只重复' : ''), 2600);
+    return { added: added, skipped: skipped };
+  };
+
   App.removeStock = function (code) {
     var gid = S.activeGroupId;
     var before = S.stocks.length;
@@ -694,10 +720,14 @@
 
     R.Topbar.init();
     R.ScrollFade.init();
+    if (R.ScanStock) R.ScanStock.init();
+    if (R.ListSort) R.ListSort.init();
     R.Watchlist.init();
     if (R.WatchGroups) R.WatchGroups.init();
     if (R.HoldPnl) R.HoldPnl.init();
     if (R.Overview) R.Overview.init();
+    if (R.AuctionSheet) R.AuctionSheet.init();
+    if (R.SubEditor) R.SubEditor.init();
     R.RadarPanel.init();
     if (R.PixelArena) R.PixelArena.init();
     R.TrendChart.init($('chartTrend'));
