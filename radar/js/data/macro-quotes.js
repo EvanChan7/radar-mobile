@@ -9,15 +9,17 @@
   'use strict';
   var S = R.state, C = R.Config;
 
+  /* swapPct：卡片主数字显示涨跌幅、副行显示点位（指数类看涨跌幅更直观）。
+     美元指数 / 布伦特原油 / VIX 保持主数字为点位，不参与对换。 */
   var ITEMS = [
-    { key: 'nq',    title: '纳指100期货', tag: 'NQ1!',    em: '103.NQ00Y', tv: ['CME_MINI:NQ1!', 'NASDAQ:NDX'] },
-    { key: 'kospi', title: '韩国综合指数', tag: 'KOSPI',  em: '100.KS11',  tv: ['KRX:KOSPI', 'TVC:KOSPI'] },
-    { key: 'n225',  title: '日经225',     tag: 'N225',    em: '100.N225',  tv: ['TVC:NI225'], emFirst: true },
-    { key: 'twii',  title: '台湾加权指数', tag: 'TWII',   em: '100.TWII',  tv: ['TVC:TWII'], emFirst: true },
-    { key: 'a50',   title: '富时中国 A50', tag: 'A50期指', em: '104.CN00Y', tv: ['SGX:CN1!', 'TVC:CN1!'] },
+    { key: 'nq',    title: '纳指100期货', tag: 'NQ1!',    em: '103.NQ00Y', tv: ['CME_MINI:NQ1!', 'NASDAQ:NDX'], swapPct: true },
+    { key: 'kospi', title: '韩国综合指数', tag: 'KOSPI',  em: '100.KS11',  tv: ['KRX:KOSPI', 'TVC:KOSPI'], swapPct: true },
+    { key: 'n225',  title: '日经225',     tag: 'N225',    em: '100.N225',  tv: ['TVC:NI225'], emFirst: true, swapPct: true },
+    { key: 'twii',  title: '台湾加权指数', tag: 'TWII',   em: '100.TWII',  tv: ['TVC:TWII'], emFirst: true, swapPct: true },
+    { key: 'a50',   title: '富时中国 A50', tag: 'A50期指', em: '104.CN00Y', tv: ['SGX:CN1!', 'TVC:CN1!'], swapPct: true },
     { key: 'dxy',   title: '美元指数（DXY）', tag: 'DXY', kind: 'dxy' },
     { key: 'brent', title: '布伦特原油',   tag: 'UKOIL',  em: '112.B00Y',  tv: ['ICEEUR:BRN1!', 'TVC:UKOIL'] },
-    { key: 'avg',   title: 'A股平均股价',  tag: '800005', unit: '元', em: '47.800005' },
+    { key: 'avg',   title: 'A股平均股价',  tag: '800005', unit: '元', em: '47.800005', swapPct: true },
     { key: 'vix',   title: 'VIX恐慌指数',  tag: 'VIX',    kind: 'vix' }
   ];
 

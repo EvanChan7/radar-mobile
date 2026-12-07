@@ -101,8 +101,8 @@
     });
   }
 
-  function renderMacroCard(key, q, unit) {
-    var node = macroNodes[key];
+  function renderMacroCard(item, q) {
+    var node = macroNodes[item.key];
     if (!node) return;
     if (!q || !(q.p > 0)) {
       R.setText(node.val, '-');
@@ -111,16 +111,26 @@
       R.setClass(node.sub, 'm-ov-sub num');
       return;
     }
+    var unit = item.unit || '';
     var valTxt = q.p >= 1000 ? q.p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : q.p.toFixed(2);
     if (unit) valTxt += unit;
     var pct = isFinite(q.pct) ? q.pct : 0;
     var chg = isFinite(q.chg) ? q.chg : 0;
-    var sign = pct > 0 ? '+' : '';
-    var chgTxt = chg.toFixed(2);
+    var pctTxt = (pct > 0 ? '+' : '') + pct.toFixed(2) + '%';
+    var cls = F.valClass(pct);
+
+    if (item.swapPct) {
+      /* 指数类：主数字 = 涨跌幅，副行 = 点位（颜色只跟涨跌，副行保持中性） */
+      R.setText(node.val, pctTxt);
+      R.setClass(node.val, 'm-ov-v num ' + cls);
+      R.setText(node.sub, valTxt);
+      R.setClass(node.sub, 'm-ov-sub num');
+      return;
+    }
     R.setText(node.val, valTxt);
-    R.setClass(node.val, 'm-ov-v num ' + F.valClass(pct));
-    R.setText(node.sub, sign + pct.toFixed(2) + '% (' + chgTxt + ')');
-    R.setClass(node.sub, 'm-ov-sub num ' + F.valClass(pct));
+    R.setClass(node.val, 'm-ov-v num ' + cls);
+    R.setText(node.sub, pctTxt + ' (' + chg.toFixed(2) + ')');
+    R.setClass(node.sub, 'm-ov-sub num ' + cls);
   }
 
   function renderAucStats() {
@@ -188,15 +198,23 @@
       R.setText(el.ovVolDelta, '-');
       R.setClass(el.ovVolDelta, 'm-ov-v num val-flat');
     }
-    R.setText(el.ovTotalAmt, info.totalAmtYi > 0
-      ? ('两市成交 ' + (info.totalAmtYi >= 10000 ? (info.totalAmtYi / 10000).toFixed(2) + '万亿' : Math.round(info.totalAmtYi) + '亿'))
-      : '两市成交 -');
+    /* 预测成交总额：当日累计成交额 ÷ 日内 U 型成交量进度。
+       进度太小（开盘头几分钟）时外推毫无意义，宁可显示「-」也不给假数字。 */
+    var projYi = (info.totalAmtYi > 0 && info.prog >= 0.05) ? (info.totalAmtYi / info.prog) : 0;
+    R.setText(el.ovTotalAmt, projYi > 0
+      ? ('预测成交 ' + (projYi >= 10000 ? (projYi / 10000).toFixed(2) + '万亿' : Math.round(projYi) + '亿'))
+      : '预测成交 -');
+    if (el.ovTotalAmt) {
+      el.ovTotalAmt.title = projYi > 0
+        ? ('已成交 ' + Math.round(info.totalAmtYi) + '亿 · 日内进度 ' + (info.prog * 100).toFixed(0) + '%')
+        : '开盘 10 分钟后给出全天成交额推算';
+    }
 
     /* 3. 9 项全球与 A 股核心指标卡片 */
     var mq = S.macroQuotes || {};
     var items = (R.MacroQuotes && R.MacroQuotes.ITEMS) || [];
     for (var i = 0; i < items.length; i++) {
-      renderMacroCard(items[i].key, mq[items[i].key], items[i].unit || '');
+      renderMacroCard(items[i], mq[items[i].key]);
     }
   }
 
