@@ -106,11 +106,8 @@
     for (var i = 0; i < list.length; i++) if (list[i].code === code) return list[i];
     return null;
   }
-  /* 持仓视角：该股在持仓记录里有仓位（shares > 0）。信号与分数同一套，只有动作文案不同。 */
-  function isHolding(code) {
-    var stk = stockOf(code);
-    return !!(stk && stk.shares > 0);
-  }
+  /* 移动端不记录仓位（2026-12-07 明确）：信号只有「候选」一种动作文案，
+     原来那套「有仓位时换成持有动作 + 兑现窗口提示」的逻辑属于 PC 端账本，已删除。 */
 
   /* ---------------- 采样 ---------------- */
   /* 一个轨迹点。bk = 腾讯五档（可能为空：东财通道没有盘口） */
@@ -760,23 +757,8 @@
   }
 
   /* 持仓视角「冲高兑现窗口」（§6，仅提示） */
-  function holdWindow(ent, av, q) {
-    var H = CFG.HOLD_WIN, cur = curHms();
-    if (cur < H.fromHms || !av || !(ent.hiSince > 0)) return '';
-    if (cur >= H.toHms) return '时间窗结束';
-    var px = q && q.price > 0 ? q.price : 0;
-    if (!(px > 0)) return '';
-    var gain = (ent.hiSince - av.px25) / av.px25 * 100;
-    var pull = (ent.hiSince - px) / ent.hiSince * 100;
-    if (gain >= H.gainMin && pull >= Math.max(H.pullMin, H.pullK * gain)) return '冲高回落，兑现窗口';
-    var lastO = ent.openPts.length ? ent.openPts[ent.openPts.length - 1] : null;
-    var vwap = lastO && lastO.vw > 0 ? lastO.vw : 0;
-    if (gain < H.stallGain && vwap > 0 && (px - vwap) / vwap * 100 <= -H.stallVwap) return '冲不动，转弱';
-    return '';
-  }
-
   /* ---------------- Tooltip（§8，固定 7 段） ---------------- */
-  function buildTip(av, live, holdNote, view, missList, tags) {
+  function buildTip(av, live, missList, tags) {
     var L = [];
     var conf = Math.round(av.conf * 100);
     L.push('① 结论：' + av.sigName + ' · ' + Math.round(live ? live.S : av.S) + ' 分 · ' +
@@ -814,7 +796,7 @@
       (av.snap && av.snap.recovered ? ' · 静态恢复（开晚了的补点）' : '') +
       (missList.length ? ' · 缺 ' + missList.join('/') : ''));
     var def = signalDef(av.sig);
-    L.push('⑥ 动作：' + (view === 'hold' ? def.hold : def.cand) + (holdNote ? '；' + holdNote : ''));
+    L.push('⑥ 动作：' + def.cand);
     if (live) {
       L.push('⑦ 验证：' + live.label + ' · ΔS ' + sgn(live.dS, 0) +
         ' · 较开盘 ' + sgn(live.vsOpen) + '% · 较均价 ' + (live.vsVwap === null ? '未知' : sgn(live.vsVwap) + '%') +
@@ -830,7 +812,11 @@
     var pc = q && q.preClose > 0 ? q.preClose : 0;
     var px = q && q.price > 0 ? q.price : (q && q.open > 0 ? q.open : 0);
     if (!(pc > 0) || !(px > 0)) return '不评分';
-    return '高开' + sgn((px - pc) / pc * 100, 1) + '%';
+    /* 标签跟着方向走：低开写成「高开-1.0%」，是卡片上最刺眼的一处自相矛盾。
+       按展示精度（一位小数）先定档，避免出现「高开+0.0%」。 */
+    var pct = Math.round((px - pc) / pc * 1000) / 10;
+    if (pct === 0) return '平开';
+    return (pct > 0 ? '高开' : '低开') + sgn(pct, 1) + '%';
   }
 
   /* 页面开晚了（9:25 之后才打开 / 刷新）的**静态恢复**：
@@ -943,9 +929,7 @@
       ? liveVerify(code, ent, av, q)
       : (cur >= CFG.LIVE.freezeHms ? (ent.liveLast || null) : null);
     if (live && cur >= CFG.LIVE.freezeHms) live.frozen = true;
-    var holdNote = isHolding(code) ? holdWindow(ent, av, q) : '';
     var score = live ? live.S : av.S;
-    var view = isHolding(code) ? 'hold' : 'cand';
     var suffix = '';
     if (cur < 92500) suffix += CFG.CONF.suffixTemp;
     else if (av.level === 'C') suffix += CFG.CONF.suffixC;
@@ -960,16 +944,26 @@
       score: Math.round(score), av: av.S, grade: gradeOf(score),
       shortTag: av.sigName + ' ' + Math.round(score) + suffix + tagTxt,
       label: av.sigName, sig: av.sig, ot: av.ot, level: av.level, conf: av.conf,
-      tags: tags, live: live, view: view,
+      tags: tags, live: live,
       isTemp: cur < 92500, isStatic: av.level === 'C',
-      tip: buildTip(av, live, holdNote, view, av.miss, tags),
+      tip: buildTip(av, live, av.miss, tags),
       openPct: av.g, volRatioPct: av.avr
     };
   }
 
+  /* 每屏渲染都会给每张卡片调一次 get()：50 张卡片 × 每秒 2~3 次渲染 =
+     每秒上百次 buildAV + AuctionLog.onEval，手机上就是卡顿的来源。
+     这里按「轨迹点数 / 开盘验证点数 / 是否已定格 / 行情时间戳 / 5 秒时钟」做记忆，
+     数据没变就直接返回同一份结论。 */
+  var evMemo = {};
   function get(code) {
     loadAll();
-    if (!code || !shouldTrack(code)) return null;
+    if (!code) return null;
+    /* 展示不跟采样门槛走：卡片在眼前就要能看到已有的竞价结论。
+       以前这里复用了 shouldTrack()（只认自选 + 选中股），于是切到自建分组后，
+       卡片上的竞价胶囊要点开卡片（变成选中股）才出现。 */
+    if (R.isFundCode && R.isFundCode(code)) return null;
+    if (R.App && R.App.isEtf && R.App.isEtf(code)) return null;
     if (!isTradingDay()) return null;
     var hms = curHms();
     var ent = db.items[code];
@@ -986,17 +980,25 @@
       if (hms < 92000) return { score: null, grade: 'mid', shortTag: '观察中', label: '观察中', tip: '① 结论：观察中\n⑤ 数据：等待首帧快照', isTemp: true, noScore: true };
       return null;
     }
+    var memoKey = [
+      ent.pts.length, ent.openPts ? ent.openPts.length : 0, ent.snap925 ? 1 : 0,
+      (q && q.quoteTs) || 0, Math.floor(Date.now() / 5000)
+    ].join('|');
+    var memo = evMemo[code];
+    if (memo && memo.key === memoKey && memo.ev) return memo.ev;
     /* 9:40 起冻结：不再重算；把最后一次验证结果标成 frozen，但绝不再变更分数。 */
     if (hms >= CFG.LIVE.freezeHms && ent.eval) {
       if (ent.eval.live) ent.eval.live.frozen = true;
       if (R.AuctionLog && R.AuctionLog.onEval) R.AuctionLog.onEval(code, ent, ent.eval, q);
       saveSoon();
+      evMemo[code] = { key: memoKey, ev: ent.eval };
       return ent.eval;
     }
     var ev = evaluate(code, ent, q || {});
     ent.eval = ev;
     saveSoon();
     if (R.AuctionLog && R.AuctionLog.onEval) R.AuctionLog.onEval(code, ent, ev, q);
+    evMemo[code] = { key: memoKey, ev: ev };
     return ev;
   }
 
@@ -1011,6 +1013,7 @@
     e.av = null;
     var out;
     try { out = evaluate(code, e, q || {}); } finally { hmsOverride = 0; }
+    delete evMemo[code];
     return out;
   }
 
@@ -1025,10 +1028,14 @@
     keyPoints: keyPoints,
     buildAV: buildAV,
     ensureHist: function (code, name, pc) { D.ensureHist(code, name, pc); },
-    /* 兼容 tdx-bs.js：它读 auctionMap[code].snap925.a */
+    /* 暴露原始采样（含 snap925.a 竞价金额）。页面里目前没有消费方 ——
+       原来唯一的读者是 model/tdx-bs.js（通达信 BS 指标引擎），
+       2026-12-07 用户确认不再使用该指标，文件已直接删除。
+       这个出口保留：调试 / 验收时能直接看到逐笔采样，且它只是返回一个对象引用，零开销。 */
     items: function () { loadAll(); return db.items; },
     clear: function () {
       db = { day: todayYmd(), items: {} };
+      evMemo = {};
       S.auctionMap = db.items;
       try { localStorage.removeItem(K.TRAJ); } catch (e) {}
     }

@@ -16,12 +16,6 @@
     activeGroupId: '',    // 当前分组 id；列表只显示这一组的股票
     stocks: [],           // 全部股票（含所有分组），每项带 group 字段
     notes: {},            // 股票备注：{ code: '文字' }，按 code 存 —— 同一只票在多个分组里共用一条备注
-    /* 持仓盈亏的账本（只有「持仓」分组会写）：
-         realized     已实现盈亏（元）：卡片被删除 = 按现价卖出，累加到这里，**跨天不清**
-         realizedBase 已卖出部分的成本合计（元）：做分母，删掉一只票不会让总比例跳一下
-       每股的持股数 shares 与成本价 cost 挂在股票记录上，见 main.js 的 setShares / setCost。
-       day 是上一版「每日 09:00 重置」留下的字段，现在只做兼容读入，不再参与计算。 */
-    hold: { realized: 0, realizedBase: 0 },
     quotesMap: {},        // 观察池实时快照
     seriesCache: {},      // 组装好的分时 / 日线序列
     rawKlinesCache: {},   // 分钟资金流原始行（用于单调合并）
@@ -146,8 +140,6 @@
     o.activeGroupId = state.activeGroupId;
     o.stocks = state.stocks;
     o.notes = state.notes || {};
-    /* 持仓账本跟着观察池一起存：它和股票是同一条命，分开放会出现「股票回来了、盈亏没了」 */
-    o.hold = state.hold || null;
     return o;
   }
 
@@ -165,8 +157,7 @@
     if (Array.isArray(p)) return JSON.stringify(p);
     return JSON.stringify({
       v: p.v, empty: p.empty === true, groups: p.groups,
-      activeGroupId: p.activeGroupId, stocks: p.stocks, notes: p.notes || {},
-      hold: p.hold || null
+      activeGroupId: p.activeGroupId, stocks: p.stocks, notes: p.notes || {}
     });
   }
 
@@ -198,11 +189,16 @@
     lsSet(HIST_KEY, JSON.stringify(arr));
   }
 
-  /* —— 系统固定分组（持仓 / 自选）——
+  /* —— 系统固定分组（出厂只有「自选」）+ 「持仓」只读名单 ——
      由 Config.FIXED_GROUPS 定义，始终存在、不可删除（可以改名）。
-     老数据里已经有同名分组的（用户自己建的「持仓」），在这里就地收编：换成固定 id、
-     挂上 fixed 标记，组内股票通过 remap 改指向 —— 一只都不会丢，也不会多出一个空组。
-     顺序固定为「固定分组在前、用户自建分组在后」，和下拉里的排列一致。 */
+     老数据里已经有同名分组的，在这里就地收编：换成固定 id、挂上 fixed 标记，
+     组内股票通过 remap 改指向 —— 一只都不会丢，也不会多出一个空组。
+     顺序固定为「固定分组在前、用户自建分组在后」，和下拉里的排列一致。
+
+     注意：移动端**没有** sys_hold，也**没有**仓位口径。「持仓」是用户自己的分组
+     （或老存档带过来的同 id 组），只是被就地补上 fixed 标记变成只读名单 ——
+     不换 id、不 remap、不写 hold 字段（写了界面就会去要仓位）。
+     它的数据优先级由 main.js 的 holdGroupIds 按组名判断，与这里的标记互不依赖。 */
   function normalizeGroups(raw) {
     var defs = C.FIXED_GROUPS || [];
     var byId = {}, byName = {};
@@ -222,19 +218,42 @@
       out.push({
         id: def.id,
         name: (g && cleanName(g.name)) || def.name,
-        fixed: true,
-        hold: !!def.hold,
-        /* paper = 「模拟」组：组内股票由模拟盘账本派生，不吃观察池里的卡片。
-           标记必须跟着分组一起存进 state，界面据此决定能不能加票 / 删票。 */
-        paper: !!def.paper
+        fixed: true
       });
     });
+    /* 「持仓」只读名单的目标组 id：先找名字正好是「持仓」的，没有才退到第一个含「持仓」的。
+       放在固定组收编之后算，used 里已经有了被收编的组，不会把固定组重复算进去；
+       也不会出现「持仓 2 排在前面、反而把真·持仓挤掉」。 */
+    var holdPinId = '';
+    for (var i1 = 0; i1 < raw.length && !holdPinId; i1++) {
+      if (raw[i1].name === '持仓' && !used[raw[i1].id]) holdPinId = raw[i1].id;
+    }
+    for (var i2 = 0; i2 < raw.length && !holdPinId; i2++) {
+      if (/持仓/.test(raw[i2].name) && !used[raw[i2].id]) holdPinId = raw[i2].id;
+    }
     raw.forEach(function (g) {
       if (used[g.id]) return;
+      /* 老存档里可能带 PC 端的「模拟」组（sys_paper，组内股票由账本派生）。
+         移动端没有账本，这个组必然是空的；留着只会让人看到一个永远 0 只票的分组，
+         所以在迁移时就地丢掉 —— 它从来没有过真实持仓，丢掉不损失任何用户数据。 */
       if (g.id === 'sys_paper') return;
       /* 用户自建分组不许占用固定分组的 id（理论上撞不上，撞上就以固定分组为准） */
       if (defs.some(function (d) { return d.id === g.id; })) return;
-      out.push({ id: g.id, name: g.name });
+      /* —— 「持仓」只读名单（2026-12-07 用户要求）——
+         「持仓」是用户最在意的那一份名单，不能误删、也不该被顺手改名。
+         但它**不是**出厂固定组：FIXED_GROUPS 里不声明它，因为移动端不承载仓位口径
+         （一旦进了 FIXED_GROUPS 就容易被理解成「这里有持仓账本」）。
+         所以这里就地补一个 fixed 标记，**不换 id、不 remap 股票** ——
+         除既有的 fixed 字段（和「自选」一样会跟着落盘、读入时重算）之外，
+         存档结构没有任何变化，迁移风险为零；数据优先级仍由 main.js 的 holdGroupIds
+         按组名判断，两条线互不依赖（这里将来被去掉，优先级也不会掉）。
+         只钉一个组：用户建了「持仓 2 / 持仓短线」之类时，其余的仍是普通组，
+         可以自由删 —— 否则两个以上 fixed 组会让分组面板再也删不掉任何东西。
+         认领优先级：名字正好是「持仓」的 > 第一个含「持仓」的。 */
+      var pin = (g.id === holdPinId);
+      var rec = { id: g.id, name: g.name };
+      if (pin) rec.fixed = true;
+      out.push(rec);
     });
     return { groups: out, remap: remap };
   }
@@ -256,9 +275,9 @@
 
     var ids = {};
     groups.forEach(function (g) { ids[g.id] = 1; });
-    /* 分组悬空的股票落到「自选」（第一个非持仓的固定分组）——
-       不能落到持仓：持仓意味着有仓位，凭空塞进去会被算进总盈亏。 */
-    var fallbackGid = (groups.filter(function (g) { return !g.hold; })[0] || groups[0]).id;
+    /* 分组悬空的股票落到第一个固定分组（「自选」）。移动端没有盈亏口径，
+       所以这里不再需要「避开持仓组」的额外判断。 */
+    var fallbackGid = groups[0].id;
 
     var stocks = [];
     var seen = {};
@@ -274,12 +293,7 @@
         /* kind==='etf' 表示场内基金（ETF/LOF）。老数据没有这个字段时按代码段推断，
            否则升级之后老的 ETF 会被当成股票，去拉一堆它没有的资金流。 */
         kind: (s.kind === 'etf' || (!s.kind && R.isFundCode(s.code))) ? 'etf' : '',
-        group: gid,
-        /* 持股数与成本价：只有「持仓」分组会用到，其它分组带着也无害。
-           持股数强制对齐到 100 股整数倍 —— A 股最小交易单位，脏数据在这里就被挡掉；
-           成本价留 3 位小数（ETF 报价 4.193 这种）。成本 0 = 没填，这只票不计入盈亏。 */
-        shares: Math.max(0, Math.round((+s.shares || 0) / C.HOLD_STEP) * C.HOLD_STEP),
-        cost: +s.cost > 0 ? Math.min(C.HOLD_MAX_PRICE, Math.round(+s.cost * 1000) / 1000) : 0
+        group: gid
       });
     });
 
@@ -302,15 +316,6 @@
     var actRaw = remap[parsed.activeGroupId] || parsed.activeGroupId;
     var activeId = ids[actRaw] ? actRaw : groups[0].id;
     var want = stocks.filter(function (s) { return s.group === activeId; })[0];
-
-    /* 持仓账本：老存档没有这个字段，缺省成空账。
-       老存档里的 hold.day 是上一版「每日 09:00 重置」用的，现在盈亏一直累计，
-       这个字段已经没有意义，读的时候直接丢掉（省得以后有人以为它还在起作用）。 */
-    var hd = (parsed.hold && typeof parsed.hold === 'object') ? parsed.hold : null;
-    state.hold = {
-      realized: hd && isFinite(+hd.realized) ? +hd.realized : 0,
-      realizedBase: hd && isFinite(+hd.realizedBase) ? +hd.realizedBase : 0
-    };
 
     state.groups = groups;
     state.activeGroupId = activeId;
@@ -399,10 +404,10 @@
     return best;
   }
 
-  /* 主键读得出来、但内容正好等于「出厂默认」：两个系统分组（持仓 / 自选）+ 出厂那批票。
+  /* 主键读得出来、但内容正好等于「出厂默认」：固定分组 + 出厂那批票。
      用户不会把自己的观察池整理成恰好等于出厂值，所以这个形状几乎只有一种来路 ——
      上一次启动被 resetWatchlist() 覆盖过。
-     出厂股票列表现在是空的，于是「2 个组 + 0 只票」也长得像出厂值；这种情况必须靠
+     出厂股票列表现在是空的，于是「1 个组 + 0 只票」也长得像出厂值；这种情况必须靠
      empty 标记区分：带 empty:true 的是用户自己把票删光了（合法状态，不许自作主张恢复），
      没有这个标记的才当作被重置过。 */
   function looksLikeReset(parsed) {
@@ -419,6 +424,39 @@
     return a === b;
   }
 
+  /* —— 老存档洗盘（2026-12-07）——
+     移动端不承载仓位：读入时已经把 shares / cost / 顶层 hold 账本 / sys_paper「模拟」组
+     全部丢掉了。但盘上那份 JSON 还带着它们，会一直躺到用户下次改分组才被覆盖。
+     留着只有一个后果：以后翻存档的人（包括我自己）又以为移动端有仓位口径。
+     所以采用一份老存档后，发现这些字段就地重写一次，洗掉。
+     只在「确认采用」之后调用，绝不在 tryAdopt 的试装路径里写 —— 试装的是候选存档，
+     写回去会污染主键。 */
+  var LEGACY_PC_KEYS = { shares: 1, cost: 1 };
+  function slimLegacy(raw) {
+    var p = null;
+    try { p = JSON.parse(raw); } catch (e) { return false; }
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+    var stale = (p.hold !== undefined);
+    if (Array.isArray(p.stocks)) {
+      for (var i = 0; i < p.stocks.length && !stale; i++) {
+        var s = p.stocks[i];
+        if (!s) continue;
+        for (var k in LEGACY_PC_KEYS) { if (s[k] !== undefined) { stale = true; break; } }
+      }
+    }
+    if (!stale && Array.isArray(p.groups)) {
+      for (var j = 0; j < p.groups.length; j++) {
+        if (p.groups[j] && p.groups[j].id === 'sys_paper') { stale = true; break; }
+      }
+    }
+    if (!stale) return false;
+    var next = snapshotRaw();
+    if (next === raw) return false;
+    lsSet(C.WATCHLIST_KEY, next);
+    lastContents = contentRaw();
+    return true;
+  }
+
   /* 从存档里取回最完整的一份。返回说明对象，取不回返回 null。 */
   function autoRestore() {
     var best = richestCand();
@@ -429,6 +467,7 @@
     lsSet(C.WATCHLIST_KEY, best.raw);
     lastContents = contentRaw();
     try { lastWriteTs = JSON.parse(best.raw).ts || 0; } catch (e) {}
+    slimLegacy(best.raw);
     return { from: best.from, stocks: res.stocks, groups: res.groups };
   }
 
@@ -446,6 +485,7 @@
         var primObj = null;
         try { primObj = JSON.parse(primary); } catch (e) {}
         if (looksLikeReset(primObj)) recoveredInfo = autoRestore();
+        else slimLegacy(primary);
         return;
       }
       /* 读不出来不等于数据没了：原文原封不动留一份，下次换成正常代码还能捡回来。
@@ -472,13 +512,13 @@
     lastContents = contentRaw();
   }
 
-  /* 出厂状态：两个系统固定分组（持仓 / 自选）+ 出厂股票（当前是空）+ 空账本。
-     注意这里不再造用户分组 —— 用户点「新建分组」才会出第三个组。 */
+  /* 出厂状态：固定分组（自选）+ 出厂股票（当前是空）。
+     注意这里不再造用户分组 —— 用户点「新建分组」才会出现第二个组。 */
   function resetWatchlist() {
     var defs = C.FIXED_GROUPS || [];
     state.groups = defs.length
       ? defs.map(function (def) {
-          return { id: def.id, name: def.name, fixed: true, hold: !!def.hold, paper: !!def.paper };
+          return { id: def.id, name: def.name, fixed: true };
         })
       : [makeGroup()];
     state.activeGroupId = state.groups[0].id;
@@ -487,7 +527,6 @@
       return s;
     });
     state.notes = {};
-    state.hold = { realized: 0, realizedBase: 0 };
     /* 出厂观察池是空数组（2026-11 用户要求默认不带股票），所以这里不能直接取 [0].code */
     state.selectedCode = state.stocks.length ? state.stocks[0].code : '';
   }

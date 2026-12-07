@@ -190,25 +190,26 @@
     GRADE: { strong: 70, good: 55, mid: 45, weak: 30 },
 
     /* —— 主信号表（§5，自上而下取第一个命中的）——
-       cand = 候选视角动作；hold = 持仓视角动作。措辞统一用「关注 / 回避 / 兑现窗口」。 */
+       cand = 看盘视角的动作建议。移动端不记录仓位，所以原来那套 hold（持仓动作）
+       已删除；措辞统一用「关注 / 回避 / 兑现窗口」。 */
     SIGNALS: [
-      { id: 'seal', name: '一字封板', cand: '买不到，只跟踪封单与是否开板', hold: '持有；弱封则盯开板' },
-      { id: 'fake', name: '诱多撤单', cand: '回避，开盘多为最高点', hold: '开盘冲高即兑现，不加仓' },
-      { id: 'limitdown', name: '跌停开盘', cand: '回避', hold: '按预设止损预案' },
-      { id: 'limitbid', name: '涨停竞价', cand: '观察是否开板回封，不追已封死', hold: '持有，盯封单' },
-      { id: 'lock', name: '锁筹抢筹', cand: '开盘一点火就飞，买不到也要盯', hold: '持有待冲高' },
-      { id: 'tailbid', name: '尾盘抢筹', cand: '重点盯，9:30–9:35 站稳 VWAP 再确认', hold: '持有' },
-      { id: 'wash', name: '诱空洗盘', cand: '看开盘能否直线上拉', hold: '持有，别被吓出局' },
-      { id: 'contra', name: '逆势抢筹', cand: '重点盯', hold: '持有' },
-      { id: 'thinup', name: '缩量高开', cand: '放弃', hold: '高开无承接，冲高兑现' },
-      { id: 'highsell', name: '高位出货', cand: '回避', hold: '以兑现为主' },
-      { id: 'failstrong', name: '该强不强', cand: '回避', hold: '减仓 / 兑现' },
-      { id: 'taildump', name: '尾盘砸盘', cand: '回避', hold: '减仓' },
-      { id: 'toohigh', name: '高开过大', cand: '不追，等回踩', hold: '早盘冲高兑现' },
-      { id: 'sellpress', name: '卖压压顶', cand: '回避', hold: '谨慎' },
-      { id: 'sweet', name: '甜点高开', cand: '观察', hold: '持有' },
-      { id: 'ignored', name: '无人关注', cand: '不参与', hold: '无变化' },
-      { id: 'flat', name: '竞价平淡', cand: '—', hold: '—' }
+      { id: 'seal', name: '一字封板', cand: '买不到，只跟踪封单与是否开板' },
+      { id: 'fake', name: '诱多撤单', cand: '回避，开盘多为最高点' },
+      { id: 'limitdown', name: '跌停开盘', cand: '回避' },
+      { id: 'limitbid', name: '涨停竞价', cand: '观察是否开板回封，不追已封死' },
+      { id: 'lock', name: '锁筹抢筹', cand: '开盘一点火就飞，买不到也要盯' },
+      { id: 'tailbid', name: '尾盘抢筹', cand: '重点盯，9:30–9:35 站稳 VWAP 再确认' },
+      { id: 'wash', name: '诱空洗盘', cand: '看开盘能否直线上拉' },
+      { id: 'contra', name: '逆势抢筹', cand: '重点盯' },
+      { id: 'thinup', name: '缩量高开', cand: '放弃' },
+      { id: 'highsell', name: '高位出货', cand: '回避' },
+      { id: 'failstrong', name: '该强不强', cand: '回避' },
+      { id: 'taildump', name: '尾盘砸盘', cand: '回避' },
+      { id: 'toohigh', name: '高开过大', cand: '不追，等回踩' },
+      { id: 'sellpress', name: '卖压压顶', cand: '回避' },
+      { id: 'sweet', name: '甜点高开', cand: '观察' },
+      { id: 'ignored', name: '无人关注', cand: '不参与' },
+      { id: 'flat', name: '竞价平淡', cand: '—' }
     ],
     SWEET: { gMin: 2, gMax: 5, qbMin: 2, sMin: 55 },
     IGNORED: { gAbsMax: 1, qbMax: 1.5 },
@@ -243,12 +244,6 @@
     },
 
     /* —— 持仓视角「冲高兑现窗口」（§6，仅提示）—— */
-    HOLD_WIN: {
-      fromHms: 93000, toHms: 100000,
-      gainMin: 2, pullK: 0.35, pullMin: 0.8,
-      stallGain: 1, stallVwap: 0.3
-    },
-
     /* —— 降级（§10.1）—— */
     DEGRADE: {
       noBookConfK: 0.85,

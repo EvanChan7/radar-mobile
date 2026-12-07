@@ -115,19 +115,91 @@
     renderFirst = 0;
   };
 
+  /* 行情分级：0 = 选中股（画图用，最短 TTL）；1 = 用户眼前这一屏的股票（当前分组 + 自选）；
+     2 = 别的分组（不同步，切过去再拉）。
+     这里原来只把「自选」算作 1 级 —— 一旦切到自建分组，整屏卡片的快照就不再请求，
+     竞价模型也因 shouldTrack(code) 为 false 而不采样，于是出现「不点开卡片股价不动、
+     竞价胶囊点开才有」的现象。卡片就在眼前，就必须和选中股一样保持新鲜。 */
+  var MAX_SNAP_CODES = 60;                 // 单次 ulist 请求最多带多少只（URL 长度与上游解析都有上限）
+
+  /* —— 持仓分组（2026-12-07 用户要求：持仓的数据优先级最高）——
+     判定不能绑死某一个 id：这套 core 是从主线裁出来的，FIXED_GROUPS 里只剩「自选」，
+     sys_hold 的 hold 标记已经丢了；而老存档里 sys_hold 那一组的名字还在。所以两条路都认：
+       ① 分组带 hold 标记；
+       ② 分组名里有「持仓」（老存档 / 用户把 sys_hold 改名）。
+     移动端不记录仓位，所以没有「按 shares 挑股票」的第三条路 —— 那属于 PC 端。 */
+  function holdGroupIds() {
+    var out = [];
+    (S.groups || []).forEach(function (g) {
+      if (!g || !g.id) return;
+      if (g.hold) { out.push(g.id); return; }
+      var nm = String(g.name || '').replace(/\s/g, '');
+      if (nm && (nm === '持仓' || nm.indexOf('持仓') >= 0)) out.push(g.id);
+    });
+    return out;
+  }
+  function isHoldCode(code, ids) {
+    if (!code) return false;
+    var gids = ids || holdGroupIds();
+    if (!gids.length) return false;
+    for (var i = 0; i < S.stocks.length; i++) {
+      var s = S.stocks[i];
+      if (s && s.code === code && gids.indexOf(s.group) >= 0) return true;
+    }
+    return false;
+  }
+  /* 持仓组的全部代码，保持组内顺序；用于「永远优先拉、优先渲染」 */
+  function holdCodes(ids) {
+    var gids = ids || holdGroupIds(), seen = {}, out = [];
+    if (!gids.length) return out;
+    for (var i = 0; i < S.stocks.length; i++) {
+      var s = S.stocks[i];
+      if (!s || gids.indexOf(s.group) < 0) continue;
+      if (!/^\d{6}$/.test(s.code) || seen[s.code]) continue;
+      seen[s.code] = 1; out.push(s.code);
+    }
+    return out;
+  }
+  App.holdGroupIds = holdGroupIds;
+  App.isHoldCode = isHoldCode;
+
+  function tierGroupId() { return S.activeGroupId; }
   function stockTier(code) {
     if (!code) return 2;
     if (code === S.selectedCode) return 0;
     var watchId = C.WATCH_GROUP_ID || 'sys_watch';
+    var gids = holdGroupIds();
     for (var i = 0; i < S.stocks.length; i++) {
-      if (S.stocks[i].code === code && S.stocks[i].group === watchId) return 1;
+      var s = S.stocks[i];
+      if (s.code !== code) continue;
+      /* 持仓股无论当前在看哪个分组，都算「第一屏」：它是用户最关心的名单，
+         竞价/开盘验证也需要它连续采样。 */
+      if (gids.length && gids.indexOf(s.group) >= 0) return 1;
+      if (s.group === tierGroupId() || s.group === watchId) return 1;
     }
     return 2;
   }
   App.stockTier = stockTier;
 
-  function isPriorityGroup() {
-    return S.activeGroupId === (C.WATCH_GROUP_ID || 'sys_watch');
+  /* 当前这一屏要同步的股票，顺序就是优先级：
+     ① 持仓组 → ② 选中股 → ③ 当前分组 → ④ 自选。
+     持仓排在最前，是为了在任何切组状态下都不被 MAX_SNAP_CODES 截断掉。 */
+  function snapUniverse() {
+    var seen = {}, codes = [];
+    function add(code) {
+      if (!code || !/^\d{6}$/.test(code) || seen[code]) return;
+      seen[code] = 1;
+      codes.push(code);
+    }
+    holdCodes().forEach(add);
+    var sel = findStock(S.selectedCode);
+    if (sel) add(sel.code);
+    App.groupStocks().forEach(function (s) { add(s.code); });
+    var watchId = C.WATCH_GROUP_ID || 'sys_watch';
+    for (var i = 0; i < S.stocks.length; i++) {
+      if (S.stocks[i].group === watchId) add(S.stocks[i].code);
+    }
+    return codes;
   }
 
   /* —— 数据拉取 —— */
@@ -141,7 +213,15 @@
     if (darkPendingTimer) { clearTimeout(darkPendingTimer); darkPendingTimer = 0; }
     var codes = [];
     function add(c) { if (c && /^\d{6}$/.test(c) && !R.isFundCode(c) && codes.indexOf(c) < 0) codes.push(c); }
-    var sel = findStock(S.selectedCode); if (sel && !isEtf(sel)) add(sel.code);
+    /* 暗盘只有 12 个名额：先给持仓，再给选中股，再按当前屏补。
+       持仓的资金流是用户最关心的输入，不能被别的组的票挤掉。 */
+    var holdGidsD = holdGroupIds();
+    holdCodes(holdGidsD).forEach(function (c) {
+      if (codes.length >= 12) return;
+      var sk = findStock(c);
+      if (sk && !isEtf(sk)) add(c);
+    });
+    var sel = findStock(S.selectedCode); if (sel && !isEtf(sel) && codes.length < 12) add(sel.code);
     App.groupStocks().forEach(function (s) { if (!isEtf(s) && codes.length < 12) add(s.code); });
     if (!codes.length) return;
     darkBusy = true; darkTs = now;
@@ -163,62 +243,73 @@
       return Promise.resolve();
     }
     pollDark(manual);
-    var list = App.groupStocks();
-    var txIds = list.map(function (s) { return R.secId(s); });
-    var coreIds = [];
+    /* 一屏要同步的股票（持仓在最前）：选中股 + 当前分组 + 自选。
+       以前这里只有「当前分组是自选」时才批量拉，在自建分组里就退化成只拉选中那一只
+       —— 这正是「不点开卡片股价不动」的原因。 */
+    var codes = snapUniverse();
     function pushId(arr, id) { if (id && arr.indexOf(id) < 0) arr.push(id); }
 
-    var sel = findStock(S.selectedCode);
-    if (sel) {
-      var selId = R.secId(sel);
-      pushId(txIds, selId);
-      pushId(coreIds, selId);
-    }
-    /* 竞价/开盘验证只观察 selected + sys_watch（stockTier 0/1），最多 40 只。
-       其余分组仍按原来的选中股/当前优先组刷新，避免 2000 只观察池挤爆单批请求。 */
+    /* 持仓单独成批：用户明确要求「优先级最高」。
+       其余那批再大、再慢、甚至熔断，都不该让持仓的价格掉队，
+       所以持仓批用 high 优先级自己发一次，回来后立刻先渲染一帧。 */
+    var holdGids = holdGroupIds();
+    var holdIdList = [], restIdList = [];
+    codes.forEach(function (c) {
+      var stk = findStock(c) || { code: c, market: R.marketId(c) };
+      var id = R.secId(stk);
+      if (isHoldCode(c, holdGids)) pushId(holdIdList, id);
+      else pushId(restIdList, id);
+    });
+    /* 正在看持仓组时不必拆：持仓本来就是这一屏，同一份响应里一起更新，拆批只会多一次请求。
+       拆批只发生在「用户在别的分组」——这时持仓的更新不能等别人。 */
+    var holdOnScreen = holdGids.length && holdGids.indexOf(S.activeGroupId) >= 0;
+    var emIds = holdIdList.concat(restIdList);
+
     var bj = R.Time && R.Time.beijingNow ? R.Time.beijingNow() : new Date();
     var hms = bj.getHours() * 10000 + bj.getMinutes() * 100 + bj.getSeconds();
     var inAuctionWindow = hms >= 91500 && hms <= 92700;
     var inLiveVerify = hms >= 93000 && hms <= 93959;
-    var auctionIds = [];
-    if (!(inAuctionWindow || inLiveVerify) && !txIds.length && !coreIds.length) return Promise.resolve();
-    if (inAuctionWindow || inLiveVerify) {
-      var maxAuction = (R.AuctionCfg && R.AuctionCfg.POLL && R.AuctionCfg.POLL.maxCodes) || 40;
-      var seenAuction = {};
-      function addAuction(stk) {
-        if (!stk || !stk.code || seenAuction[stk.code] || auctionIds.length >= maxAuction) return;
-        if (R.isFundCode && R.isFundCode(stk.code)) return;
-        if (stockTier(stk.code) > 1) return;
-        seenAuction[stk.code] = true;
-        auctionIds.push(R.secId(stk));
-      }
-      addAuction(sel);
-      (S.stocks || []).forEach(addAuction);
-    }
-
-    if ((inAuctionWindow || inLiveVerify) && !auctionIds.length) return Promise.resolve();
-    var emIds = (inAuctionWindow || inLiveVerify)
-      ? auctionIds.slice()
-      : (isPriorityGroup() ? txIds.slice() : coreIds.slice());
     if (!emIds.length) return Promise.resolve();
 
     /* 四个大盘指数与个股同批请求，不另开腾讯 3 秒轮询。指数开盘涨幅用于 E7。 */
     if (inAuctionWindow || inLiveVerify) {
-      ['1.000001', '0.399001', '0.399006', '1.000688'].forEach(function (id) { pushId(emIds, id); });
+      ['1.000001', '0.399001', '0.399006', '1.000688'].forEach(function (id) {
+        pushId(restIdList.length ? restIdList : holdIdList, id);
+        pushId(emIds, id);
+      });
     }
-    var fallbackIds = (inAuctionWindow || inLiveVerify) ? emIds : txIds;
-    var txCodes = fallbackIds.map(function (id) {
+    if (restIdList.length > MAX_SNAP_CODES) restIdList.length = MAX_SNAP_CODES;
+    if (holdIdList.length > MAX_SNAP_CODES) holdIdList.length = MAX_SNAP_CODES;
+    /* 兜底只覆盖「这一轮真正发过的那批」，并守 60 只：腾讯一次拼全部代码，太长会直接断。
+       顺序仍是持仓在前，所以兜底也不会把持仓挤掉。 */
+    var txCodes = holdIdList.concat(restIdList).slice(0, MAX_SNAP_CODES).map(function (id) {
       var part = String(id).split('.');
       return (part[0] === '1' ? 'sh' : (part[0] === '2' ? 'bj' : 'sz')) + part[1];
     });
-    var emPath = function () {
-      if (!emIds.length) return Promise.resolve();
-      return R.Api.snapshots(emIds.join(','), { priority: manual ? 'high' : 'normal', urgent: manual })
+    function emPathFor(ids, hot) {
+      if (!ids.length) return Promise.resolve();
+      return R.Api.snapshots(ids.join(','), {
+        priority: (manual || hot) ? 'high' : 'normal',
+        urgent: !!(manual || hot)
+      })
         .then(function (json) {
           if (!R.Series.ingestSnapshots(json)) throw new Error('em empty');
           snapFallbackFails = 0; snapFallbackUntil = 0; snapFallbackAt = 0;
           if (R.AuctionData && R.AuctionData.ingestEmIndices) R.AuctionData.ingestEmIndices(json);
+          /* 持仓批不等主屏批：先把盈亏/持仓卡片推到最新 */
+          if (hot) App.renderSoon(0);
+          return json;
         });
+    }
+    var emPath = function () {
+      /* 只有一批时（正在看持仓组 / 没有持仓）合并发，守 URL 长度上限 */
+      if (holdOnScreen || !holdIdList.length || !restIdList.length) {
+        return emPathFor(emIds.slice(0, MAX_SNAP_CODES), false);
+      }
+      var pHold = emPathFor(holdIdList, true);
+      var pRest = emPathFor(restIdList, false);
+      /* 任一批失败都让外层走一次腾讯兜底（兜底带的是全部代码） */
+      return Promise.all([pHold, pRest]).then(function (r) { return r[1] || r[0]; });
     };
 
     /* 东财是唯一主源；只有失败才走腾讯兜底。东财熔断期间腾讯兜底也限频，
@@ -226,7 +317,7 @@
     return emPath().catch(function (e) {
       if (e && e.message === 'stale') return;
       var now = Date.now();
-      if (!txCodes.length || now < snapFallbackUntil || now - snapFallbackAt < 15000) return;
+      if (!txCodes.length || now < snapFallbackUntil || now - snapFallbackAt < 3000) return;
       snapFallbackAt = now;
       return R.Api.snapshotsTx(txCodes).then(function (json) {
         snapFallbackFails = 0; snapFallbackUntil = 0;
@@ -236,7 +327,7 @@
         }
       }).catch(function () {
         snapFallbackFails = Math.min(snapFallbackFails + 1, 5);
-        snapFallbackUntil = Date.now() + Math.min(180000, 15000 * Math.pow(2, snapFallbackFails - 1));
+        snapFallbackUntil = Date.now() + Math.min(60000, 3000 * Math.pow(2, snapFallbackFails - 1));
       });
     }).catch(noop);
   }
@@ -430,8 +521,12 @@
       lastSig = '';
       if (C.USE_MOCK_DATA && R.MockData) R.MockData.populateAll();
     }
-    if (S.isRefreshing && !manual) return Promise.resolve();
+    /* 上一轮还没收尾就跳过本轮 —— 但不能无限跳过：单个请求卡住 4.5s + 兜底会让
+       6s 心跳永远挤不进来，界面就成了「一直不更新」。超过 4s 就让新一轮顶上。 */
+    var nowRef = Date.now();
+    if (S.isRefreshing && !manual && nowRef - (S.refreshStartedAt || 0) < 4000) return Promise.resolve();
     S.isRefreshing = true;
+    S.refreshStartedAt = nowRef;
     R.Topbar.setBusy(true, manual);
 
     var settled = false, watchdog = 0;
@@ -520,6 +615,11 @@
   App.renameGroup = function (id, name) {
     var g = S.groups.find(function (x) { return x.id === id; });
     if (!g) return false;
+    /* 固定组（自选 / 持仓名单）不可改名：UI 已经不画铅笔，这里再兜一层 ——
+       否则旧缓存页面或控制台直接调用能绕过去。尤其「持仓」一旦被改名，
+       它的数据优先级（holdGroupIds 按组名识别）就会跟着丢，用户会突然觉得
+       「持仓怎么变卡了」，排查成本极高。 */
+    if (g.fixed) { R.Toast.show('「' + g.name + '」不可改名'); return false; }
     var n = R.Store.cleanName(name);
     if (!n) { R.Toast.show('分组名不能为空'); return false; }
     if (groupNameTaken(n, id)) { R.Toast.show('已有同名分组：' + n); return false; }
@@ -533,7 +633,11 @@
   App.removeGroup = function (id) {
     var fixed = S.groups.find(function (g) { return g.id === id; });
     if (fixed && fixed.fixed) {
-      R.Toast.show('「' + fixed.name + '」是系统分组，不能删除');
+      /* 文案要分清两种固定组：「自选」是出厂系统分组，「持仓」只是被钉成只读的用户名单。
+         都提示「系统分组」会让用户以为持仓是程序自带的、删不掉是个 bug。 */
+      R.Toast.show(/持仓/.test(fixed.name)
+        ? '「' + fixed.name + '」是持仓名单，不能删除（组内股票可照常增删）'
+        : '「' + fixed.name + '」是系统分组，不能删除');
       return false;
     }
     if (S.groups.length <= 1) { R.Toast.show('至少保留一个分组'); return false; }

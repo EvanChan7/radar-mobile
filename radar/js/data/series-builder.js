@@ -278,7 +278,7 @@
       var volumeValue = volumeFresh ? rawVol : (prev.volume || 0);
       var amountRaw = parseFloat(d.f6), amountFresh = d.f6 !== '-' && d.f6 !== null && d.f6 !== undefined && isFinite(amountRaw) && amountRaw > 0;
       var amountYuan = amountFresh ? amountRaw : (prev.amount || 0);
-      /* 今开（f17）：持仓盈亏每天 09:00 用它做基准 —— 盘前 f17 可能是 '-'，
+      /* 今开（f17）：开盘验证 / 竞价对比要用它做基准 —— 盘前 f17 可能是 '-'，
          这时退回上一轮拿到的今开，再退到昨收。 */
       var openPx = parseFloat(d.f17);
       if (!(openPx > 0)) openPx = prev.open > 0 ? prev.open : 0;

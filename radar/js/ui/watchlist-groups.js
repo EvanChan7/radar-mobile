@@ -23,7 +23,7 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  /* 只数统一问 App：模拟组里的票不在 S.stocks 里（是模拟盘持仓派生出来的），
+  /* 只数统一问 App：分组里的票可能不在 S.stocks 里（例如将来接别的数据源派生），
      在这里自己数会数成 0。 */
   function countIn(id) {
     if (R.App && R.App.countIn) return R.App.countIn(id);
@@ -47,7 +47,7 @@
     }
     var n = countIn(g.id);
     var on = g.id === S.activeGroupId;
-    /* 系统固定分组（持仓 / 自选）不显示删除按钮：留一个点了报错的 × 不如不给。
+    /* 系统固定分组（自选）不显示删除按钮：留一个点了报错的 × 不如不给。
        用户自建分组在只剩一个时同样不显示 —— 分组至少要留一个。
        但**空位必须留着**（.is-ph 占位），否则固定分组的按钮区比自建分组窄一档，
        右边那一列只数就会跟着左右错位 —— 用户实测截图里 9 和 6 差了小半个字。 */
@@ -55,15 +55,19 @@
       ? '<button class="wl-grp-ico" type="button" data-act="remove" title="删除分组（含组内股票）" aria-label="删除「' + esc(g.name) + '」">' +
           '<svg class="ic" aria-hidden="true"><use href="#i-xmark"/></svg></button>'
       : '<span class="wl-grp-ico is-ph" aria-hidden="true"></span>';
-    /* 系统固定分组（持仓 / 自选）连名字也不能改：它们是程序自己认的分组
-       （持仓组还牵着持仓账本的统计口径），改个名只会让人对不上账。
-       铅笔同样用占位 span 顶住 —— 少一个图标，右侧「只数」会往右跳半格。 */
+    /* 固定组连名字也不能改：改个名只会让人对不上。
+       铅笔同样用占位 span 顶住 —— 少一个图标，右侧「只数」会往右跳半格。
+       移动端没有「模拟盘」分组了（那是 PC 端的账本派生组），所以这里不再判 g.paper。 */
     var ren = !g.fixed
       ? '<button class="wl-grp-ico" type="button" data-act="rename" title="重命名" aria-label="重命名「' + esc(g.name) + '」">' +
           '<svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button>'
       : '<span class="wl-grp-ico is-ph" aria-hidden="true"></span>';
+    /* 提示要分清两种固定组：「自选」是出厂自带的系统分组；
+       「持仓」不是系统组，只是被钉成只读的用户名单（store.js normalizeGroups）。
+       都写成「系统分组」会让用户以为持仓也是出厂自带、删不掉是 bug。
+       只读的是**分组本身**，组里的股票照样能加能删 —— 文案里得说清楚。 */
     var tip = !g.fixed ? ''
-      : (g.paper ? '模拟盘分组：组内股票 = 模拟盘当前持仓，自动跟着账本变（不可删除 / 改名）'
+      : (/持仓/.test(g.name) ? '持仓名单：分组不可删除 / 改名，组内股票照常增删'
         : '系统分组，名称不可修改、也不可删除');
     return '<div class="wl-grp' + (on ? ' active' : '') + (g.fixed ? ' is-fixed' : '') +
       '" data-gid="' + esc(g.id) + '"' +
@@ -71,7 +75,10 @@
       '<button class="wl-grp-pick" type="button" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' +
         '<span class="wl-grp-check" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></span>' +
         '<span class="wl-grp-name">' + esc(g.name) + '</span>' +
-        (n ? '<span class="wl-grp-n num">' + n + '</span>' : '') +
+        /* 只数 0 也要显示（2026-12-07 用户要求）：以前 0 只时整块不渲染，
+           固定组（自选）那一行的右侧就比别的组空一档，看着像少了东西。
+           数字恒存在，所有行的只数右边界就永远在同一条竖线上。 */
+        '<span class="wl-grp-n num">' + n + '</span>' +
       '</button>' +
       ren +
       del +

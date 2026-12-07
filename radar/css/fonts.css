@@ -3,9 +3,8 @@
    全站数字只用三款 MiSans 字面，分工固定：
 
    · "MiSans Num"        MiSans Normal
-                        只给三处最大的读数：个股现价 .hero-price、
-                        当日净流入合计 .stat:not(.stat-sub) .stat-value、
-                        今日盈亏弹窗的当前盈亏 .ipnl-current-value
+                        只给两处最大的读数：个股现价 .hero-price、
+                        当日净流入合计 .stat:not(.stat-sub) .stat-value
    · "MiSans Num Text"   MiSans Regular（400）
                         其余所有数字的默认字面：标签、表格、图例、Canvas 坐标轴、
                         观察池价格等（--font 的首位就是它）

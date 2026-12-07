@@ -50,11 +50,19 @@
     _timer: null          // 排队等待中的定时器
   };
   var COOL_STEPS = [15, 30, 60, 120, 180];   // 秒
+  /* 观察池快照是卡片价格 / 涨跌幅的唯一来源，它一停整屏就是死的。
+     所以 snap 桶不参与档位升级：失败就退 6 秒再来，绝不停 1~3 分钟。 */
+  var COOL_CAP_MS = { snap: 6000 };
   /* 服务端冷却最多让前端停这么久。服务端真正在冷却时，重复问一次只是廉价的 503
      （不打上游），但前端如果原样跟着停 30 分钟，用户就彻底没救了。45 秒后自动再探一次。 */
   var SERVER_COOL_CAP = 45000;
 
-  function parMax() { return (Guard.proxyOk && !Guard.proxyDead) ? 3 : 1; }
+  function parMax() {
+    /* 直连（静态部署 / file://）以前是并发 1：只要有一个请求卡到 JSONP 超时，
+       整屏股票的价格、分时、资金全排在它后面 —— 用户感受就是「卡死」。
+       同一时刻最多 3 个互不相干的车道在飞，起点仍然保持 220ms 间隔。 */
+    return 3;
+  }
   function gapBase() { return (Guard.proxyOk && !Guard.proxyDead) ? Guard.quickGapMs : Guard.minGapMs; }
 
   function scopeOf(task) {
@@ -119,7 +127,7 @@
     if (sc.coolStep > 0 && ++sc.okRun >= 5) { sc.coolStep = 0; sc.okRun = 0; sc.toasted = false; }
     syncLegacyView();
   };
-  Guard._noteFail = function (err, scope) {
+  Guard._noteFail = function (err, scope, task) {
     var sc = getScope(scope);
     sc.okRun = 0;
     var serverWait = err && Number(err.retryAfterMs) || 0;
@@ -135,7 +143,23 @@
       return;
     }
     sc.fails++;
-    if (sc.fails < 3) return;
+    /* 低优先级请求（大盘指数、两市概览、历史日线）失败不计入熔断。
+       它们和个股共用同一个上游域名，但少一条指数曲线不应该把整屏卡片的
+       快照 / 分时一起停掉 —— 以前这里就是"指数挂了，个股全黑"。 */
+    if (task && task.priority === 'low') return;
+    /* 阈值从 3 提到 4：蜂窝网络下 jsonp 失败是零星的，3 次太容易凑满，
+       一凑满就停 15s，用户看到的就是「动不动就不刷新」。 */
+    if (sc.fails < 4) return;
+    var capMs = COOL_CAP_MS[scope] || 0;
+    if (capMs) {
+      /* 快照桶：不升档、只退固定几秒，下一轮心跳照常探 */
+      sc.coolUntil = Date.now() + capMs;
+      sc.toasted = true;
+      syncLegacyView();
+      this._flushBackground(scope);
+      try { console.warn('[Guard:' + scope + '] 快照连续失败 ' + sc.fails + ' 次，' + (capMs / 1000) + 's 后重试'); } catch (e) {}
+      return;
+    }
     var first = !sc.toasted;
     sc.toasted = true;
     sc.coolStep = Math.min(sc.coolStep + 1, COOL_STEPS.length);
@@ -221,10 +245,11 @@
       });
   };
 
-  /* 独立直连模式只发一次 JSONP。JSONP 失败后再 fetch 通常会因 CORS 被拦，
-     且等于同一接口重复请求；不再进行第二次跨域尝试，交给缓存与熔断。 */
-  Guard.rawDirect = function (url, cbKey) {
-    var self = this;
+  /* 单次 JSONP。JSONP 失败后再 fetch 通常会因 CORS 被拦，不做跨域二次尝试；
+     但**同一个 JSONP 地址可以立刻重试一次**（见 rawDirect）—— 手机网络下
+     em jsonp error / ERR_EMPTY_RESPONSE 多数是一次性的，重试就能过。 */
+  function jsonpOnce(url, cbKey) {
+    var self = Guard;
     cbKey = cbKey || 'cb';
     return new Promise(function (resolve, reject) {
       var done = false, timer = null, script = null;
@@ -250,10 +275,22 @@
       };
       script = document.createElement('script');
       script.referrerPolicy = 'no-referrer';
-      script.onerror = function () { fail(new Error('em jsonp error')); };
+      script.onerror = function () {
+        var e = new Error('em jsonp error');
+        e.network = true;                     // 网络层错误：值得重试
+        fail(e);
+      };
       script.src = url + (url.indexOf('?') === -1 ? '?' : '&') + cbKey + '=' + cbName;
       (document.body || document.head || document.documentElement).appendChild(script);
-      timer = setTimeout(function () { fail(new Error('em jsonp timeout')); }, 4500);
+      timer = setTimeout(function () { fail(new Error('em jsonp timeout')); }, 4200);
+    });
+  }
+
+  Guard.rawDirect = function (url, cbKey) {
+    return jsonpOnce(url, cbKey).catch(function (e) {
+      if (!e || !e.network) throw e;
+      return new Promise(function (r) { setTimeout(r, 140 + Math.floor(Math.random() * 160)); })
+        .then(function () { return jsonpOnce(url, cbKey); });
     });
   };
 
@@ -352,7 +389,7 @@
     var url = typeof task.urlFactory === 'function' ? task.urlFactory() : task.urlFactory;
     self.rawRequest(url, task.cbKey, task)
       .then(function (d) { self._noteOk(task.scope); task.resolve(d); },
-        function (e) { if (!(e && e.hubCooling)) self._noteFail(e, task.scope); task.reject(e); })
+        function (e) { if (!(e && e.hubCooling)) self._noteFail(e, task.scope, task); task.reject(e); })
       .then(function () {
         self.active = Math.max(0, self.active - 1);
         self.processing = self.active > 0;

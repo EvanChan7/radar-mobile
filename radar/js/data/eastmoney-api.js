@@ -232,7 +232,8 @@
         '&iscr=0&ndays=2&ut=' + C.EM_UT_TRENDS;
       return G.schedule('mkt_trends_' + tag, function () {
         return HOST_HIS + '/api/qt/stock/trends2/get?' + q + '&_=' + Date.now();
-      }, 'cb', { priority: 'low', tag: tag });
+      /* 大盘指数的失败不能拖累个股：单独占一个作用域，冷却只管自己 */
+      }, 'cb', { priority: 'low', tag: tag, scope: 'mkt' });
     },
 
     /* 沪深两市实时大盘概览（获取两市主力净流入 f62 及上涨下跌平盘家数 f104/f105/f106）
@@ -242,7 +243,7 @@
       var q = 'fltt=2&invt=2&fields=f2,f3,f6,f12,f62,f104,f105,f106,f124&secids=1.000001,0.399001&ut=' + C.EM_UT;
       return G.schedule('mkt_overview', function () {
         return HOST_PUSH2 + '/api/qt/ulist.np/get?' + q + '&_=' + Date.now();
-      }, 'cb', { priority: 'low' });
+      }, 'cb', { priority: 'low', scope: 'mkt' });
     },
 
     /* 分钟级五档资金流（累计净额） */
