@@ -45,6 +45,8 @@
       var f = line.slice(i + 2).replace(/";?\s*$/, '').split('~');
       var code = String(f[2] || '').replace(/\D/g, '');
       if (code.length !== 6) return;
+      var vendorSym = line.slice(0, i).replace(/^v_/, '').trim().toLowerCase();
+      var marketId = vendorSym.indexOf('sh') === 0 ? 1 : (vendorSym.indexOf('bj') === 0 ? 2 : 0);
       var num = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? '-' : v; };
       var yi = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? '-' : v * 1e8; };
       var fn = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? 0 : v; };
@@ -69,7 +71,7 @@
       diff.push({
         f2: num(3), f3: num(32), f4: num(31), f5: num(36), f6: (f[37] !== undefined && !isNaN(parseFloat(f[37]))) ? parseFloat(f[37]) * 10000 : '-',
         /* 名称留空：GBK 解码偶尔会把中文弄乱，ingestSnapshots 会沿用观察池里已有的名字 */
-        f8: num(38), f10: num(49), f12: code, f13: R.marketId(code), f14: '',
+        f8: num(38), f10: num(49), f12: code, f13: marketId, f14: '',
         f15: num(33), f16: num(34), f17: num(5), f18: num(4),
         f20: yi(45), f21: yi(44),
         f62: '-', f66: '-', f69: '-', f72: '-', f75: '-', f78: '-', f81: '-', f84: '-', f87: '-', f184: '-',
@@ -119,7 +121,7 @@
     /* 观察池批量快照（一次请求覆盖所有股票） */
     snapshots: function (secids, opts) {
       var q = 'fltt=2&invt=2&fields=' + SNAP_FIELDS + '&secids=' + secids + '&ut=' + C.EM_UT;
-      return G.schedule('ulist_snap', function () {
+      return G.schedule('ulist_snap_' + String(secids).split(',').sort().join(','), function () {
         return HOST_PUSH2 + '/api/qt/ulist.np/get?' + q + '&_=' + Date.now();
       }, 'cb', withProxy(opts, 'snap', q));
     },
@@ -128,7 +130,11 @@
        独立运行时用 <script> 直接加载腾讯（腾讯不拦跨站脚本）；有数据中枢时走 /hub/fetch。 */
     snapshotsTx: function (codes) {
       if (!codes || !codes.length) return Promise.reject(new Error('no tx fallback'));
-      var syms = codes.map(function (c) { return R.marketPrefix(c).toLowerCase() + c; });
+      var syms = codes.map(function (c) {
+        var x = String(c || '').trim();
+        if (/^(sh|sz|bj)\d{6}$/i.test(x)) return x.toLowerCase();
+        return R.marketPrefix(x).toLowerCase() + x;
+      });
       var H = window.TLensHub;
       if (!H || !H.on) return txScript(syms);
       return H.fetch('https://qt.gtimg.cn/q=' + syms.join(','), { prio: 'normal' }).then(function (r) {

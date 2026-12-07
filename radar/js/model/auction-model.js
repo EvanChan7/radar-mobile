@@ -14,7 +14,7 @@
    6. **9:20 前不出分**：只录轨迹，卡片显示灰色「观察中」。
    7. **战绩日志**：所有 [初值] 靠日志校准，不做自动学习。
 
-   数据源见 data/auction-data.js（腾讯实时 + 腾讯/新浪日线）；阈值全部在 model/auction-config.js。
+   实时源：东财批量快照主源、腾讯兜底；历史日线：腾讯/新浪低频取数。阈值集中在 auction-config.js。
    ============================================================ */
 (function (R) {
   'use strict';
@@ -23,7 +23,7 @@
 
   var db = { day: '', items: {} };
   var loaded = false, saveTimer = 0;
-  var pollTimer = 0, pollBusy = false, lastPollTs = 0;
+  var pollTimer = 0;
   var breadthCache = { key: '', t: 0, val: null };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -45,6 +45,10 @@
     return true;
   }
   function hmsToSec(h) { return Math.floor(h / 10000) * 3600 + Math.floor(h / 100) % 100 * 60 + h % 100; }
+  function hmsFromEpoch(sec) {
+    var d = new Date(Number(sec) * 1000 + 8 * 3600000);
+    return d.getUTCHours() * 10000 + d.getUTCMinutes() * 100 + d.getUTCSeconds();
+  }
   /* 验收入口（10.5 用例）可以冻结时钟：debugEval 的 opts.hms 会写进这里。
      调试时用 Radar.AuctionModel.debugClock(92530) 冻结整条链路（采样 / 定格 / 验证都跟着走）。 */
   var hmsOverride = 0;
@@ -155,19 +159,34 @@
 
     var pc = q.preClose > 0 ? q.preClose : 0;
     var px = q.price > 0 ? q.price : (q.open > 0 ? q.open : 0);
-    if (!(px > 0) || !(pc > 0)) return;
+    var quoteTs = Number(q.quoteTs) || 0;
+    /* 竞价样本必须带当天的上游行情时间戳，且与手机本地时钟相差不超过 20 秒。
+       没有时间戳/跨日缓存时不采样，不能拿本地时间伪装成新鲜行情。 */
+    if (!(px > 0) || !(pc > 0) || q.priceFresh !== true || !(quoteTs > 0) || q.staleDay ||
+      (q.dataDay && !R.Time.sameSessionDay(q.dataDay)) || Math.abs(Date.now() / 1000 - quoteTs) > CFG.SAMPLE.staleSec) return;
     var ent = ensureEnt(code);
     var bk = q._txBook || null;
-    var hms = (bk && bk.timeTag && /^\d{14}$/.test(bk.timeTag)) ? +bk.timeTag.slice(8, 14) : cur;
+    var hms = hmsFromEpoch(quoteTs);
+    if (bk && bk.timeTag && /^\d{14}$/.test(bk.timeTag)) {
+      var tag = String(bk.timeTag);
+      var bookTs = Math.floor(Date.UTC(+tag.slice(0, 4), +tag.slice(4, 6) - 1, +tag.slice(6, 8),
+        +tag.slice(8, 10) - 8, +tag.slice(10, 12), +tag.slice(12, 14)) / 1000);
+      if (Math.abs(bookTs - quoteTs) > 12) bk = null;
+    }
 
     if (cur <= CFG.SAMPLE.recordToHms) {
       /* —— 竞价轨迹（9:15–9:27）—— */
-      var added = pushPoint(ent, mkPoint(hms, px, pc, q.volume || 0, q.amount || 0, bk, {
-        mw: q.mainWan !== undefined ? q.mainWan : null, vr: q.volRatio || 0
-      }));
+      var sampleVol = q.volumeFresh === true ? (q.volume || 0) : 0;
+      var sampleAmt = q.amountFresh === true ? (q.amount || 0) : 0;
+      var sampleExtra = {
+        vFresh: q.volumeFresh === true, aFresh: q.amountFresh === true,
+        mw: q.mainFlowFresh === true && q.mainWan !== undefined ? q.mainWan : null,
+        vr: q.volRatioFresh === true ? (q.volRatio || 0) : 0
+      };
+      var added = pushPoint(ent, mkPoint(hms, px, pc, sampleVol, sampleAmt, bk, sampleExtra));
       /* 定格：首个 t≥9:25 的点固化，之后不再覆盖 */
       if (!ent.snap925 && hms >= CFG.KEYPOINTS.P25.from && hms <= CFG.SAMPLE.recordToHms) {
-        ent.snap925 = mkPoint(hms, px, pc, q.volume || 0, q.amount || 0, bk, { frozen: 1 });
+        ent.snap925 = mkPoint(hms, px, pc, sampleVol, sampleAmt, bk, Object.assign({}, sampleExtra, { frozen: 1 }));
         ent.av = null;                      // 强制重算一次并固化
       }
       if (added) { ent.eval = null; saveSoon(); }
@@ -176,16 +195,22 @@
     }
 
     if (cur >= CFG.SAMPLE.liveFromHms && cur <= CFG.SAMPLE.liveToHms) {
-      /* —— 9:30–9:42 验证轨迹 —— */
-      var vwap = (q.volume > 0 && q.amount > 0) ? (q.amount / (q.volume * 100)) : px;
-      if (!(vwap > 0) || Math.abs(vwap - px) / px * 100 > CFG.LIVE.vwapGuardPct) vwap = px;
-      var opt = mkPoint(hms, px, pc, q.volume || 0, q.amount || 0, bk, {
-        vw: vwap, mw: q.mainWan !== undefined ? q.mainWan : null, vr: q.volRatio || 0
+      /* —— 9:30–9:40 验证轨迹 —— */
+      var vwap = (q.volumeFresh === true && q.amountFresh === true && q.volume > 0 && q.amount > 0)
+        ? (q.amount / (q.volume * 100)) : 0;
+      if (!(vwap > 0) || Math.abs(vwap - px) / px * 100 > CFG.LIVE.vwapGuardPct) vwap = 0;
+      var lastO = ent.openPts.length ? ent.openPts[ent.openPts.length - 1] : null;
+      var lastCumVol = lastO && lastO.v > 0 ? lastO.v : 0;
+      var liveVol = q.volumeFresh === true ? (q.volume || 0) : lastCumVol;
+      var liveAmt = q.amountFresh === true ? (q.amount || 0) : 0;
+      var opt = mkPoint(hms, px, pc, liveVol, liveAmt, bk, {
+        vFresh: q.volumeFresh === true, aFresh: q.amountFresh === true,
+        vw: vwap, mw: q.mainFlowFresh === true && q.mainWan !== undefined ? q.mainWan : null,
+        vr: q.volRatioFresh === true ? (q.volRatio || 0) : 0
       });
       if (!(ent.openHigh > 0) || px > ent.openHigh) ent.openHigh = px;
       if (!(ent.openLow > 0) || px < ent.openLow) ent.openLow = px;
       if (!(ent.hiSince > 0) || px > ent.hiSince) ent.hiSince = px;
-      var lastO = ent.openPts.length ? ent.openPts[ent.openPts.length - 1] : null;
       if (!lastO || hmsToSec(hms) - hmsToSec(lastO.t) >= 5) {
         if (ent.openPts.length < 150) ent.openPts.push(opt);
         /* 失守昨收：连续 ≥3 个采样点低于昨收 */
@@ -196,7 +221,7 @@
     }
   }
 
-  /* 竞价专用高频通道（腾讯批量快照，3 秒一次）→ 五档 / 涨跌停价 / 外盘内盘齐全 */
+  /* 兼容旧调用：仅接受带上游时戳的腾讯样本；当前主链路不再调用此入口。 */
   function recordTx(o) {
     if (!o || !(o.px > 0) || !(o.pc > 0)) return;
     loadAll();
@@ -207,61 +232,31 @@
     var cur = curHms();
     if (cur < CFG.SAMPLE.recordFromHms || cur > CFG.SAMPLE.recordToHms) return;
     var ent = ensureEnt(code);
-    var hms = o.hms > 0 ? o.hms : cur;
+    var hms = Number(o.hms) || 0;
+    if (!(hms > 0) || (o.ymd && o.ymd !== today) || Math.abs(hmsToSec(hms) - hmsToSec(cur)) > CFG.SAMPLE.staleSec) return;
     var bk = {
       rb: o.rb, rs: o.rs, bid1P: o.b1p, bid1V: o.b1v, ask1P: o.a1p, ask1V: o.a1v,
       limitUp: o.limitUp, limitDown: o.limitDown, circMV: o.circMV,
       outer: o.outer, inner: o.inner, vwap: o.vwap
     };
-    var added = pushPoint(ent, mkPoint(hms, o.px, o.pc, o.vol, o.amt, bk, { src: 'tx' }));
+    var txExtra = {
+      src: 'tx', vFresh: o.vol !== undefined && o.vol !== null && isFinite(Number(o.vol)) && Number(o.vol) >= 0,
+      aFresh: o.amt !== undefined && o.amt !== null && isFinite(Number(o.amt)) && Number(o.amt) >= 0
+    };
+    var added = pushPoint(ent, mkPoint(hms, o.px, o.pc, o.vol, o.amt, bk, txExtra));
     if (!ent.snap925 && hms >= CFG.KEYPOINTS.P25.from) {
-      ent.snap925 = mkPoint(hms, o.px, o.pc, o.vol, o.amt, bk, { frozen: 1, src: 'tx' });
+      ent.snap925 = mkPoint(hms, o.px, o.pc, o.vol, o.amt, bk, Object.assign({}, txExtra, { frozen: 1 }));
       ent.av = null;
     }
     if (added) { ent.eval = null; saveSoon(); }
     D.ensureHist(code, o.name || '', o.pc, function () { ent.eval = null; if (R.App && R.App.renderSoon) R.App.renderSoon(60); });
   }
 
-  /* 定时器：竞价窗口内每 3 秒一次批量快照；9:30–9:31:30 补一次指数开盘涨幅 */
-  function trackedCodes() {
-    var out = [], seen = {};
-    function add(c) { if (c && /^\d{6}$/.test(c) && !seen[c] && shouldTrack(c) && out.length < CFG.POLL.maxCodes) { seen[c] = 1; out.push(c); } }
-    if (S.selectedCode) add(S.selectedCode);
-    (S.stocks || []).forEach(function (s) { add(s.code); });
-    return out;
-  }
-  function indexSyms() {
-    var k = CFG.HIST.idxKey;
-    return [k.sh, k.sz, k.cy, k.kc];
-  }
-  function pollTick() {
-    if (!CFG.POLL.enabled || pollBusy || (document && document.hidden)) return;
-    if (!isTradingDay()) return;
-    var cur = curHms(), P = CFG.POLL;
-    var inAuc = cur >= P.fromHms && cur <= P.toHms;
-    var inIdx = cur >= P.liveFromHms && cur <= P.liveToHms;
-    if (!inAuc && !inIdx) return;
-    var want = inAuc ? P.ms : P.liveMs;
-    if (Date.now() - lastPollTs < want - 200) return;
-    var codes = inAuc ? trackedCodes() : [];
-    if (inAuc && !codes.length) return;
-    var syms = codes.map(function (c) { return (R.marketPrefix(c) || 'SZ').toLowerCase() + c; }).concat(indexSyms());
-    pollBusy = true; lastPollTs = Date.now();
-    D.txBatch(syms).then(function (map) {
-      D.ingestIndices(map);
-      if (inAuc) {
-        codes.forEach(function (c) {
-          var sym = (R.marketPrefix(c) || 'SZ').toLowerCase() + c;
-          if (map[sym]) recordTx(map[sym]);
-        });
-        D.probeMaybe(map);
-        if (R.App && R.App.renderSoon) R.App.renderSoon(120);
-      }
-    }).catch(function () {}).then(function () { pollBusy = false; });
-  }
+  /* 采样已统一由 main.js 的 App.refresh 驱动：约 6 秒一次东财批量快照。
+     这里保留 startPoller 兼容旧启动入口，但绝不再自行请求腾讯，避免重复网络流量。 */
   function startPoller() {
-    if (pollTimer) return;
-    pollTimer = setInterval(pollTick, 1000);
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = 0;
   }
 
   /* ---------------- 关键点（§3.1，修复 v2 的取点 bug） ---------------- */
@@ -302,11 +297,12 @@
     }
     var lim = limitOf(code, name, pc, snap), e = CFG.OT.limitEps;
     if (px25 >= lim.up - e) {
-      var noAsk = snap ? ((snap.a1v || 0) === 0 && (snap.rs || 0) === 0) : false;
+      /* 缺盘口不是「卖盘为零」：只有经过验证的真实盘口才允许判一字板。 */
+      var noAsk = !!(CFG.E5.enabled && snap && snap.hasBook === true && (snap.a1v || 0) === 0 && (snap.rs || 0) === 0);
       return noAsk ? 'A' : 'B';
     }
     if (px25 <= lim.down + e) {
-      var noBid = snap ? ((snap.b1v || 0) === 0 && (snap.rb || 0) === 0) : false;
+      var noBid = !!(CFG.E5.enabled && snap && snap.hasBook === true && (snap.b1v || 0) === 0 && (snap.rb || 0) === 0);
       return noBid ? 'C' : 'D';
     }
     return 'E';
@@ -338,18 +334,23 @@
     var flags = {}, vetoes = [], tags = [], miss = [];
     var p19 = P.P19, p20 = P.P20, p22 = P.P22, p23 = P.P23, p24 = P.P24, p25 = ctx.px25pt;
     var i;
+    function volumeKnown(pt) {
+      return !!pt && isFinite(Number(pt.v)) && (pt.vFresh === true || (pt.vFresh === undefined && Number(pt.v) > 0));
+    }
 
     /* —— E1 · 9:20 撤单落差 —— */
     if (p19 && p20) {
       var d20 = p20.pct - p19.pct;
-      var vk = p19.v > 0 ? p20.v / p19.v : 1;
-      var cr = (p19.rb > 0) ? 1 - (p20.rb || 0) / p19.rb : null;
+      var vk = (volumeKnown(p19) && volumeKnown(p20) && p19.v > 0) ? p20.v / p19.v : null;
+      /* 撤单比依赖五档字段的业务含义；未完成 §3.5(c) 核验时，不能借 E1 绕过 E5 关闭开关。 */
+      var cr = (CFG.E5.enabled && p19.hasBook === true && p20.hasBook === true && p19.rb > 0)
+        ? 1 - (p20.rb || 0) / p19.rb : null;
       var E1 = CFG.E1;
-      if (p19.pct >= E1.fakeMinP19 && d20 <= E1.fakeDrop && (vk <= E1.fakeVk || (cr !== null && cr >= E1.fakeCR))) {
+      if (p19.pct >= E1.fakeMinP19 && d20 <= E1.fakeDrop && ((vk !== null && vk <= E1.fakeVk) || (cr !== null && cr >= E1.fakeCR))) {
         ev.e1 = -1; flags.X1p = 1; vetoes.push('V1');
       } else if (p19.pct <= E1.baitMinP19 && d20 >= E1.baitRise) {
         ev.e1 = 0.5; flags.bait = 1;
-      } else if (d20 >= E1.holdDrop && vk >= E1.holdVk && p19.pct >= E1.holdMinP19) {
+      } else if (d20 >= E1.holdDrop && vk !== null && vk >= E1.holdVk && p19.pct >= E1.holdMinP19) {
         ev.e1 = 0.6; flags.hold20 = 1;
       } else {
         ev.e1 = clamp(d20 / E1.linDiv, E1.linLo, E1.linHi);
@@ -364,7 +365,7 @@
       var s1 = p22 ? (p22.pct - p20.pct) : null;
       var s2 = p25.pct - p23.pct;
       var s3 = p24 ? (p25.pct - p24.pct) : null;
-      var vg = p23.v > 0 ? p25.v / p23.v : 1;
+      var vg = (volumeKnown(p23) && volumeKnown(p25) && p23.v > 0) ? p25.v / p23.v : null;
       var E2 = CFG.E2;
       /* X4 诱空洗盘（§4.4）：9:20–9:25 内最低点、下砸时量小、回升吃掉大部分跌幅 */
       var trough = null, minPct = 1e9;
@@ -373,16 +374,16 @@
         if (q0.t < 92000 || q0.t > 92500) continue;
         if (q0.pct < minPct) { minPct = q0.pct; trough = q0; }
       }
-      if (p19 && trough && p25) {
+      if (p19 && trough && p25 && volumeKnown(trough) && volumeKnown(p25)) {
         var sag = p19.pct - trough.pct;
         var back = p25.pct - trough.pct;
         if (sag >= 3 && back >= 0.6 * sag && trough.v <= 0.6 * p25.v) x4 = true;
       }
       var e2 = clamp(s2 / E2.linDiv, E2.linLo, E2.linHi);
       var c = E2.c, a = E2.a, b = E2.b;
-      var isC = ((s3 !== null && s3 <= c.s3Max) || s2 <= c.s2Max) && vg >= c.vgMin;
-      var isA = s1 !== null && s1 <= a.s1Max && s2 >= a.s2Min && vg >= a.vgMin;
-      var isB = s1 !== null && s1 > 0 && s2 >= b.s2Min && vg >= b.vgMin;
+      var isC = vg !== null && ((s3 !== null && s3 <= c.s3Max) || s2 <= c.s2Max) && vg >= c.vgMin;
+      var isA = vg !== null && s1 !== null && s1 <= a.s1Max && s2 >= a.s2Min && vg >= a.vgMin;
+      var isB = vg !== null && s1 !== null && s1 > 0 && s2 >= b.s2Min && vg >= b.vgMin;
       /* 冲突处理（文档未规定）：末分钟砸盘（X2c）与尾段抢筹（X2a）同时成立时，风险优先 ——
          与「否决优先于加权」同一条原则，取更近、更坏的那条。 */
       if (isC) { e2 = c.e; flags.X2c = 1; if (isA || isB) flags.conflict = 1; }
@@ -420,7 +421,7 @@
 
     /* —— E5 · 盘口失衡 —— */
     var ib = null, lkr = null;
-    if (CFG.E5.enabled && snap && snap.hasBook) {
+    if (CFG.E5.enabled && snap && snap.hasBook === true) {
       var RB = snap.rb || 0, RS = snap.rs || 0;
       if (RB + RS > 0) ib = (RB - RS) / (RB + RS);
       if (snap.v > 0) lkr = RB / snap.v;
@@ -597,8 +598,9 @@
 
     var ot = classify(code, name, pc, px25, base, hist);
     var level = 'C';
+    var hasProcessSample = pts.some(function (pt) { return pt.t < CFG.KEYPOINTS.P25.from; });
     if (P.P19 && P.P20 && P.P24 && n920 >= CFG.CONF.A.minPts920) level = 'A';
-    else if (P.P19 || P.P24) level = 'B';
+    else if (hasProcessSample) level = 'B';
     var conf = CFG.CONF[level].conf;
 
     var ctx = {
@@ -611,18 +613,19 @@
 
     /* 涨停 / 跌停开盘走独立路径（§4.5）：价格被钉死，缺口与斜率没有信息量 */
     if (ot === 'A' || ot === 'B') {
-      var FA = (snap.b1v || 0) * 100 * px25;
+      var bookVerified = CFG.E5.enabled === true && snap.hasBook === true;
+      var FA = bookVerified ? (snap.b1v || 0) * 100 * px25 : null;
       var cmv = snap.cmv > 0 ? snap.cmv : (q && q.circMV > 0 ? q.circMV : 0);
-      var FS1 = cmv > 0 ? FA / cmv : null;
-      var FS2 = snap.a > 0 ? FA / snap.a : null;
-      var seal = 'weak';
+      var FS1 = (bookVerified && cmv > 0) ? FA / cmv : null;
+      var FS2 = (bookVerified && snap.a > 0) ? FA / snap.a : null;
+      var seal = bookVerified ? 'weak' : 'unknown';
       var sl = CFG.OT.seal;
-      if ((FS2 !== null && FS2 >= sl.strong.fs2) || (FS1 !== null && FS1 >= sl.strong.fs1)) seal = 'strong';
-      else if ((FS2 !== null && FS2 >= sl.mid.fs2) || (FS1 !== null && FS1 >= sl.mid.fs1)) seal = 'mid';
-      var base = CFG.OT.base[ot][seal];
+      if (bookVerified && ((FS2 !== null && FS2 >= sl.strong.fs2) || (FS1 !== null && FS1 >= sl.strong.fs1))) seal = 'strong';
+      else if (bookVerified && ((FS2 !== null && FS2 >= sl.mid.fs2) || (FS1 !== null && FS1 >= sl.mid.fs1))) seal = 'mid';
+      /* 盘口未知时仅按弱封基准保守计分，不显示虚构的 0 元封单 / 0% 占比。 */
+      var base = CFG.OT.base[ot][bookVerified ? seal : 'weak'];
       if (ctx.pos === 'HIGH' && hist && hist.lbn < 2) base -= CFG.OT.highNoLbnPenalty;
       comp.S = clamp(base + CFG.OT.wE6 * res.ev.e6 + CFG.OT.wE7 * res.ev.e7, 0, 100);
-      /* 硬规则仍然生效：诱多撤单（V1）是「放弃」级，封顶不被封单强度冲掉 */
       if (res.vetoes.indexOf('V1') >= 0) comp.S = Math.min(comp.S, CFG.VETO.V1.cap);
       comp.sum = (comp.S - 50) * 2;
       comp.S0 = comp.S;
@@ -631,6 +634,10 @@
       comp.S = ot === 'C' ? CFG.OT.baseDown.C : CFG.OT.baseDown.D;
       comp.sum = (comp.S - 50) * 2; comp.S0 = comp.S;
     }
+
+    /* 统一静态封顶：涨停/跌停独立计分分支也必须遵守 §4.6 的 C 级上限。
+       旧实现只在 compose() 内封顶，A/B 的专用分支绕过了该限制。 */
+    if (ctx.level === 'C' && !ctx.provisional) comp.S = Math.min(comp.S, CFG.STATIC_CAP);
 
     var sig = pickSignal(ctx, res, comp);
     var def = signalDef(sig);
@@ -641,7 +648,9 @@
     tags = tags.slice(0, 2);
 
     /* 降级（§10.1） */
-    if (!CFG.E5.enabled) conf *= CFG.DEGRADE.noBookConfK;
+    /* E5 开关只代表字段口径已通过人工核验；当前这只股票的本帧仍必须实际带盘口，
+       否则不能取消无盘口降级（东财 UList 主快照本身不提供五档）。 */
+    if (!CFG.E5.enabled || !snap || snap.hasBook !== true) conf *= CFG.DEGRADE.noBookConfK;
     if (!hist) conf *= CFG.DEGRADE.noHistConfK;
 
     return {
@@ -660,53 +669,78 @@
   }
 
   /* ---------------- 9:30–9:40 验证（§7，ΔS 增量修正） ---------------- */
-  function volSpike(code) {
-    var c = S.seriesCache && S.seriesCache[code];
-    var list = c && c.intraday;
-    if (!list || list.length < 3) return null;
-    var n = list.length, last = list[n - 1].vol || 0;
-    var win = CFG.LIVE.volSpikeWin, sum = 0, cnt = 0;
-    for (var i = Math.max(0, n - 1 - win); i < n - 1; i++) { sum += list[i].vol || 0; cnt++; }
-    if (!cnt || !(sum > 0)) return null;
-    return last >= (sum / cnt) * CFG.LIVE.volSpikeK;
+  function volSpike(ent) {
+    /* 不依赖只有当前选中股才会加载的分钟线：所有被追踪个股都用同一批快照的累计成交量。
+       将累计量转为采样增量，比较最近 60 秒与此前 300 秒的每分钟均量；覆盖不足时返回 null。 */
+    var list = ent && ent.openPts;
+    if (!list || list.length < 8) return null;
+    var nowSec = hmsToSec(list[list.length - 1].t);
+    var currentWindowSec = 60;
+    var previousWindowSec = Math.max(1, Number(CFG.LIVE.volSpikeWin) || 5) * 60;
+    var curSum = 0, prevSum = 0, curCover = 0, prevCover = 0;
+    for (var i = 1; i < list.length; i++) {
+      var a = list[i - 1], b = list[i];
+      var ta = hmsToSec(a.t), tb = hmsToSec(b.t), dt = tb - ta;
+      if (dt <= 0 || dt > 20) continue;
+      if (a.vFresh === false || b.vFresh === false) continue;
+      var dv = (b.v || 0) - (a.v || 0);
+      if (dv < 0) continue; // 累计量回退/换日数据，不能参与增量
+      if (tb > nowSec - currentWindowSec && tb <= nowSec) { curSum += dv; curCover += dt; }
+      else if (tb > nowSec - currentWindowSec - previousWindowSec && tb <= nowSec - currentWindowSec) {
+        prevSum += dv; prevCover += dt;
+      }
+    }
+    if (curCover < 40 || prevCover < previousWindowSec * 0.8) return null;
+    var prevPerMinute = prevSum / (prevCover / 60);
+    var curPerMinute = curSum / (curCover / 60);
+    if (!(prevPerMinute > 0) || !isFinite(curPerMinute)) return null;
+    /* 两段覆盖时长可能不同（掉帧、后台节流），必须统一折算成每分钟量再比较。 */
+    return curPerMinute >= prevPerMinute * CFG.LIVE.volSpikeK;
   }
 
   function liveVerify(code, ent, av, q) {
     var L = CFG.LIVE;
     var cur = curHms();
-    if (cur < L.fromHms || !av) return null;
-    var px = q && q.price > 0 ? q.price : 0;
+    if (cur < L.fromHms || cur >= L.freezeHms || !av) return null;
+    var quoteTs = q ? Number(q.quoteTs) || 0 : 0;
+    if (!q || q.priceFresh !== true || !(quoteTs > 0) || q.staleDay ||
+      (q.dataDay && !R.Time.sameSessionDay(q.dataDay)) ||
+      Math.abs(Date.now() / 1000 - quoteTs) > CFG.SAMPLE.staleSec) return null;
+    var px = q.price > 0 ? q.price : 0;
     if (!(px > 0)) return null;
     var open = av.px25;
     var lastO = ent.openPts.length ? ent.openPts[ent.openPts.length - 1] : null;
-    var vwap = (lastO && lastO.vw > 0) ? lastO.vw : ((q && q.amount > 0 && q.volume > 0) ? q.amount / (q.volume * 100) : open);
-    if (!(vwap > 0) || Math.abs(vwap - px) / px * 100 > L.vwapGuardPct) vwap = px;
+    var vwap = (lastO && lastO.vw > 0) ? lastO.vw :
+      ((q.amountFresh === true && q.volumeFresh === true && q.amount > 0 && q.volume > 0) ? q.amount / (q.volume * 100) : 0);
+    if (!(vwap > 0) || Math.abs(vwap - px) / px * 100 > L.vwapGuardPct) vwap = 0;
     var openHi = Math.max(ent.openHigh || 0, px, open);
     var openLo = (ent.openLow > 0) ? Math.min(ent.openLow, px) : Math.min(open, px);
     var vsOpen = open > 0 ? (px - open) / open * 100 : 0;
-    var vsVwap = vwap > 0 ? (px - vwap) / vwap * 100 : 0;
+    var vsVwap = vwap > 0 ? (px - vwap) / vwap * 100 : null;
     var ddHi = openHi > 0 ? (px - openHi) / openHi * 100 : 0;
-    var mr = (q && q.mainWan !== undefined && q.mainWan !== null && q.amount > 0) ? (q.mainWan * 1e4 / q.amount * 100) : null;
-    var outer = (lastO && lastO.outer) || (q && q._txBook && q._txBook.outer) || 0;
-    var inner = (lastO && lastO.inner) || (q && q._txBook && q._txBook.inner) || 0;
+    var mr = (q && q.mainFlowFresh === true && q.amountFresh === true && q.mainWan !== undefined &&
+      q.mainWan !== null && q.amount > 0) ? (q.mainWan * 1e4 / q.amount * 100) : null;
+    var bookEnabled = CFG.E5.enabled === true;
+    var outer = bookEnabled ? ((lastO && lastO.outer) || (q._txBook && q._txBook.outer) || 0) : 0;
+    var inner = bookEnabled ? ((lastO && lastO.inner) || (q._txBook && q._txBook.inner) || 0) : 0;
     var bidShare = (outer + inner) > 0 ? outer / (outer + inner) * 100 : null;
     var askShare = bidShare !== null ? 100 - bidShare : null;
-    var liveVr = q && q.volRatio > 0 ? q.volRatio : 0;
-    var spike = volSpike(code);
+    var liveVr = q && q.volRatioFresh === true && q.volRatio > 0 ? q.volRatio : 0;
+    var spike = volSpike(ent);
 
     var st = 'watch', dS = 0;
     var S = av.S, g = av.g;
-    if (ent.flipped) { st = 'L1'; dS = 0; }              // L1 当日锁定
-    else if ((S >= L.L1.sMin || g >= L.L1.gMin) && vsOpen <= L.L1.vsOpen && vsVwap <= L.L1.vsVwap &&
+    if (ent.flipped) { st = 'L1'; dS = L.L1.dS; }       // L1 当日锁定：后续每一帧都保留 -30，不得回弹
+    else if ((S >= L.L1.sMin || g >= L.L1.gMin) && vsOpen <= L.L1.vsOpen && vsVwap !== null && vsVwap <= L.L1.vsVwap &&
       ((mr !== null && mr <= L.L1.mr) || (askShare !== null && askShare >= L.L1.askShare) || ddHi <= L.L1.ddHi)) {
       st = 'L1'; dS = L.L1.dS; ent.flipped = true;
-    } else if ((S <= L.L2.sMax || openLo <= open * L.L2.openLowK) && vsOpen >= L.L2.vsOpen && vsVwap >= L.L2.vsVwap &&
+    } else if ((S <= L.L2.sMax || openLo <= open * L.L2.openLowK) && vsOpen >= L.L2.vsOpen && vsVwap !== null && vsVwap >= L.L2.vsVwap &&
       ((mr !== null && mr >= 0) || (bidShare !== null && bidShare >= L.L2.bidShare)) && spike === true) {
       st = 'L2'; dS = L.L2.dS;
-    } else if (S >= L.L3.sMin && vsVwap >= L.L3.vsVwap && vsOpen >= L.L3.vsOpen && (mr === null || mr >= L.L3.mr)) {
+    } else if (S >= L.L3.sMin && vsVwap !== null && vsVwap >= L.L3.vsVwap && vsOpen >= L.L3.vsOpen && mr !== null && mr >= L.L3.mr) {
       st = 'L3'; dS = L.L3.dS;
     } else if (g >= L.L4.gMin && vsOpen < L.L4.vsOpen && px >= av.pc * L.L4.pcK && liveVr > 0 && liveVr < L.L4.liveVr &&
-      (mr === null || mr >= L.L4.mr)) {
+      mr !== null && mr >= L.L4.mr) {
       st = 'L4'; dS = 0;
     } else if (g > 0 && px < av.pc && ent.lostPc >= L.L5.needPts) {
       st = 'L5'; dS = L.L5.dS;
@@ -715,12 +749,14 @@
     if (st === 'L1') sLive = Math.max(sLive, L.L1.floor);
     if (st === 'L2') sLive = Math.min(sLive, L.L2.cap);
 
-    return {
+    var result = {
       st: st, label: L.label[st] || L.label.watch, dS: dS, S: sLive,
       px: px, vwap: vwap, vsOpen: vsOpen, vsVwap: vsVwap, ddHi: ddHi,
       mr: mr, bidShare: bidShare, askShare: askShare, liveVr: liveVr, spike: spike,
-      frozen: cur >= L.freezeHms, ts: Date.now()
+      frozen: false, ts: Date.now()
     };
+    ent.liveLast = result;
+    return result;
   }
 
   /* 持仓视角「冲高兑现窗口」（§6，仅提示） */
@@ -751,9 +787,11 @@
     if (av.snap && av.snap.a > 0) open += ' · 竞价额 ' + (av.snap.a / 10000).toFixed(0) + ' 万';
     if (av.avr !== null && av.avr !== undefined) open += ' · AVR ' + av.avr.toFixed(2) + '% / QB ' + av.qb.toFixed(2);
     if (av.seal) {
-      open += ' · 封单 ' + (av.seal.FA / 10000).toFixed(0) + ' 万';
-      if (av.seal.FS2 !== null) open += ' · 占成交 ' + (av.seal.FS2 * 100).toFixed(0) + '%';
-      open += ' · ' + ({ strong: '强封', mid: '中封', weak: '弱封' })[av.seal.level];
+      if (av.seal.FA !== null && av.seal.FA !== undefined) {
+        open += ' · 封单 ' + (av.seal.FA / 10000).toFixed(0) + ' 万';
+        if (av.seal.FS2 !== null) open += ' · 占成交 ' + (av.seal.FS2 * 100).toFixed(0) + '%';
+      }
+      open += ' · ' + ({ strong: '强封', mid: '中封', weak: '弱封', unknown: '封单未知' })[av.seal.level];
     }
     L.push(open);
     var names = { e1: '9:20撤单', e2: '尾段资金', e3: '缺口', e4: '竞价量能', e5: '盘口失衡', e6: '顺势逆势', e7: '大盘相对', e8: '位置趋势' };
@@ -779,7 +817,7 @@
     L.push('⑥ 动作：' + (view === 'hold' ? def.hold : def.cand) + (holdNote ? '；' + holdNote : ''));
     if (live) {
       L.push('⑦ 验证：' + live.label + ' · ΔS ' + sgn(live.dS, 0) +
-        ' · 较开盘 ' + sgn(live.vsOpen) + '% · 较均价 ' + sgn(live.vsVwap) + '%' +
+        ' · 较开盘 ' + sgn(live.vsOpen) + '% · 较均价 ' + (live.vsVwap === null ? '未知' : sgn(live.vsVwap) + '%') +
         (live.mr !== null ? ' · 主力占比 ' + sgn(live.mr, 1) + '%' : ''));
     } else {
       L.push('⑦ 验证：9:30 后开始');
@@ -801,11 +839,18 @@
      恢复出来的点标记 recovered，永远是 C 级（缺过程证据），chip 带「·静态」。 */
   function recoverSnap(ent, q, cur) {
     if (ent.snap925 || !q || cur < 92500) return;
+    var quoteTs = Number(q.quoteTs) || 0;
+    if (!(quoteTs > 0) || q.priceFresh !== true || q.staleDay || (q.dataDay && !R.Time.sameSessionDay(q.dataDay)) ||
+      Math.abs(Date.now() / 1000 - quoteTs) > CFG.SAMPLE.staleSec) return;
     var px = (cur < 93000) ? (q.price > 0 ? q.price : (q.open > 0 ? q.open : 0)) : (q.open > 0 ? q.open : 0);
     if (!(px > 0) || !(q.preClose > 0)) return;
-    var v = (cur < 93000) ? (q.volume || 0) : 0;
-    var a = (cur < 93000) ? (q.amount || 0) : 0;
-    ent.snap925 = mkPoint(cur, px, q.preClose, v, a, q._txBook || null, { frozen: 1, recovered: 1 });
+    var v = (cur < 93000 && q.volumeFresh === true) ? (q.volume || 0) : 0;
+    var a = (cur < 93000 && q.amountFresh === true) ? (q.amount || 0) : 0;
+    ent.snap925 = mkPoint(cur, px, q.preClose, v, a, q._txBook || null, {
+      frozen: 1, recovered: 1,
+      vFresh: cur < 93000 && q.volumeFresh === true,
+      aFresh: cur < 93000 && q.amountFresh === true
+    });
     ent.av = null;
   }
 
@@ -817,10 +862,50 @@
     if (!av || !av.e7Missing || ent.e7Backfilled || cur < 93000) return;
     var idx = D.indices()[CFG.indexOf(code)];
     if (!idx || idx.pct === null || idx.pct === undefined) return;
-    var fresh = buildAV(code, ent, q, false);
-    if (!fresh) return;
-    fresh.e7Backfilled = true;
-    ent.av = fresh;
+
+    /* 文档只允许 9:30 后补 E7。不能重新 buildAV：历史日线/AVR/位置/分组数据
+       可能恰好在这时异步到达，重建会悄悄改写 E1–E6/E8，违反“只补指数证据”。 */
+    var g = av.g, idxPct = idx.pct, E7 = CFG.E7, nextE7;
+    if (idxPct <= E7.contra.idxMax && g >= E7.contra.gMin) {
+      nextE7 = E7.contra.e; av.flags.contraIdx = 1;
+    } else if (idxPct >= E7.amplify.idxMin && g >= idxPct + E7.amplify.lead) {
+      nextE7 = E7.amplify.e; delete av.flags.contraIdx;
+    } else if (idxPct >= E7.fail.idxMin && g <= E7.fail.gMax) {
+      nextE7 = E7.fail.e; delete av.flags.contraIdx;
+    } else {
+      nextE7 = clamp((g - idxPct) / E7.linDiv, E7.linLo, E7.linHi);
+      delete av.flags.contraIdx;
+    }
+    var br = av.breadth || groupBreadth(code);
+    if (br && br.ratio >= E7.breadth.strong) nextE7 = clamp(nextE7 + E7.breadth.bonus, -1, 1);
+    var oldE7 = av.ev.e7 || 0;
+    av.ev.e7 = nextE7;
+    av.idxPct = idxPct;
+    av.idxKey = CFG.indexOf(code);
+    av.e7Missing = false;
+    if (br) av.breadth = br;
+    av.miss = (av.miss || []).filter(function (x) { return x !== 'E7'; });
+
+    var ctx = { code: code, g: av.g, qb: av.qb, ot: av.ot, pos: av.pos,
+      hist: av.hist, level: av.level, provisional: av.provisional };
+    var res = { ev: av.ev, flags: av.flags, vetoes: av.vetoes || [] };
+    if (av.ot === 'A' || av.ot === 'B') {
+      var sealKnown = CFG.E5.enabled === true && av.snap && av.snap.hasBook === true;
+      var sealLevel = sealKnown && av.seal ? av.seal.level : 'weak';
+      var base = CFG.OT.base[av.ot][sealLevel] || CFG.OT.base[av.ot].weak;
+      if (av.pos === 'HIGH' && av.hist && av.hist.lbn < 2) base -= CFG.OT.highNoLbnPenalty;
+      av.S = clamp(base + CFG.OT.wE6 * av.ev.e6 + CFG.OT.wE7 * nextE7, 0, 100);
+      if (av.vetoes.indexOf('V1') >= 0) av.S = Math.min(av.S, CFG.VETO.V1.cap);
+      av.sum = (av.S - 50) * 2; av.S0 = av.S;
+    } else if (av.ot !== 'C' && av.ot !== 'D') {
+      var comp = compose(ctx, res);
+      av.sum = comp.sum; av.S0 = comp.S0; av.S = comp.S;
+      av.caps = comp.caps; av.floors = comp.floors;
+    }
+    var sig = pickSignal(ctx, res, { S: av.S, caps: av.caps || [] });
+    av.sig = sig; av.sigName = signalDef(sig).name;
+    av.e7Backfilled = true; av.ts = Date.now();
+    ent.av = av;
     ent.e7Backfilled = true;
   }
 
@@ -854,7 +939,10 @@
         noScore: true
       };
     }
-    var live = (cur >= CFG.LIVE.fromHms) ? liveVerify(code, ent, av, q) : null;
+    var live = (cur >= CFG.LIVE.fromHms && cur < CFG.LIVE.freezeHms)
+      ? liveVerify(code, ent, av, q)
+      : (cur >= CFG.LIVE.freezeHms ? (ent.liveLast || null) : null);
+    if (live && cur >= CFG.LIVE.freezeHms) live.frozen = true;
     var holdNote = isHolding(code) ? holdWindow(ent, av, q) : '';
     var score = live ? live.S : av.S;
     var view = isHolding(code) ? 'hold' : 'cand';
@@ -884,17 +972,30 @@
     if (!code || !shouldTrack(code)) return null;
     if (!isTradingDay()) return null;
     var hms = curHms();
-    if (hms < CFG.SAMPLE.recordFromHms || hms > 113000) return null;
     var ent = db.items[code];
     var q = S.quotesMap && S.quotesMap[code];
+    if (hms < CFG.SAMPLE.recordFromHms) return null;
+    /* 午后不再展示竞价卡，但 15:00 仍要触发收盘结果回填；否则 §9 的 close/dayHigh 永远为空。 */
+    if (hms > 113000) {
+      if (hms >= 150000 && ent && ent.eval && R.AuctionLog && R.AuctionLog.onEval) {
+        R.AuctionLog.onEval(code, ent, ent.eval, q);
+      }
+      return null;
+    }
     if (!ent) {
       if (hms < 92000) return { score: null, grade: 'mid', shortTag: '观察中', label: '观察中', tip: '① 结论：观察中\n⑤ 数据：等待首帧快照', isTemp: true, noScore: true };
       return null;
     }
-    /* 9:40 之后冻结：不再重算，直接返回最后一次结论 */
-    if (hms > CFG.SAMPLE.liveToHms && ent.eval) return ent.eval;
+    /* 9:40 起冻结：不再重算；把最后一次验证结果标成 frozen，但绝不再变更分数。 */
+    if (hms >= CFG.LIVE.freezeHms && ent.eval) {
+      if (ent.eval.live) ent.eval.live.frozen = true;
+      if (R.AuctionLog && R.AuctionLog.onEval) R.AuctionLog.onEval(code, ent, ent.eval, q);
+      saveSoon();
+      return ent.eval;
+    }
     var ev = evaluate(code, ent, q || {});
     ent.eval = ev;
+    saveSoon();
     if (R.AuctionLog && R.AuctionLog.onEval) R.AuctionLog.onEval(code, ent, ev, q);
     return ev;
   }
@@ -933,5 +1034,5 @@
     }
   };
 
-  startPoller();
+  startPoller(); // 兼容旧 API；目前不会额外发起网络请求
 })(window.Radar);

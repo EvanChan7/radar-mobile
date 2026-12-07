@@ -1,9 +1,12 @@
 /* ============================================================
    data/auction-data.js · 竞价模型 v3 的数据源层
    ------------------------------------------------------------
-   三个公开免费源，各司其职（互为兜底，不互相冒充）：
+   数据分工（互为兜底，不互相冒充）：
 
-   ① 腾讯 qt.gtimg.cn（**主源**，实时 + 五档 + 涨跌停价）
+   ① 东方财富 push2（**实时主源**，个股快照 / 资金流 / 指数开盘）
+      由 main.js 每约 6 秒批量拉取；本文件仅负责低频日线及历史数据派生。
+
+   ② 腾讯 qt.gtimg.cn（**实时兜底**，仅在东财主快照失败且退避窗口允许时启用）
      · 实测 `access-control-allow-origin: *` → 可以直接 fetch（GBK 解码），
        比 <script> 注入更稳（不会污染全局、失败可超时控制）；仍保留 script 兜底。
      · 关键字段：3 现价 / 4 昨收 / 5 今开 / 6 成交量(手) / 9–18 买一~五(价,量) /
@@ -11,20 +14,19 @@
        44 流通市值(亿) / 47 涨停价 / 48 跌停价 / 49 量比 / 51 均价。
      · **47/48 是交易所口径的涨跌停价**（ST / 新股 / 北交所都准），优先于本地按幅度推算。
 
-   ② 腾讯 web.ifzq.gtimg.cn 日线（**历史主源**）
+   ③ 腾讯 web.ifzq.gtimg.cn 日线（**历史主源**）
      · `param=sh600000,day,,,65,qfq` → qfqday（前复权）；`,day,,,65,` → day（不复权）。
      · 行格式 [日期, 开, 收, 高, 低, 量(手)]，**没有成交额**（amt3 只能估算）。
      · 涨停 / 连板 / 昨日形态必须用**不复权**（除权会把涨停价算错）；
        均线 / 60 日位置 / 5 日涨幅在检测到除权缺口时改用**前复权**。
 
-   ③ 新浪 quotes.sina.cn（**历史兜底**）
+   ④ 新浪 quotes.sina.cn（**历史兜底**）
      · `hq.sinajs.cn` 实测对非新浪 Referer 一律 403，浏览器里不能用；
        但 `quotes.sina.cn/cn/api/jsonp_v2.php/...getKLineData` 无 Referer 校验，可 JSONP。
      · volume 单位是**股**，要 /100 才是手。
 
-   ④ 东方财富（**不参与竞价采样**）
-     · push2 在本机沙箱里不通（连接建立后无响应），且竞价期快照口径未实测；
-       9:30 之后的验证期仍沿用主链路的东财 / 腾讯快照（含主力净流入、买卖占比）。
+   ⑤ 盘口说明：东财 UList 主快照不提供经验证的五档盘口；腾讯兜底解析保留盘口原始字段，
+     但 CFG.E5.enabled 默认关闭。只有完成文档 §3.5(c) 实测后，才允许盘口参与分类与评分。
    ============================================================ */
 (function (R) {
   'use strict';
@@ -33,6 +35,7 @@
 
   var histMem = { day: '', map: {} };
   var histLoaded = false;
+  var histRetryMem = { day: '', map: {} }, histRetryLoaded = false;
   var histQueue = [], histActive = 0, histInflight = {};
   var idxMap = {};                       // sym -> { open, pc, pct, ts }
   var lastRaw = {};                      // sym -> 最近一次原始行（探针用）
@@ -162,17 +165,53 @@
     Object.keys(keys).forEach(function (k) {
       var sym = keys[k], o = map && map[sym];
       if (!o) return;
-      if (o.ymd && today && o.ymd !== today) return;      // 不是今天的数据 → 丢弃
+      if (!today || !o.ymd || o.ymd !== today) return;  // 必须有明确的当日上游时间戳
       var pc = o.pc > 0 ? o.pc : 0;
       var open = o.open > 0 ? o.open : 0;
       idxMap[k] = {
         sym: sym, open: open, pc: pc,
         pct: (pc > 0 && open > 0) ? (open - pc) / pc * 100 : null,
-        px: o.px, hms: o.hms, ts: Date.now()
+        px: o.px, hms: o.hms, ts: Date.now(), dataDay: o.ymd
       };
     });
   }
-  function indices() { return idxMap; }
+  /* 东财快照中的指数开盘数据：与观察池同批获取，不另起高频指数请求。
+     f124 必须属于今天；没有时间戳或开盘价时不伪造 0 涨幅，E7 保持缺失。 */
+  function ingestEmIndices(json) {
+    var diff = json && json.data && json.data.diff;
+    if (!Array.isArray(diff) || !diff.length) return false;
+    var keys = CFG.HIST.idxKey, today = R.Time.todayYmd();
+    var wanted = { '1.000001': 'sh', '0.399001': 'sz', '0.399006': 'cy', '1.000688': 'kc' };
+    var changed = false;
+    diff.forEach(function (d) {
+      var code = String(d.f12 || ''), marketCode = String(d.f13) + '.' + code, k = wanted[marketCode];
+      if (!k) return;
+      var ts = Number(d.f124) || 0;
+      var day = ts > 0 ? R.Time.ymdOfSec(ts) : '';
+      if (!day || day !== today || Math.abs(Date.now() / 1000 - ts) > CFG.SAMPLE.staleSec) return;
+      var pc = Number(d.f18) || 0, open = Number(d.f17) || 0;
+      if (!(pc > 0 && open > 0)) return;
+      var old = idxMap[k];
+      if (old && old.tsQuote && ts < old.tsQuote) return;
+      idxMap[k] = {
+        sym: keys[k], open: open, pc: pc,
+        pct: (open - pc) / pc * 100,
+        px: Number(d.f2) || open,
+        hms: (function () { var x = new Date(ts * 1000 + 8 * 3600000); return x.getUTCHours() * 10000 + x.getUTCMinutes() * 100 + x.getUTCSeconds(); })(),
+        ts: Date.now(), tsQuote: ts, dataDay: day, source: 'eastmoney'
+      };
+      changed = true;
+    });
+    return changed;
+  }
+  function indices() {
+    var today = R.Time.todayYmd();
+    Object.keys(idxMap).forEach(function (k) {
+      var item = idxMap[k];
+      if (!item || item.dataDay !== today) delete idxMap[k];
+    });
+    return idxMap;
+  }
 
   /* ---------------- 历史日线 ---------------- */
   function txDayK(sym, bars, fq) {
@@ -183,7 +222,7 @@
     var ctl = ('AbortController' in window) ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 7000);
     return fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined })
-      .then(function (r) { clearTimeout(r); if (!r.ok) throw new Error('tx dayk ' + r.status); return r.json(); })
+      .then(function (r) { clearTimeout(timer); if (!r.ok) throw new Error('tx dayk ' + r.status); return r.json(); })
       .catch(function (e) { clearTimeout(timer); throw e; });
   }
 
@@ -233,6 +272,11 @@
     if (!n) return null;
     var q = (rowsQfq && rowsQfq.length) ? rowsQfq.filter(function (r) { return String(r[0]) < today; }) : null;
     var useQ = !!(q && q.length === n);
+    if (useQ) {
+      for (var qi = 0; qi < n; qi++) {
+        if (String(q[qi][0]) !== String(rows[qi][0])) { useQ = false; break; }
+      }
+    }
 
     var last = rows[n - 1];
     var pc = ctx.pc > 0 ? ctx.pc : last[2];
@@ -316,15 +360,29 @@
     };
   }
 
-  function loadHist() {
-    if (histLoaded) return;
-    histLoaded = true;
+  function loadHistRetry() {
     var today = R.Time.todayYmd();
+    if (histRetryLoaded && histRetryMem.day === today) return;
+    histRetryLoaded = true;
+    histRetryMem = { day: today, map: {} };
+    try {
+      var raw = JSON.parse(localStorage.getItem(K.HIST_RETRY) || 'null');
+      if (raw && raw.day === today && raw.map && typeof raw.map === 'object') histRetryMem = raw;
+    } catch (e) {}
+  }
+  function saveHistRetry() {
+    try { localStorage.setItem(K.HIST_RETRY, JSON.stringify(histRetryMem)); } catch (e) {}
+  }
+  function loadHist() {
+    var today = R.Time.todayYmd();
+    if (histLoaded && histMem.day === today) { loadHistRetry(); return; }
+    histLoaded = true;
     try {
       var raw = JSON.parse(localStorage.getItem(K.HIST) || 'null');
       if (raw && raw.day === today && raw.map) histMem = raw;
     } catch (e) {}
     if (histMem.day !== today) histMem = { day: today, map: {} };
+    loadHistRetry();
   }
   var histSaveTimer = 0;
   function saveHistSoon() {
@@ -367,30 +425,56 @@
     });
   }
 
+  function markHistFailure(code) {
+    loadHistRetry();
+    var row = histRetryMem.map[code] || { attempts: 0, nextAt: 0 };
+    row.attempts = Math.min(3, (Number(row.attempts) || 0) + 1);
+    /* 整组腾讯日线 + 新浪兜底都失败才记一次：最多尝试 3 次/股/日，
+       首次失败后等 60 秒，第二次失败后等 180 秒，之后当日停止重试。 */
+    var delays = [60000, 180000];
+    row.nextAt = row.attempts <= delays.length ? Date.now() + delays[row.attempts - 1] : 0;
+    row.failedAt = Date.now();
+    histRetryMem.map[code] = row;
+    saveHistRetry();
+  }
+
   function pumpHist() {
     while (histActive < CFG.HIST.concurrency && histQueue.length) {
       var job = histQueue.shift();
       histActive++;
-      fetchHist(job.code, job.name, job.pc).then(function (d) {
-        if (d) {
-          histMem.map[job.code] = d;
-          saveHistSoon();
-          if (job.done) job.done(d);
-        }
-      }).catch(function () {}).then(function () {
-        histActive--;
-        delete histInflight[job.code];
-        pumpHist();
-      });
+      (function (currentJob) {
+        fetchHist(currentJob.code, currentJob.name, currentJob.pc).then(function (d) {
+          if (d) {
+            histMem.map[currentJob.code] = d;
+            if (histRetryMem.map[currentJob.code]) {
+              delete histRetryMem.map[currentJob.code];
+              saveHistRetry();
+            }
+            saveHistSoon();
+            if (currentJob.done) currentJob.done(d);
+          } else {
+            markHistFailure(currentJob.code);
+          }
+        }).catch(function () {
+          markHistFailure(currentJob.code);
+        }).then(function () {
+          histActive--;
+          delete histInflight[currentJob.code];
+          pumpHist();
+        });
+      })(job);
     }
   }
 
-  /* 低优先级、并发 ≤2、失败不影响竞价评分（相关证据记 0） */
+  /* 低优先级、并发 ≤2、失败不影响竞价评分（相关证据记 0）。
+     每股每日最多 3 轮；失败按 60s/180s 退避，避免随主快照 6 秒节奏反复打历史接口。 */
   function ensureHist(code, name, pc, done) {
     loadHist();
     if (!code) return;
     if (histMem.map[code]) { if (done) done(histMem.map[code]); return; }
     if (histInflight[code]) return;
+    var retry = histRetryMem.map[code];
+    if (retry && ((Number(retry.attempts) || 0) >= 3 || (Number(retry.nextAt) || 0) > Date.now())) return;
     histInflight[code] = 1;
     histQueue.push({ code: code, name: name || '', pc: pc || 0, done: done });
     pumpHist();
@@ -447,6 +531,7 @@
     parseTxLine: parseTxLine,
     parseTxText: parseTxText,
     ingestIndices: ingestIndices,
+    ingestEmIndices: ingestEmIndices,
     indices: indices,
     histOf: histOf,
     setHist: function (code, obj) { loadHist(); if (obj) histMem.map[code] = obj; else delete histMem.map[code]; },

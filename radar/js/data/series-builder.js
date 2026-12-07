@@ -206,6 +206,14 @@
     return amountYuan > 0 ? ((wanVal * 10000) / amountYuan) * 100 : 0;
   }
 
+  function bookMatchesQuote(book, quoteTs) {
+    if (!book || !/^\d{14}$/.test(String(book.timeTag || '')) || !(+quoteTs > 0)) return false;
+    var tag = String(book.timeTag);
+    var bookTs = Math.floor(Date.UTC(+tag.slice(0, 4), +tag.slice(4, 6) - 1, +tag.slice(6, 8),
+      +tag.slice(8, 10) - 8, +tag.slice(10, 12), +tag.slice(12, 14)) / 1000);
+    return Math.abs(bookTs - (+quoteTs)) <= 12;
+  }
+
   function ingestSnapshots(json) {
     if (!(json && json.data && json.data.diff)) return false;
     var inPre = T.isPre0915();
@@ -213,6 +221,11 @@
     for (var i = 0; i < json.data.diff.length; i++) {
       var d = json.data.diff[i], code = String(d.f12);
       if (!code) continue;
+      /* 行情数组以 6 位代码为键，指数与个股可能同码（上证指数 000001 / 平安银行 000001）。
+         指数交给 AuctionData.ingestEmIndices；不能写入个股 quotesMap 覆盖真实股票。 */
+      var marketCode = String(d.f13) + '.' + code;
+      if (marketCode === '1.000001' || marketCode === '0.399001' ||
+          marketCode === '0.399006' || marketCode === '1.000688') continue;
       var prev = S.quotesMap[code] || {};
       var rawPrice = parseFloat(d.f2);
       var preClose = parseFloat(d.f18) || prev.preClose || 0;
@@ -237,20 +250,23 @@
         if (!(lastClose > 0)) continue;
         var lastStk = S.stocks.find(function (s) { return s.code === code; });
         if (lastStk && d.f14) lastStk.name = d.f14;
-        var lastBook = d._txBook || prev._txBook || null;
+        var staleQuoteTs = Number(d.f124) || 0;
+        var lastBook = bookMatchesQuote(d._txBook, staleQuoteTs) ? d._txBook :
+          (bookMatchesQuote(prev._txBook, staleQuoteTs) ? prev._txBook : null);
         S.quotesMap[code] = {
           code: code, name: d.f14 || prev.name || (lastStk ? lastStk.name : code),
           market: d.f13 !== undefined ? d.f13 : R.marketId(code),
           /* 昨收 = 上一交易日收盘价（f2），不是 f18（那是再前一天的收盘） */
-          price: lastClose, preClose: lastClose, open: lastClose,
+          price: lastClose, priceFresh: false, preClose: lastClose, open: lastClose,
           changePct: 0, changeAmt: 0,
           volume: 0, amount: 0, turnover: 0, volRatio: 0,
           circMV: parseFloat(d.f21) || prev.circMV || 0,
           mainWan: undefined, darkWan: undefined, darkDeltaWan: undefined,
+          mainFlowFresh: false, amountFresh: false, volRatioFresh: false, volumeFresh: false,
           superWan: undefined, bigWan: undefined, medWan: undefined, smallWan: undefined,
           mainRatio: undefined, superRatio: undefined, bigRatio: undefined,
           medRatio: undefined, smallRatio: undefined,
-          dataDay: dataDay, staleDay: true, _txBook: lastBook
+          dataDay: dataDay, quoteTs: staleQuoteTs, staleDay: true, _txBook: lastBook
         };
         continue;
       }
@@ -258,11 +274,19 @@
       var price = rawPrice > 0 ? rawPrice : (prev.price > 0 ? prev.price : preClose);
       var changePct = rawPrice > 0 ? (parseFloat(d.f3) || 0) : (prev.changePct || 0);
       var changeAmt = rawPrice > 0 ? (parseFloat(d.f4) || 0) : (prev.changeAmt || 0);
-      var amountYuan = parseFloat(d.f6) || prev.amount || 0;
+      var rawVol = parseFloat(d.f5), volumeFresh = d.f5 !== '-' && d.f5 !== null && d.f5 !== undefined && isFinite(rawVol) && rawVol >= 0;
+      var volumeValue = volumeFresh ? rawVol : (prev.volume || 0);
+      var amountRaw = parseFloat(d.f6), amountFresh = d.f6 !== '-' && d.f6 !== null && d.f6 !== undefined && isFinite(amountRaw) && amountRaw > 0;
+      var amountYuan = amountFresh ? amountRaw : (prev.amount || 0);
       /* 今开（f17）：持仓盈亏每天 09:00 用它做基准 —— 盘前 f17 可能是 '-'，
          这时退回上一轮拿到的今开，再退到昨收。 */
       var openPx = parseFloat(d.f17);
       if (!(openPx > 0)) openPx = prev.open > 0 ? prev.open : 0;
+      var highRaw = parseFloat(d.f15), lowRaw = parseFloat(d.f16);
+      var highFresh = d.f15 !== '-' && d.f15 !== null && d.f15 !== undefined && isFinite(highRaw) && highRaw > 0;
+      var lowFresh = d.f16 !== '-' && d.f16 !== null && d.f16 !== undefined && isFinite(lowRaw) && lowRaw > 0;
+      var highValue = highFresh ? highRaw : (prev.high || 0);
+      var lowValue = lowFresh ? lowRaw : (prev.low || 0);
 
       /* 没有归属日的快照不采信资金（价格照常用）：盘前 / 中转回旧值时 f124 常常缺字段，
          旧逻辑会把它当成今天的资金。 */
@@ -355,14 +379,21 @@
       var stk = S.stocks.find(function (s) { return s.code === code; });
       if (stk && d.f14) stk.name = d.f14;
 
+      var quoteTs = Number(d.f124) || 0;
+      var freshBook = bookMatchesQuote(d._txBook, quoteTs) ? d._txBook :
+        (bookMatchesQuote(prev._txBook, quoteTs) ? prev._txBook : null);
       S.quotesMap[code] = {
         code: code, name: d.f14 || prev.name || (stk ? stk.name : code),
         market: d.f13 !== undefined ? d.f13 : R.marketId(code),
-        price: price, preClose: preClose, open: openPx, changePct: changePct, changeAmt: changeAmt,
-        volume: parseFloat(d.f5) || prev.volume || 0, amount: amountYuan,
+        price: price, priceFresh: rawPrice > 0, preClose: preClose, open: openPx, high: highValue, low: lowValue,
+        highFresh: highFresh, lowFresh: lowFresh, changePct: changePct, changeAmt: changeAmt,
+        volume: volumeValue, volumeFresh: volumeFresh, amount: amountYuan,
         turnover: parseFloat(d.f8) || prev.turnover || 0,
         volRatio: parseFloat(d.f10) || prev.volRatio || 0,
         circMV: parseFloat(d.f21) || prev.circMV || 0,
+        mainFlowFresh: !!hasFlow,
+        amountFresh: amountFresh,
+        volRatioFresh: d.f10 !== '-' && d.f10 !== null && d.f10 !== undefined && isFinite(parseFloat(d.f10)) && parseFloat(d.f10) > 0,
         mainWan: dark.mainWan, darkWan: dark.totalWithDarkWan, darkDeltaWan: dark.darkDeltaWan,
         superWan: superWan, bigWan: bigWan, medWan: medWan, smallWan: smallWan,
         mainRatio: hasFlow ? ratioOf(d.f184, mainWan, amountYuan) : prev.mainRatio,
@@ -370,9 +401,9 @@
         bigRatio: hasFlow ? ratioOf(d.f75, bigWan, amountYuan) : prev.bigRatio,
         medRatio: hasFlow ? ratioOf(d.f81, medWan, amountYuan) : prev.medRatio,
         smallRatio: hasFlow ? ratioOf(d.f87, smallWan, amountYuan) : prev.smallRatio,
-        dataDay: dataDay, staleDay: false,
+        dataDay: dataDay, quoteTs: quoteTs, staleDay: false,
         _flowAmt: flowAmt, _flowTs: flowTsOut, _flowPending: prev._flowPending, _flowUnconf: flowUnconfOut,
-        _txBook: d._txBook || prev._txBook || null
+        _txBook: freshBook
       };
       if (R.AuctionModel && R.AuctionModel.record) {
         R.AuctionModel.record(code, S.quotesMap[code]);

@@ -110,16 +110,24 @@
     return m > 0 ? m : null;
   }
 
+  function quoteHms(q, expectedDay) {
+    if (!q || !(Number(q.quoteTs) > 0) || q.priceFresh !== true) return 0;
+    var ts = Number(q.quoteTs);
+    if (R.Time && R.Time.ymdOfSec && R.Time.ymdOfSec(ts) !== expectedDay) return 0;
+    var d = new Date(ts * 1000 + 8 * 3600000);
+    return d.getUTCHours() * 10000 + d.getUTCMinutes() * 100 + d.getUTCSeconds();
+  }
+
   /* 每次 get() 都会调：定格后写/更新一条，并在数据可用时回填 */
   function onEval(code, ent, ev, q) {
     load();
     if (!ev || ev.noScore || !ev.sig) return;
     var day = todayYmd();
     var row = findRow(day, code);
+    var av = ent && ent.av;
     var hms = nowHms();
     if (hms < 92500) return;                        // 临时结论不落账
     if (!row) {
-      var av = ent.av;
       if (!av) return;
       row = {
         day: day, code: code, ot: av.ot, signal: av.sig, sigName: av.sigName,
@@ -134,7 +142,7 @@
         flags: Object.keys(av.flags).filter(function (k) { return av.flags[k]; }),
         caps: av.caps.map(function (c) { return c.id; }),
         px25: av.px25, level: av.level,
-        px940: null, vsVwap940: null, liveState: null,
+        px940: null, vsVwap940: null, liveState: null, e7Backfilled: !!av.e7Backfilled,
         px10: null, hi10: null, close: null, dayHigh: null
       };
       store.rows.push(row);
@@ -152,11 +160,27 @@
     }
     /* —— 回填 —— */
     var dirty = false;
+    /* 9:30 后只补 E7 的那次修正，也必须同步到日志初值；不能继续把缺指数时的旧分数当成最终竞价分。 */
+    if (!row.e7Backfilled && av && av.e7Backfilled) {
+      row.ot = av.ot; row.signal = av.sig; row.sigName = av.sigName;
+      row.S = Math.round(av.S); row.band = bandOf(av.S); row.conf = +av.conf.toFixed(2);
+      row.e1 = +(av.ev.e1 || 0).toFixed(2); row.e2 = +(av.ev.e2 || 0).toFixed(2);
+      row.e3 = +(av.ev.e3 || 0).toFixed(2); row.e4 = +(av.ev.e4 || 0).toFixed(2);
+      row.e5 = +(av.ev.e5 || 0).toFixed(2); row.e6 = +(av.ev.e6 || 0).toFixed(2);
+      row.e7 = +(av.ev.e7 || 0).toFixed(2); row.e8 = +(av.ev.e8 || 0).toFixed(2);
+      row.flags = Object.keys(av.flags).filter(function (k) { return av.flags[k]; });
+      row.caps = av.caps.map(function (c) { return c.id; });
+      row.e7Backfilled = true; dirty = true;
+    }
     if (row.px940 === null && hms >= 94000) {
       var p940 = priceAt(code, '09:40');
+      var qHm940 = quoteHms(q, day);
+      if (!(p940 > 0) && qHm940 >= 94000 && qHm940 < 94100) p940 = q.price;
       if (p940 > 0) {
         row.px940 = p940;
-        row.vsVwap940 = ev.live ? +ev.live.vsVwap.toFixed(2) : null;
+        var vwap940 = (qHm940 >= 94000 && qHm940 < 94100 && q.amountFresh === true && q.volumeFresh === true && q.amount > 0 && q.volume > 0)
+          ? q.amount / (q.volume * 100) : (ev.live && ev.live.vwap > 0 ? ev.live.vwap : 0);
+        row.vsVwap940 = vwap940 > 0 ? +((p940 / vwap940 - 1) * 100).toFixed(2) : null;
         row.liveState = ev.live ? ev.live.st : null;
         dirty = true;
       }
@@ -164,11 +188,17 @@
     if (row.px10 === null && hms >= 100000) {
       var p10 = priceAt(code, '10:00');
       var hi = maxPriceUntil(code, '10:00');
+      var qHm10 = quoteHms(q, day);
+      if (!(p10 > 0) && qHm10 >= 100000 && qHm10 < 100100) p10 = q.price;
+      if (!(hi > 0) && qHm10 >= 100000 && qHm10 < 100100 && q.highFresh === true && q.high > 0) hi = q.high;
       if (p10 > 0) { row.px10 = p10; row.hi10 = hi || p10; dirty = true; }
     }
     if (row.close === null && hms >= 150000) {
-      var cl = (q && q.price > 0) ? q.price : priceAt(code, '15:00');
+      var cl = priceAt(code, '15:00');
       var dh = maxPriceUntil(code, '');
+      var qHmClose = quoteHms(q, day);
+      if (!(cl > 0) && qHmClose >= 150000 && qHmClose <= 151000) cl = q.price;
+      if (!(dh > 0) && qHmClose >= 150000 && qHmClose <= 151000 && q.highFresh === true && q.high > 0) dh = q.high;
       if (cl > 0) { row.close = cl; row.dayHigh = dh || cl; dirty = true; }
     }
     if (dirty) saveSoon();

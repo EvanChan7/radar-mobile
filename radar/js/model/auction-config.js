@@ -17,24 +17,24 @@
     KEYS: {
       TRAJ: 'em_radar_auction_v3',          // 当日轨迹 + 快照 + 评估
       HIST: 'em_radar_hist_v1',             // 日线派生量（不存原始 K 线）
+      HIST_RETRY: 'em_radar_hist_retry_v1', // 日线失败退避状态，防止每轮快照重复请求
       LOG: 'em_radar_auction_log_v1',       // 战绩日志
       BASE: 'em_radar_auction_base_v1',     // 每股竞价 AVR 基线（滚动中位数）
       PROBE: 'em_radar_auction_probe_v1'    // 3.5 字段实测结论
     },
 
-    /* —— 竞价期专用高频采样（关键点窗口只有 10 秒，6s 心跳会漏）——
-       9:14:55–9:25:40 之间每 3 秒发一次腾讯批量快照（一次请求覆盖全部跟踪票 + 4 个指数）。
-       关掉它模型仍能跑，只是完整度更容易掉到 B/C 级。 */
+    /* —— 竞价采样统一走 App.refresh 的 6 秒东财快照节奏 ——
+       不再另开 3 秒腾讯轮询，避免同一批股票重复请求、额外耗流量和触发上游风控。
+       观察池 + 选中股最多 40 只，指数同批带回；东财失败才走一次腾讯兜底。 */
     POLL: {
-      enabled: true,
-      ms: 3000,
+      enabled: false,                 // 兼容旧入口；不再自行发起网络请求
+      ms: 6000,
       fromHms: 91455,
-      toHms: 92540,
+      toHms: 92700,
       maxCodes: 40,
-      /* 9:30–9:40 验证期也用同一通道跟一次（低频），保证 VWAP / 五档口径与竞价期一致 */
       liveMs: 6000,
       liveFromHms: 93000,
-      liveToHms: 94030
+      liveToHms: 94000
     },
 
     /* —— 采样规则（§3.1）—— */
@@ -44,7 +44,7 @@
       recordFromHms: 91500,
       recordToHms: 92700,
       liveFromHms: 93000,
-      liveToHms: 94200
+      liveToHms: 93959
     },
 
     /* —— 关键点窗口（§3.1，修复 v2 的取点 bug）——
@@ -144,7 +144,7 @@
       k: 1.2,
       lock: { gMin: 2, ibMin: 0.6, lkrMin: 3, e: 1.0 },            // X1 锁筹
       press: { gMin: 1, ibMax: -0.3, e: -0.7 },                   // 卖压压顶
-      enabled: true                        // 3.5(c) 不成立时置 false（同时关 X1 / V6，conf×0.85）
+      enabled: false                       // 默认关闭：必须先完成 3.5(c) 盘口字段实测，不能把未验证盘口用于打分
     },
 
     E6: {                                  // 顺势 / 逆势
@@ -230,7 +230,7 @@
     /* —— 开盘 9:30–9:40 验证（§7）—— */
     LIVE: {
       fromHms: 93000, freezeHms: 94000,
-      vwapGuardPct: 25,                    // |vwap − px|/px > 25% → 退回现价
+      vwapGuardPct: 25,                    // |vwap − px|/px > 25% → 均价证据记未知，不用现价冒充
       volSpikeK: 1.5, volSpikeWin: 5,      // 最近 1 分钟量 ≥ 此前 5 分钟均量 ×1.5
       L1: { sMin: 55, gMin: 1, vsOpen: -0.9, vsVwap: -0.35, mr: -8, askShare: 62, ddHi: -1.8, dS: -30, floor: 10 },
       L2: { sMax: 52, openLowK: 0.992, vsOpen: 0.45, vsVwap: 0.25, bidShare: 60, dS: 18, cap: 90 },

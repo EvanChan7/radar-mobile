@@ -62,7 +62,7 @@
 </head>
 <body>
 <h1>竞价字段实测（文档 3.5）</h1>
-<p class="sub">在 9:16 / 9:21 / 9:24 / 9:25:10 各抓一次腾讯原始串，核对 (a)~(e)。开工前做一次即可，结论会写进 <code>em_radar_auction_probe_v1</code>，主页面自动读取。</p>
+<p class="sub">按北京时间在 9:16 / 9:21 / 9:24 / 9:25:10 各抓一次腾讯原始串，核对 (a)~(e)。开工前做一次即可，结论会写进 <code>em_radar_auction_probe_v1</code>，主页面自动读取。</p>
 
 <div class="card">
   <h2>跟踪标的（建议 2 只普通 + 1 只涨停竞价）</h2>
@@ -96,14 +96,14 @@
 <div class="card">
   <h2>结论（写进主页面）</h2>
   <div class="verdict">
-    <label><input type="radio" name="book" value="1" checked> (c) 成立 → 开 E5 / X1 / V6</label>
+    <label><input type="radio" name="book" value="1"> (c) 成立 → 开 E5 / X1 / V6</label>
     <label><input type="radio" name="book" value="0"> (c) 不成立 → 关掉</label>
   </div>
   <div class="row" style="margin-top:10px">
     <button class="primary" id="btnSave">保存结论</button>
     <span class="hint" id="saved" style="margin:0"></span>
   </div>
-  <p class="hint">保存后主页面 <code>Radar.AuctionCfg.E5.enabled</code> 会被同步（同一 localStorage 键）。仍需在主页面控制台执行一次 <code>Radar.AuctionData.probeSet({bookValid:false})</code> 才会立即生效，或直接刷新页面。</p>
+  <p class="hint">只有完成原始盘口核验后才选择结论；未选择时保持 E5 关闭。保存后刷新主页面即可应用，不要仅凭一张盘口截图就启用。</p>
 </div>
 
 <script>
@@ -121,12 +121,17 @@
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function beijingNow() { return new Date(Date.now() + 8 * 60 * 60 * 1000); }
+  function todayBeijing() {
+    var d = beijingNow();
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
   function nowParts() {
-    var d = new Date();
-    return { hms: pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()), d: d };
+    var d = beijingNow();
+    return { hms: pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()), d: d };
   }
   function codes() {
-    return ['c1', 'c2', 'c3'].map(function (id) { return ($(' + id).value || '').replace(/\D/g, ''); })
+    return ['c1', 'c2', 'c3'].map(function (id) { return ($(id).value || '').replace(/\D/g, ''); })
       .filter(function (c) { return c.length === 6; });
   }
   function symOf(code) {
@@ -192,11 +197,11 @@
       shots[slotKey] = rec;
       persist();
       render();
-    }).catch(function (e) { console.warn('grab fail', e); });
+    }).catch(function (e) { console.warn('grab fail', e); throw e; });
   }
 
   function persist() {
-    var store = { day: new Date().toISOString().slice(0, 10), shots: {} };
+    var store = { day: todayBeijing(), shots: {} };
     Object.keys(shots).forEach(function (k) { store.shots[k] = shots[k]; });
     try {
       var old = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
@@ -255,7 +260,10 @@
     var cur = +p.hms;
     SLOTS.forEach(function (s) {
       var k = +s.k;
-      if (!taken[s.k] && cur >= k && cur <= k + 1200) { taken[s.k] = 1; grab(s.k); }
+      if (!taken[s.k] && cur >= k && cur <= k + 1200) {
+        taken[s.k] = 1;
+        grab(s.k).catch(function () { taken[s.k] = 0; });
+      }
     });
   }
 
@@ -263,7 +271,13 @@
     return '<span class="slot" id="slot_' + s.k + '"><i class="dot"></i>' + s.label + '</span>';
   }).join(' ');
 
-  $('btnNow').onclick = function () { grab('manual_' + Date.now()); };
+  $('btnNow').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
+    grab('manual_' + Date.now()).then(function () { $('saved').textContent = '已抓取一组即时样本，可导出 JSON 查看'; })
+      .catch(function () { $('saved').textContent = '抓取失败，请检查网络后重试'; })
+      .then(function () { btn.disabled = false; });
+  };
   $('btnAuto').onclick = function () {
     auto = !auto; taken = {};
     this.textContent = auto ? '停止自动抓' : '开始自动抓';
@@ -276,7 +290,12 @@
     a.click();
   };
   $('btnSave').onclick = function () {
-    var v = document.querySelector('input[name=book]:checked').value;
+    var selected = document.querySelector('input[name=book]:checked');
+    if (!selected) {
+      $('saved').textContent = '请先完成 3.5(c) 原始盘口核验，再选择结论；未选择时保持关闭';
+      return;
+    }
+    var v = selected.value;
     var store = {};
     try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
     store.verdict = { bookValid: v === '1', at: Date.now() };
@@ -287,7 +306,7 @@
   /* 恢复当天已抓的存档 */
   try {
     var old = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (old && old.shots) { shots = old.shots; render(); }
+    if (old && old.day === todayBeijing() && old.shots) { shots = old.shots; render(); }
     if (old && old.verdict) {
       var r = document.querySelector('input[name=book][value="' + (old.verdict.bookValid ? '1' : '0') + '"]');
       if (r) r.checked = true;

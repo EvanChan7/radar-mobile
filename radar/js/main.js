@@ -156,6 +156,7 @@
     }).catch(noop).then(function () { darkBusy = false; });
   }
 
+  var snapFallbackAt = 0, snapFallbackFails = 0, snapFallbackUntil = 0;
   function fetchSnapshots(manual) {
     if (C.USE_MOCK_DATA && R.MockData) {
       R.MockData.populateAll();
@@ -165,7 +166,7 @@
     var list = App.groupStocks();
     var txIds = list.map(function (s) { return R.secId(s); });
     var coreIds = [];
-    function pushId(arr, id) { if (arr.indexOf(id) < 0) arr.push(id); }
+    function pushId(arr, id) { if (id && arr.indexOf(id) < 0) arr.push(id); }
 
     var sel = findStock(S.selectedCode);
     if (sel) {
@@ -173,30 +174,71 @@
       pushId(txIds, selId);
       pushId(coreIds, selId);
     }
-    if (!txIds.length) return Promise.resolve();
+    /* 竞价/开盘验证只观察 selected + sys_watch（stockTier 0/1），最多 40 只。
+       其余分组仍按原来的选中股/当前优先组刷新，避免 2000 只观察池挤爆单批请求。 */
+    var bj = R.Time && R.Time.beijingNow ? R.Time.beijingNow() : new Date();
+    var hms = bj.getHours() * 10000 + bj.getMinutes() * 100 + bj.getSeconds();
+    var inAuctionWindow = hms >= 91500 && hms <= 92700;
+    var inLiveVerify = hms >= 93000 && hms <= 93959;
+    var auctionIds = [];
+    if (!(inAuctionWindow || inLiveVerify) && !txIds.length && !coreIds.length) return Promise.resolve();
+    if (inAuctionWindow || inLiveVerify) {
+      var maxAuction = (R.AuctionCfg && R.AuctionCfg.POLL && R.AuctionCfg.POLL.maxCodes) || 40;
+      var seenAuction = {};
+      function addAuction(stk) {
+        if (!stk || !stk.code || seenAuction[stk.code] || auctionIds.length >= maxAuction) return;
+        if (R.isFundCode && R.isFundCode(stk.code)) return;
+        if (stockTier(stk.code) > 1) return;
+        seenAuction[stk.code] = true;
+        auctionIds.push(R.secId(stk));
+      }
+      addAuction(sel);
+      (S.stocks || []).forEach(addAuction);
+    }
 
-    var emIds = isPriorityGroup() ? txIds : coreIds;
-    var txCodes = txIds.map(function (id) { return String(id).split('.').pop(); });
+    if ((inAuctionWindow || inLiveVerify) && !auctionIds.length) return Promise.resolve();
+    var emIds = (inAuctionWindow || inLiveVerify)
+      ? auctionIds.slice()
+      : (isPriorityGroup() ? txIds.slice() : coreIds.slice());
+    if (!emIds.length) return Promise.resolve();
+
+    /* 四个大盘指数与个股同批请求，不另开腾讯 3 秒轮询。指数开盘涨幅用于 E7。 */
+    if (inAuctionWindow || inLiveVerify) {
+      ['1.000001', '0.399001', '0.399006', '1.000688'].forEach(function (id) { pushId(emIds, id); });
+    }
+    var fallbackIds = (inAuctionWindow || inLiveVerify) ? emIds : txIds;
+    var txCodes = fallbackIds.map(function (id) {
+      var part = String(id).split('.');
+      return (part[0] === '1' ? 'sh' : (part[0] === '2' ? 'bj' : 'sz')) + part[1];
+    });
     var emPath = function () {
       if (!emIds.length) return Promise.resolve();
       return R.Api.snapshots(emIds.join(','), { priority: manual ? 'high' : 'normal', urgent: manual })
-        .then(function (json) { if (!R.Series.ingestSnapshots(json)) throw new Error('em empty'); });
+        .then(function (json) {
+          if (!R.Series.ingestSnapshots(json)) throw new Error('em empty');
+          snapFallbackFails = 0; snapFallbackUntil = 0; snapFallbackAt = 0;
+          if (R.AuctionData && R.AuctionData.ingestEmIndices) R.AuctionData.ingestEmIndices(json);
+        });
     };
 
-    if (!window.TLensHub) {
-      var txOk = R.Api.snapshotsTx(txCodes).then(function (json) {
-        if (R.Series.ingestSnapshots(json)) App.renderSoon(0);
-      }).catch(noop);
-      var emOk = emPath().catch(noop);
-      return Promise.all([txOk, emOk]);
-    }
-
+    /* 东财是唯一主源；只有失败才走腾讯兜底。东财熔断期间腾讯兜底也限频，
+       最短 15 秒一次，失败后 15/30/60/120/180 秒退避，避免蜂窝网络下空转。 */
     return emPath().catch(function (e) {
       if (e && e.message === 'stale') return;
+      var now = Date.now();
+      if (!txCodes.length || now < snapFallbackUntil || now - snapFallbackAt < 15000) return;
+      snapFallbackAt = now;
       return R.Api.snapshotsTx(txCodes).then(function (json) {
-        if (R.Series.ingestSnapshots(json)) App.renderSoon(0);
-      }).catch(noop);
-    });
+        snapFallbackFails = 0; snapFallbackUntil = 0;
+        if (R.Series.ingestSnapshots(json)) {
+          if (R.AuctionData && R.AuctionData.ingestEmIndices) R.AuctionData.ingestEmIndices(json);
+          App.renderSoon(0);
+        }
+      }).catch(function () {
+        snapFallbackFails = Math.min(snapFallbackFails + 1, 5);
+        snapFallbackUntil = Date.now() + Math.min(180000, 15000 * Math.pow(2, snapFallbackFails - 1));
+      });
+    }).catch(noop);
   }
 
   var detailTs = {};
