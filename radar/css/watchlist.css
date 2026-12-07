@@ -17,6 +17,12 @@
   border-radius: 20px;
   background: var(--surface-2);
 }
+/* 操作态（删除确认 / 导入确认 / 粘贴 / 备份提示）：底部的块比一行分组高得多，
+   360px 会把最后那排按钮裁掉半截（实测：4 个分组 + 粘贴块就溢出）。
+   这里只放大上限，不取消滚动 —— 分组很多时列表照旧滚，不会顶出屏幕。
+   先给 px 兜底：iOS 14 不认 dvh，整条 min() 会失效，那就退回旧上限。 */
+.wl-group-menu.is-action { max-height: 520px; }
+.wl-group-menu.is-action { max-height: min(520px, calc(100dvh - 190px)); }
 .wl-group-menu[hidden] { display: none; }
 
 .wl-grp { position: relative; display: flex; align-items: center; border-radius: 14px; margin-bottom: 2px; }
@@ -52,6 +58,19 @@
 .wl-grp-confirm { margin-top: 4px; padding: 12px 14px; border-radius: 16px; corner-shape: squircle; background: var(--surface-3); }
 .wl-grp-ctitle { font-size: var(--fs-callout); font-weight: 600; }
 .wl-grp-csub { margin-top: 3px; font-size: var(--fs-caption); line-height: 16px; color: var(--label-2); }
+/* 备份文件名：单行省略。260px 的面板里它一旦折行，会把「约 2 KB」拆成两截 */
+.wl-grp-cfile {
+  margin-top: 5px; font-size: var(--fs-caption); color: var(--label-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 粘贴备份文本：无边框的内凹输入区，和 .wl-mini 同一层底色，不引入新的视觉语言 */
+.wl-grp-paste {
+  display: block; width: 100%; height: 72px; margin-top: 8px; padding: 10px 12px;
+  border: 0; border-radius: 12px; background: var(--surface); color: var(--label);
+  font-family: var(--font); font-size: var(--fs-footnote); line-height: 17px;
+  resize: none; -webkit-appearance: none;
+}
+.wl-grp-paste::placeholder { color: var(--label-3); }
 .wl-grp-cbtns { display: flex; gap: 6px; margin-top: 10px; }
 .wl-mini { flex: 1; height: 36px; border-radius: var(--r-pill); background: var(--surface); color: var(--label); font-size: var(--fs-footnote); font-weight: 600; }
 .wl-mini.danger { background: var(--red); color: #fff; }
@@ -61,6 +80,19 @@
   font-size: 15px; font-weight: 600; color: var(--blue);
 }
 .wl-grp-new .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; stroke-width: 3; }
+
+/* —— 备份两枚（导出 / 导入）——
+   沿用确认条里的 .wl-mini，菜单里不出现第三种按钮长相。
+   放在「新建分组」下面一档：蓝色仍是唯一主动作，这两枚是中性工具，
+   底色压到 --surface（比菜单底 --surface-2 更沉），读起来像"收在格子里"的次级操作。 */
+.wl-grp-bak { display: flex; gap: 6px; margin-top: 4px; }
+.wl-grp-bak .wl-mini { color: var(--label-2); }
+.wl-grp-bak .wl-mini:active { background: var(--surface-3); color: var(--label); transform: scale(.97); }
+/* 导入确认条里的「覆盖导入」：蓝色=正在做的那个动作，不是危险色（真正的破坏是删除） */
+.wl-mini.primary { background: var(--blue); color: #fff; }
+.wl-mini.primary:active { background: var(--blue-hover); transform: scale(.97); }
+.wl-mini:active { transform: scale(.97); }
+.wl-grp-confirm .wl-mini:active { background: var(--surface-2); }
 
 /* —— 悬浮搜索弹层（贴合键盘上方，联想向上摆） —— */
 .m-search-overlay {

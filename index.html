@@ -8,6 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
+
+<!-- 构建号：必须与所有 ?v= 版本戳、radar/js/core/config.js 里的 R.BUILD 一致。
+     改 JS 时三处一起改，末尾的版本自愈脚本靠它判断主屏应用有没有跑到旧代码。 -->
+<script>window.__R_BUILD__ = '20261210';</script>
 <title>盘口雷达 · 移动版</title>
 <link rel="icon" type="image/svg+xml" href="radar/assets/logo.svg?v=2">
 <link rel="icon" type="image/png" sizes="96x96" href="radar/assets/favicon.png?v=2">
@@ -40,15 +44,15 @@
 })();
 </script>
 
-<link rel="stylesheet" href="radar/css/fonts.css?v=20261205">
-<link rel="stylesheet" href="radar/css/tokens.css?v=20261205">
-<link rel="stylesheet" href="radar/css/base.css?v=20261205">
-<link rel="stylesheet" href="radar/css/layout.css?v=20261205">
-<link rel="stylesheet" href="radar/css/watchlist.css?v=20261205">
-<link rel="stylesheet" href="radar/css/radar-card.css?v=20261205">
-<link rel="stylesheet" href="radar/css/modal.css?v=20261205">
+<link rel="stylesheet" href="radar/css/fonts.css?v=20261210">
+<link rel="stylesheet" href="radar/css/tokens.css?v=20261210">
+<link rel="stylesheet" href="radar/css/base.css?v=20261210">
+<link rel="stylesheet" href="radar/css/layout.css?v=20261210">
+<link rel="stylesheet" href="radar/css/watchlist.css?v=20261210">
+<link rel="stylesheet" href="radar/css/radar-card.css?v=20261210">
+<link rel="stylesheet" href="radar/css/modal.css?v=20261210">
 <!-- 兼容层必须最后加载：只补老 WebKit 缺的东西，不改现代浏览器的排版 -->
-<link rel="stylesheet" href="radar/css/compat-ios14.css?v=20261205">
+<link rel="stylesheet" href="radar/css/compat-ios14.css?v=20261210">
 </head>
 <body>
 
@@ -413,48 +417,78 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- 脚本 -->
-<script src="radar/js/core/namespace.js"></script>
-<script src="radar/js/core/config.js"></script>
-<script src="radar/js/core/time.js"></script>
-<script src="radar/js/core/format.js"></script>
-<script src="radar/js/core/store.js"></script>
-<script src="radar/js/core/session.js"></script>
+<script src="radar/js/core/namespace.js?v=20261210"></script>
+<script src="radar/js/core/config.js?v=20261210"></script>
+<script src="radar/js/core/time.js?v=20261210"></script>
+<script src="radar/js/core/format.js?v=20261210"></script>
+<script src="radar/js/core/store.js?v=20261210"></script>
+<script src="radar/js/core/session.js?v=20261210"></script>
 
-<script src="radar/js/data/request-guard.js"></script>
-<script src="radar/js/data/eastmoney-api.js"></script>
-<script src="radar/js/data/macro-quotes.js"></script>
+<script src="radar/js/data/request-guard.js?v=20261210"></script>
+<script src="radar/js/data/eastmoney-api.js?v=20261210"></script>
+<script src="radar/js/data/macro-quotes.js?v=20261210"></script>
 
-<script src="radar/js/model/auction-config.js"></script>
-<script src="radar/js/data/auction-data.js"></script>
-<script src="radar/js/model/auction-log.js"></script>
-<script src="radar/js/model/auction-model.js"></script>
-<script src="radar/js/model/dark-model.js"></script>
-<script src="radar/js/model/main-force.js"></script>
-<script src="radar/js/model/min1-indicators.js"></script>
-<script src="radar/js/data/series-builder.js"></script>
+<script src="radar/js/model/auction-config.js?v=20261210"></script>
+<script src="radar/js/data/auction-data.js?v=20261210"></script>
+<script src="radar/js/model/auction-log.js?v=20261210"></script>
+<script src="radar/js/model/auction-model.js?v=20261210"></script>
+<script src="radar/js/model/dark-model.js?v=20261210"></script>
+<script src="radar/js/model/main-force.js?v=20261210"></script>
+<script src="radar/js/model/min1-indicators.js?v=20261210"></script>
+<script src="radar/js/data/series-builder.js?v=20261210"></script>
 
-<script src="radar/js/charts/chart-kit.js"></script>
-<script src="radar/js/charts/crosshair.js"></script>
-<script src="radar/js/charts/trend-chart.js"></script>
-<script src="radar/js/charts/min1-charts.js"></script>
-<script src="radar/js/charts/volume-chart.js"></script>
-<script src="radar/js/charts/absorb-chart.js"></script>
-<script src="radar/js/charts/em-charts.js"></script>
+<script src="radar/js/charts/chart-kit.js?v=20261210"></script>
+<script src="radar/js/charts/crosshair.js?v=20261210"></script>
+<script src="radar/js/charts/trend-chart.js?v=20261210"></script>
+<script src="radar/js/charts/min1-charts.js?v=20261210"></script>
+<script src="radar/js/charts/volume-chart.js?v=20261210"></script>
+<script src="radar/js/charts/absorb-chart.js?v=20261210"></script>
+<script src="radar/js/charts/em-charts.js?v=20261210"></script>
 
-<script src="radar/js/ui/toast.js"></script>
-<script src="radar/js/ui/scroll-fade.js"></script>
-<script src="radar/js/ui/topbar.js"></script>
-<script src="radar/js/ui/watchlist.js"></script>
-<script src="radar/js/ui/scan-stock.js"></script>
-<script src="radar/js/ui/sort.js"></script>
-<script src="radar/js/ui/watchlist-groups.js"></script>
-<script src="radar/js/ui/hold-pnl.js"></script>
-<script src="radar/js/ui/overview.js"></script>
-<script src="radar/js/ui/auction-sheet.js"></script>
-<script src="radar/js/ui/sub-charts.js"></script>
-<script src="radar/js/ui/radar-panel.js"></script>
-<script src="radar/js/ui/pixel-arena.js"></script>
+<script src="radar/js/ui/toast.js?v=20261210"></script>
+<script src="radar/js/ui/scroll-fade.js?v=20261210"></script>
+<script src="radar/js/ui/topbar.js?v=20261210"></script>
+<script src="radar/js/ui/watchlist.js?v=20261210"></script>
+<script src="radar/js/ui/scan-stock.js?v=20261210"></script>
+<script src="radar/js/ui/sort.js?v=20261210"></script>
+<script src="radar/js/ui/watchlist-groups.js?v=20261210"></script>
+<script src="radar/js/ui/hold-pnl.js?v=20261210"></script>
+<script src="radar/js/ui/overview.js?v=20261210"></script>
+<script src="radar/js/ui/auction-sheet.js?v=20261210"></script>
+<script src="radar/js/ui/sub-charts.js?v=20261210"></script>
+<script src="radar/js/ui/radar-panel.js?v=20261210"></script>
+<script src="radar/js/ui/pixel-arena.js?v=20261210"></script>
 
-<script src="radar/js/main.js"></script>
+<script src="radar/js/main.js?v=20261210"></script>
+
+<!-- 版本自愈：iOS「添加到主屏」的应用会把 index.html 长期留在缓存里，且没有刷新按钮。
+     它自己声明的构建号和它引用的 JS 版本戳永远是自洽的（都是同一份旧 HTML 写的），
+     所以只能去问服务端：version.json 带时间戳取一次（必然穿缓存），
+     和本地 __R_BUILD__ 不一致就说明主屏在跑旧代码 —— 换一个带 ?b=<服务端构建号> 的地址
+     硬刷一次，新地址必然重新下载 HTML，跟着就是新的 JS。
+     2026-12-07 的故障就是这一条没做：主屏一直在跑 12-05 之前的旧逻辑，
+     只有主力资金（走另一条接口，不挑分组）在更新，价格/涨跌幅停在旧值。
+     只刷一次（sessionStorage 记账），无痕模式直接放弃，绝不循环。 -->
+<script>
+(function () {
+  var want = window.__R_BUILD__
+    , key = '__r_build_guard_' + want
+    , done = function () { try { return sessionStorage.getItem(key); } catch (e) { return '1'; } }
+    , stamp = function (b) {
+        try { sessionStorage.setItem(key, '1'); } catch (e) { return false; }
+        location.replace(location.pathname + '?b=' + b + location.hash);
+        return true;
+      };
+  if (!want || done()) return;
+  if (location.search.indexOf('b=') >= 0) return;      /* 已经刷过一次，仍不一致 = 服务端没更新，别再来 */
+  if (!window.fetch) return;
+  /* 3s 内没回音就当网络不好，先让用户看盘，不拦着 */
+  var t = setTimeout(function () { try { sessionStorage.setItem(key, '1'); } catch (e) {} }, 3000);
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) { clearTimeout(t); if (d && d.build && d.build !== want) stamp(d.build); })
+    .catch(function () { clearTimeout(t); });
+})();
+</script>
 </body>
 </html>

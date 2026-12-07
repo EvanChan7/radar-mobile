@@ -799,6 +799,108 @@
     return { stocks: state.stocks.length, groups: state.groups.length, before: before };
   }
 
+  /* —— 整包备份（分组面板底部的「导出 / 导入」）——
+     只导观察池不够：用户删主屏图标重装时丢掉的是「所有他自己弄过的东西」，
+     包括列表排序、分时副图选择、以及竞价日志里的历史记录。所以打成一个包。
+
+     包结构（带 app/kind 前缀，是为了导入时能认出来这是备份，而不是一份裸观察池）：
+       { app:'radar-mobile', kind:'backup', v:1, build, ts, pool:{...}, prefs:{...} }
+
+     导入兼容三种输入，用户可能拿到老文件，也可能手工存了一份纯池子：
+       ① 本函数产出的备份包；② poolObj 形态（{groups,stocks,notes}）；
+       ③ 更早的纯数组存档。②③ 都直接交给 importJSON（它内部走 adopt 校验）。
+
+     为什么要单独列 PREF 键：这些设置各自把 key 硬编码在自己的模块里
+     （sort.js / sub-charts.js / auction-config.js 的 KEYS），store 不认识它们。
+     备份是唯一需要跨模块搬运它们的地方，所以把 key 收在这一处，
+     并在导入后由界面整页重载 —— 各模块重新读盘，不做半截状态的热更新。 */
+  var BACKUP_APP = 'radar-mobile', BACKUP_VER = 1;
+  var PREF_KEYS = [
+    { k: 'sort', key: 'em_radar_list_sort_v1' },
+    { k: 'subCharts', key: 'em_radar_trend_subcharts_v1' }
+  ];
+  function prefKeys() {
+    var out = PREF_KEYS.slice();
+    var AK = R.AuctionCfg && R.AuctionCfg.KEYS;
+    if (AK) {
+      if (AK.LOG) out.push({ k: 'auctionLog', key: AK.LOG });
+      if (AK.BASE) out.push({ k: 'auctionBase', key: AK.BASE });
+    }
+    return out;
+  }
+  function readJson(k) {
+    var raw = lsGet(k);
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch (e) { return null; }
+  }
+
+  function exportBackup() {
+    var keys = prefKeys(), prefs = {}, i;
+    for (i = 0; i < keys.length; i++) {
+      var v = readJson(keys[i].key);
+      if (v !== null) prefs[keys[i].k] = v;      // 没设置过的项不写，文件小一点也少误导
+    }
+    return JSON.stringify({
+      app: BACKUP_APP, kind: 'backup', v: BACKUP_VER,
+      build: R.BUILD || '', ts: Date.now(),
+      pool: poolObj(true),
+      prefs: prefs
+    }, null, 2);
+  }
+
+  /* 备份文本可能从备忘录、微信里粘回来，开头常带 BOM 或首尾空白；
+     JSON.parse 对 BOM 是直接报错的，所以统一在这里洗一次。 */
+  function parseLoose(raw) {
+    var t = String(raw == null ? '' : raw).replace(/^\uFEFF/, '').trim();
+    if (!t) return null;
+    try { return JSON.parse(t); } catch (e) { return null; }   // 也接受 {kind:'backup', ...}
+  }
+
+  /* 只看不写：给界面在覆盖前说清「这份文件里有什么」，避免用户盲导入 */
+  function peekBackup(raw) {
+    var b = parseLoose(raw);
+    if (!b) return null;
+    var pool = null;
+    if (Array.isArray(b)) pool = { stocks: b, groups: [] };
+    else if (b.kind === 'backup' && b.pool) pool = b.pool;
+    else if (Array.isArray(b.stocks)) pool = b;
+    if (!pool || !Array.isArray(pool.stocks)) return null;
+    return {
+      stocks: pool.stocks.length,
+      groups: Array.isArray(pool.groups) ? pool.groups.length : 0,
+      notes: pool.notes ? Object.keys(pool.notes).length : 0,
+      ts: b.ts || 0,
+      build: b.build || '',
+      hasPrefs: !!(b.prefs && Object.keys(b.prefs).length),
+      full: b.kind === 'backup'
+    };
+  }
+
+  /* 导入：先校验（adopt 会拒脏文件与空壳），通过才落盘换池子。
+     返回 { stocks, groups, prefs, before } / null（null = 文件不能用）。 */
+  function importBackup(raw) {
+    var b = parseLoose(raw);
+    if (!b) return null;
+    var pool = null, prefs = null;
+    if (Array.isArray(b)) pool = b;
+    else if (b.kind === 'backup' && b.pool) { pool = b.pool; prefs = b.prefs || null; }
+    else if (Array.isArray(b.stocks)) pool = b;
+    if (!pool) return null;
+
+    var res = importJSON(JSON.stringify(pool));
+    if (!res) return null;               // 池子不合法：什么都不写，保留现状
+
+    if (prefs) {
+      var keys = prefKeys(), i;
+      for (i = 0; i < keys.length; i++) {
+        var item = keys[i];
+        if (prefs[item.k] === undefined || prefs[item.k] === null) continue;
+        lsSet(item.key, JSON.stringify(prefs[item.k]));
+      }
+    }
+    return { stocks: res.stocks, groups: res.groups, prefs: !!(prefs && Object.keys(prefs).length), before: res.before };
+  }
+
   /* —— 多个标签页同时开着同一个页面 ——
      这是「组莫名其妙不见了」最隐蔽的一种来路：A 页在 12:00 加载，B 页在 12:05 加了两个组，
      A 页里还端着 12:00 的旧 state。之后 A 页任何一次改动（哪怕只是改个备注）都会走
@@ -900,6 +1002,7 @@
     makeGroup: makeGroup, cleanName: cleanName, cleanNote: cleanNote, noteLen: noteLen,
     recovered: function () { return recoveredInfo; },
     info: info, exportJSON: exportJSON, importJSON: importJSON,
+    exportBackup: exportBackup, importBackup: importBackup, peekBackup: peekBackup,
     pullRemote: pullRemote, remotePost: remotePost, storageMode: storageMode,
     /* 别的标签页改了观察池时回调：上层拿它重画界面（store 不认识任何 UI） */
     onExternalChange: function (fn) { externalCb = fn; }
