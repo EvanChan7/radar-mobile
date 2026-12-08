@@ -11,7 +11,7 @@
 
 <!-- 构建号：必须与所有 ?v= 版本戳、radar/js/core/config.js 里的 R.BUILD 一致。
      改 JS 时三处一起改，末尾的版本自愈脚本靠它判断主屏应用有没有跑到旧代码。 -->
-<script>window.__R_BUILD__ = '20261211';</script>
+<script>window.__R_BUILD__ = '20261215';</script>
 <title>盘口雷达 · 移动版</title>
 <link rel="icon" type="image/svg+xml" href="radar/assets/logo.svg?v=2">
 <link rel="icon" type="image/png" sizes="96x96" href="radar/assets/favicon.png?v=2">
@@ -44,15 +44,15 @@
 })();
 </script>
 
-<link rel="stylesheet" href="radar/css/fonts.css?v=20261211">
-<link rel="stylesheet" href="radar/css/tokens.css?v=20261211">
-<link rel="stylesheet" href="radar/css/base.css?v=20261211">
-<link rel="stylesheet" href="radar/css/layout.css?v=20261211">
-<link rel="stylesheet" href="radar/css/watchlist.css?v=20261211">
-<link rel="stylesheet" href="radar/css/radar-card.css?v=20261211">
-<link rel="stylesheet" href="radar/css/modal.css?v=20261211">
+<link rel="stylesheet" href="radar/css/fonts.css?v=20261215">
+<link rel="stylesheet" href="radar/css/tokens.css?v=20261215">
+<link rel="stylesheet" href="radar/css/base.css?v=20261215">
+<link rel="stylesheet" href="radar/css/layout.css?v=20261215">
+<link rel="stylesheet" href="radar/css/watchlist.css?v=20261215">
+<link rel="stylesheet" href="radar/css/radar-card.css?v=20261215">
+<link rel="stylesheet" href="radar/css/modal.css?v=20261215">
 <!-- 兼容层必须最后加载：只补老 WebKit 缺的东西，不改现代浏览器的排版 -->
-<link rel="stylesheet" href="radar/css/compat-ios14.css?v=20261211">
+<link rel="stylesheet" href="radar/css/compat-ios14.css?v=20261215">
 </head>
 <body>
 
@@ -330,8 +330,8 @@
           <span class="legend-item"><i class="sw-line" style="--c:var(--chart-price)"></i>股价</span>
           <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
         </div>
-        <div class="m-legend" id="mLegendMin1" hidden>
-          <span class="legend-item"><i class="sw-bar"></i>1分K</span>
+        <div class="m-legend" id="mLegendXiaoBa" hidden>
+          <span class="legend-item"><i class="sw-line" style="--c:var(--chart-price)"></i>股价</span>
           <span class="legend-item"><i class="sw-line" style="--c:var(--chart-vwap)"></i>均价</span>
         </div>
         <div class="m-hud num" id="mHud" hidden>
@@ -341,7 +341,20 @@
         </div>
       </div>
       <div class="m-chart-right">
-        <button class="m-view-pill" id="btnMin1Toggle" type="button" aria-pressed="false" title="切换分时图 / 1分钟K线图">1分</button>
+        <div class="m-main-pick-wrap">
+          <button class="m-view-pill m-main-pick" id="btnMainChart" type="button" aria-haspopup="menu" aria-expanded="false" title="切换分时主图">
+            <span id="mainChartName">高抛低吸</span>
+            <svg class="ic m-main-caret" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div class="main-pick-menu" id="mainPickMenu" role="menu" aria-label="分时主图" hidden>
+            <button class="main-pick-opt is-active" type="button" role="menuitemradio" aria-checked="true" data-main="highlow">
+              <span>高抛低吸</span><svg class="ic mp-check" aria-hidden="true"><use href="#i-check"/></svg>
+            </button>
+            <button class="main-pick-opt" type="button" role="menuitemradio" aria-checked="false" data-main="xiaoxiba">
+              <span>小西八</span><svg class="ic mp-check" aria-hidden="true"><use href="#i-check"/></svg>
+            </button>
+          </div>
+        </div>
         <button class="m-view-pill" id="btnSubEdit" type="button" aria-haspopup="dialog" aria-expanded="false" title="管理副图显示与排序">副图</button>
         <button class="m-intent-pill m-flow-only act-neutral" id="mainActionBadge" type="button" hidden aria-label="主力意图判断">
           <span id="mainActionText">-</span>
@@ -359,9 +372,9 @@
         <button class="btn btn-gray chart-retry" id="chartRetry" type="button" hidden>重新获取</button>
       </div>
     </div>
-    <div class="chart-box h-trend" id="chartMin1" hidden></div>
+    <div class="chart-box h-trend" id="chartXiaoBa" hidden></div>
 
-    <!-- 1分图副图：高抛低吸（1分模式显示） -->
+    <!-- 高抛低吸副图：主图为【高抛低吸】时强制显示，随主图绑定 -->
     <div class="m-sub" id="subMin1HighLow" hidden>
       <div class="m-sub-head">
         <span class="m-sub-title">高抛低吸</span>
@@ -388,7 +401,7 @@
       <div class="chart-box h-volume" id="chartVolume"></div>
     </div>
 
-    <!-- 1分图副图：现均差（1分模式显示） -->
+    <!-- 现均差副图 -->
     <div class="m-sub" id="subMin1Diff" hidden>
       <div class="m-sub-head">
         <span class="m-sub-title">现均差</span>
@@ -417,49 +430,51 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- 脚本 -->
-<script src="radar/js/core/namespace.js?v=20261211"></script>
-<script src="radar/js/core/config.js?v=20261211"></script>
-<script src="radar/js/core/time.js?v=20261211"></script>
-<script src="radar/js/core/format.js?v=20261211"></script>
-<script src="radar/js/core/store.js?v=20261211"></script>
-<script src="radar/js/core/session.js?v=20261211"></script>
+<script src="radar/js/core/namespace.js?v=20261215"></script>
+<script src="radar/js/core/config.js?v=20261215"></script>
+<script src="radar/js/core/time.js?v=20261215"></script>
+<script src="radar/js/core/format.js?v=20261215"></script>
+<script src="radar/js/core/store.js?v=20261215"></script>
+<script src="radar/js/core/session.js?v=20261215"></script>
 
-<script src="radar/js/data/request-guard.js?v=20261211"></script>
-<script src="radar/js/data/eastmoney-api.js?v=20261211"></script>
-<script src="radar/js/data/macro-quotes.js?v=20261211"></script>
+<script src="radar/js/data/request-guard.js?v=20261215"></script>
+<script src="radar/js/data/eastmoney-api.js?v=20261215"></script>
+<script src="radar/js/data/macro-quotes.js?v=20261215"></script>
 
-<script src="radar/js/model/auction-config.js?v=20261211"></script>
-<script src="radar/js/data/auction-data.js?v=20261211"></script>
-<script src="radar/js/model/auction-log.js?v=20261211"></script>
-<script src="radar/js/model/auction-model.js?v=20261211"></script>
-<script src="radar/js/model/dark-model.js?v=20261211"></script>
-<script src="radar/js/model/main-force.js?v=20261211"></script>
-<script src="radar/js/model/min1-indicators.js?v=20261211"></script>
-<script src="radar/js/data/series-builder.js?v=20261211"></script>
+<script src="radar/js/model/auction-config.js?v=20261215"></script>
+<script src="radar/js/data/auction-data.js?v=20261215"></script>
+<script src="radar/js/model/auction-log.js?v=20261215"></script>
+<script src="radar/js/model/auction-model.js?v=20261215"></script>
+<script src="radar/js/model/dark-model.js?v=20261215"></script>
+<script src="radar/js/model/main-force.js?v=20261215"></script>
+<script src="radar/js/model/min1-indicators.js?v=20261215"></script>
+<script src="radar/js/model/xiaoxiba-indicators.js?v=20261215"></script>
+<script src="radar/js/data/series-builder.js?v=20261215"></script>
 
-<script src="radar/js/charts/chart-kit.js?v=20261211"></script>
-<script src="radar/js/charts/crosshair.js?v=20261211"></script>
-<script src="radar/js/charts/trend-chart.js?v=20261211"></script>
-<script src="radar/js/charts/min1-charts.js?v=20261211"></script>
-<script src="radar/js/charts/volume-chart.js?v=20261211"></script>
-<script src="radar/js/charts/absorb-chart.js?v=20261211"></script>
-<script src="radar/js/charts/em-charts.js?v=20261211"></script>
+<script src="radar/js/charts/chart-kit.js?v=20261215"></script>
+<script src="radar/js/charts/crosshair.js?v=20261215"></script>
+<script src="radar/js/charts/trend-chart.js?v=20261215"></script>
+<script src="radar/js/charts/min1-charts.js?v=20261215"></script>
+<script src="radar/js/charts/xiaoxiba-chart.js?v=20261215"></script>
+<script src="radar/js/charts/volume-chart.js?v=20261215"></script>
+<script src="radar/js/charts/absorb-chart.js?v=20261215"></script>
+<script src="radar/js/charts/em-charts.js?v=20261215"></script>
 
-<script src="radar/js/ui/toast.js?v=20261211"></script>
-<script src="radar/js/ui/scroll-fade.js?v=20261211"></script>
-<script src="radar/js/ui/topbar.js?v=20261211"></script>
-<script src="radar/js/ui/watchlist.js?v=20261211"></script>
-<script src="radar/js/ui/scan-stock.js?v=20261211"></script>
-<script src="radar/js/ui/sort.js?v=20261211"></script>
-<script src="radar/js/ui/watchlist-groups.js?v=20261211"></script>
-<script src="radar/js/ui/hold-pnl.js?v=20261211"></script>
-<script src="radar/js/ui/overview.js?v=20261211"></script>
-<script src="radar/js/ui/auction-sheet.js?v=20261211"></script>
-<script src="radar/js/ui/sub-charts.js?v=20261211"></script>
-<script src="radar/js/ui/radar-panel.js?v=20261211"></script>
-<script src="radar/js/ui/pixel-arena.js?v=20261211"></script>
+<script src="radar/js/ui/toast.js?v=20261215"></script>
+<script src="radar/js/ui/scroll-fade.js?v=20261215"></script>
+<script src="radar/js/ui/topbar.js?v=20261215"></script>
+<script src="radar/js/ui/watchlist.js?v=20261215"></script>
+<script src="radar/js/ui/scan-stock.js?v=20261215"></script>
+<script src="radar/js/ui/sort.js?v=20261215"></script>
+<script src="radar/js/ui/watchlist-groups.js?v=20261215"></script>
+<script src="radar/js/ui/hold-pnl.js?v=20261215"></script>
+<script src="radar/js/ui/overview.js?v=20261215"></script>
+<script src="radar/js/ui/auction-sheet.js?v=20261215"></script>
+<script src="radar/js/ui/sub-charts.js?v=20261215"></script>
+<script src="radar/js/ui/radar-panel.js?v=20261215"></script>
+<script src="radar/js/ui/pixel-arena.js?v=20261215"></script>
 
-<script src="radar/js/main.js?v=20261211"></script>
+<script src="radar/js/main.js?v=20261215"></script>
 
 <!-- 版本自愈：iOS「添加到主屏」的应用会把 index.html 长期留在缓存里，且没有刷新按钮。
      它自己声明的构建号和它引用的 JS 版本戳永远是自洽的（都是同一份旧 HTML 写的），

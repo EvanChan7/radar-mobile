@@ -877,8 +877,8 @@
     R.RadarPanel.init();
     if (R.PixelArena) R.PixelArena.init();
     R.TrendChart.init($('chartTrend'));
+    if (R.XiaoBaChart) R.XiaoBaChart.init($('chartXiaoBa'));
     if (R.Min1Charts) {
-      R.Min1Charts.initMain($('chartMin1'));
       R.Min1Charts.initHighLow($('chartMin1HighLow'));
       R.Min1Charts.initDiff($('chartMin1Diff'));
     }

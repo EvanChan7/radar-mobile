@@ -38,6 +38,8 @@
 :where(.no-flex-gap) .legend-item > * + * { margin-left: 4px; }
 :where(.no-flex-gap) .m-hud > * + * { margin-left: 6px; }
 :where(.no-flex-gap) .m-chart-right > * + * { margin-left: 6px; }
+:where(.no-flex-gap) .m-main-pick > * + * { margin-left: 3px; }
+:where(.no-flex-gap) .main-pick-opt > * + * { margin-left: var(--sp-3); }
 :where(.no-flex-gap) .m-min1-signals > * + * { margin-left: 8px; }
 :where(.no-flex-gap) .m-sub-head > * + * { margin-left: 8px; }
 :where(.no-flex-gap) .m-sub-title > * + * { margin-left: 6px; }

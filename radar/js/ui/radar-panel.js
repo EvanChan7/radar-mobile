@@ -7,45 +7,93 @@
   var el = {};
   var emptySince = 0, emptyCode = '', emptyTimer = 0;
   var lastIntentDetail = '';
-  var min1Mode = false;
+  var MAIN_KEY = 'em_radar_main_chart_v1';
+  var mainChart = 'highlow';   /* highlow | xiaoxiba */
+  var menuOpen = false;
 
-  function syncMin1View() {
-    var on = min1Mode;
-    if (el.btnMin1Toggle) {
-      el.btnMin1Toggle.classList.toggle('is-active', on);
-      el.btnMin1Toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+  function loadMain() {
+    try {
+      var v = localStorage.getItem(MAIN_KEY);
+      if (v === 'xiaoxiba' || v === 'highlow') mainChart = v;
+    } catch (e) {}
+  }
+  function saveMain() {
+    try { localStorage.setItem(MAIN_KEY, mainChart); } catch (e) {}
+  }
+
+  function mainName() { return mainChart === 'xiaoxiba' ? '小西八' : '高抛低吸'; }
+
+  function closeMenu() {
+    if (!menuOpen) return;
+    menuOpen = false;
+    if (el.mainPickMenu) el.mainPickMenu.hidden = true;
+    if (el.btnMainChart) el.btnMainChart.setAttribute('aria-expanded', 'false');
+  }
+
+  function setMain(next) {
+    if (next !== 'highlow' && next !== 'xiaoxiba') return;
+    closeMenu();
+    if (next === mainChart) return;
+    mainChart = next;
+    saveMain();
+    syncMainView();
+    if (R.Charts) { R.Charts.invalidateData('intraday'); R.Charts.invalidateData('min1'); }
+    updateHud();
+  }
+
+  function syncMainView() {
+    if (el.mainChartName) el.mainChartName.textContent = mainName();
+    if (el.chartTrend) el.chartTrend.hidden = mainChart !== 'highlow';
+    if (el.chartXiaoBa) el.chartXiaoBa.hidden = mainChart !== 'xiaoxiba';
+    if (el.btnMainChart) el.btnMainChart.title = '分时主图：' + mainName() + '（点击切换）';
+    if (el.mainPickMenu) {
+      var opts = el.mainPickMenu.querySelectorAll('.main-pick-opt');
+      for (var i = 0; i < opts.length; i++) {
+        var on = opts[i].getAttribute('data-main') === mainChart;
+        opts[i].classList.toggle('is-active', on);
+        opts[i].setAttribute('aria-checked', on ? 'true' : 'false');
+      }
     }
-    if (el.chartTrend) el.chartTrend.hidden = on;
-    if (el.chartMin1) el.chartMin1.hidden = !on;
-    if (el.subMin1HighLow) el.subMin1HighLow.hidden = !on;
-    if (el.subMin1Diff) el.subMin1Diff.hidden = !on;
-    if (R.SubEditor) R.SubEditor.sync(on ? 'min1' : 'trend');
+    if (R.SubEditor) R.SubEditor.sync(mainChart);
   }
 
   function init() {
-    ['expandPane', 'mLegend', 'mLegendMin1', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
+    ['expandPane', 'mLegend', 'mLegendXiaoBa', 'mHud', 'mRtStrip', 'volScale', 'hudVol', 'absorbScale', 'hudAbsorb',
      'hudChange', 'hudPrice', 'hudVwap',
-     'mainActionBadge', 'mainActionText', 'btnMin1Toggle', 'btnSubEdit',
+     'mainActionBadge', 'mainActionText', 'btnMainChart', 'btnSubEdit',
+     'mainChartName', 'mainPickMenu',
      'mMin1Signals', 'min1SigHigh', 'min1SigLow',
-     'chartTrend', 'chartMin1', 'subMin1HighLow', 'subMin1Diff',
+     'chartTrend', 'chartXiaoBa', 'subMin1HighLow', 'subMin1Diff',
      'hudMin1HighLow', 'hudMin1Diff',
      'chartLoading', 'chartLoadingText', 'chartRetry',
      'rtMainAmt', 'rtMainRatio', 'rtSuperAmt', 'rtSuperRatio',
      'rtBigAmt', 'rtBigRatio', 'rtMedAmt', 'rtMedRatio', 'rtSmallAmt', 'rtSmallRatio'
     ].forEach(function (id) { el[id] = $(id); });
 
-    if (el.btnMin1Toggle) {
-      el.btnMin1Toggle.addEventListener('click', function (e) {
+    loadMain();
+
+    if (el.btnMainChart) {
+      el.btnMainChart.addEventListener('click', function (e) {
         e.stopPropagation();
-        min1Mode = !min1Mode;
-        syncMin1View();
-        if (min1Mode && S.selectedCode && R.App && R.App.fetchKline1m) {
-          R.App.fetchKline1m(S.selectedCode);
-        }
-        if (R.Charts) R.Charts.invalidateData('min1');
-        updateHud();
+        menuOpen = !menuOpen;
+        if (el.mainPickMenu) el.mainPickMenu.hidden = !menuOpen;
+        el.btnMainChart.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
       });
     }
+    if (el.mainPickMenu) {
+      el.mainPickMenu.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var b = e.target.closest('.main-pick-opt');
+        if (b) setMain(b.getAttribute('data-main'));
+      });
+    }
+    document.addEventListener('click', function (e) {
+      if (!menuOpen) return;
+      if (el.mainPickMenu && el.mainPickMenu.contains(e.target)) return;
+      if (el.btnMainChart && el.btnMainChart.contains(e.target)) return;
+      closeMenu();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
 
     if (el.btnSubEdit) {
       el.btnSubEdit.addEventListener('click', function (e) {
@@ -53,7 +101,7 @@
         if (R.SubEditor) R.SubEditor.open();
       });
     }
-    syncMin1View();
+    syncMainView();
 
     if (el.mainActionBadge) {
       el.mainActionBadge.addEventListener('click', function (e) {
@@ -156,64 +204,85 @@
       setTier(el.rtMedAmt, el.rtMedRatio, q.medWan, q.medRatio);
       setTier(el.rtSmallAmt, el.rtSmallRatio, q.smallWan, q.smallRatio);
     }
-    if (min1Mode && R.App && R.App.fetchKline1m) R.App.fetchKline1m(code);
+    if (R.App && R.App.fetchKline1m) R.App.fetchKline1m(code);
     updateHud();
   }
 
   function updateMin1Hud(idx) {
-    if (!R.Min1Charts) {
-      if (el.mMin1Signals) el.mMin1Signals.hidden = true;
-      return;
-    }
-    var data = R.Min1Charts.getData();
-    if (!data || !data.res || !data.intraday.length) {
-      if (el.mMin1Signals) el.mMin1Signals.hidden = true;
-      R.setText(el.hudMin1HighLow, '-');
-      R.setText(el.hudMin1Diff, '-');
-      return;
-    }
     var cache = S.seriesCache[S.selectedCode];
     var dp = (cache && cache.isEtf) ? 3 : 2;
-    var res = data.res, pts = data.intraday, off = data.offset;
+    var i, idxK, px, hasHigh = false, hasLow = false;
     var maxHigh = -Infinity, minLow = Infinity;
-    for (var i = 0; i < pts.length; i++) {
-      var idxK = off + i;
-      if (res.highTrigger[idxK]) {
-        var ph = pts[i].high > 0 ? pts[i].high : pts[i].price;
-        if (ph > maxHigh) maxHigh = ph;
+
+    if (mainChart === 'xiaoxiba') {
+      /* 小西八：买卖点位沿用左上角同一处显示（↖买 / ↗卖 及背离信号） */
+      var xd = R.XiaoBaInd && R.XiaoBaInd.getData ? R.XiaoBaInd.getData() : null;
+      if (xd && xd.res && xd.intraday.length) {
+        var xr = xd.res, xp = xd.intraday, xo = xd.offset;
+        for (i = 0; i < xp.length; i++) {
+          idxK = xo + i; px = xp[i].price;
+          if (!(px > 0)) continue;
+          var isSell = xr.crossResist[idxK] || xr.longCrossResist[idxK] || xr.strongSell[idxK] ||
+            xr.divSell[idxK] || xr.highDeath[idxK];
+          var isBuy = xr.crossSupport[idxK] || xr.longCrossSupport[idxK] || xr.strongBuy[idxK] ||
+            xr.divBuy[idxK] || xr.lowGolden[idxK];
+          if (isSell && px > maxHigh) maxHigh = px;
+          if (isBuy && px > 0 && px < minLow) minLow = px;
+        }
+        hasHigh = maxHigh > -Infinity; hasLow = minLow < Infinity;
       }
-      if (res.lowTrigger[idxK]) {
-        var pl = pts[i].low > 0 ? pts[i].low : pts[i].price;
-        if (pl > 0 && pl < minLow) minLow = pl;
+    } else if (R.Min1Charts) {
+      var data = R.Min1Charts.getData();
+      if (data && data.res && data.intraday.length) {
+        var res = data.res, pts = data.intraday, off = data.offset;
+        for (i = 0; i < pts.length; i++) {
+          idxK = off + i;
+          if (res.highTrigger[idxK]) {
+            px = pts[i].high > 0 ? pts[i].high : pts[i].price;
+            if (px > maxHigh) maxHigh = px;
+          }
+          if (res.lowTrigger[idxK]) {
+            px = pts[i].low > 0 ? pts[i].low : pts[i].price;
+            if (px > 0 && px < minLow) minLow = px;
+          }
+        }
+        hasHigh = maxHigh > -Infinity; hasLow = minLow < Infinity;
       }
     }
-    var hasHigh = maxHigh > -Infinity, hasLow = minLow < Infinity;
+
+    /* 副图 HUD 始终刷新（现均差在两种主图下都可显示） */
+    var mdata = R.Min1Charts && R.Min1Charts.getData ? R.Min1Charts.getData() : null;
+    if (mdata && mdata.res && mdata.intraday.length) {
+      var mres = mdata.res, mpts = mdata.intraday, moff = mdata.offset;
+      var pos = (idx !== null && idx < mpts.length) ? idx : (mpts.length - 1);
+      var mk = moff + pos;
+      var lv = mres.lowVal[mk] || 0, hv = mres.highVal[mk] || 0;
+      var bv = mres.bias[mk] || 0, dv = mres.diff[mk] || 0;
+      R.setText(el.hudMin1HighLow, '抛' + (hv > 0 ? hv.toFixed(2) : '0') + ' 吸' + (lv > 0 ? lv.toFixed(2) : '0'));
+      R.setText(el.hudMin1Diff, (bv >= 0 ? '+' : '') + bv.toFixed(2) + '% (' + (dv >= 0 ? '+' : '') + dv.toFixed(3) + ')');
+    } else {
+      R.setText(el.hudMin1HighLow, '-'); R.setText(el.hudMin1Diff, '-');
+    }
+
     if (el.mMin1Signals) el.mMin1Signals.hidden = !(hasHigh || hasLow);
+    var hiLabel = mainChart === 'xiaoxiba' ? '卖 ' : '高抛 ';
+    var loLabel = mainChart === 'xiaoxiba' ? '买 ' : '低吸 ';
     if (el.min1SigHigh) {
       el.min1SigHigh.hidden = !hasHigh;
-      if (hasHigh) R.setText(el.min1SigHigh, '高抛 ' + maxHigh.toFixed(dp));
+      if (hasHigh) R.setText(el.min1SigHigh, hiLabel + maxHigh.toFixed(dp));
     }
     if (el.min1SigLow) {
       el.min1SigLow.hidden = !hasLow;
-      if (hasLow) R.setText(el.min1SigLow, '低吸 ' + minLow.toFixed(dp));
+      if (hasLow) R.setText(el.min1SigLow, loLabel + minLow.toFixed(dp));
     }
-
-    var pos = (idx !== null && idx < pts.length) ? idx : (pts.length - 1);
-    var k = off + pos;
-    var lv = res.lowVal[k] || 0;
-    var hv = res.highVal[k] || 0;
-    var bv = res.bias[k] || 0;
-    var dv = res.diff[k] || 0;
-    R.setText(el.hudMin1HighLow, '抛' + (hv > 0 ? hv.toFixed(2) : '0') + ' 吸' + (lv > 0 ? lv.toFixed(2) : '0'));
-    R.setText(el.hudMin1Diff, (bv >= 0 ? '+' : '') + bv.toFixed(2) + '% (' + (dv >= 0 ? '+' : '') + dv.toFixed(3) + ')');
   }
 
   function updateHud() {
     var idx = R.Hover ? R.Hover.activeIndex() : null;
     var cache = S.seriesCache[S.selectedCode];
     var active = idx !== null && cache && cache.intraday && cache.intraday[idx];
-    if (el.mLegend) el.mLegend.hidden = !!active || min1Mode;
-    if (el.mLegendMin1) el.mLegendMin1.hidden = !!active || !min1Mode;
+    if (el.mLegend) el.mLegend.hidden = !!active || mainChart !== 'highlow';
+    if (el.mLegendXiaoBa) el.mLegendXiaoBa.hidden = !!active || mainChart !== 'xiaoxiba';
     if (el.mHud) el.mHud.hidden = !active;
     updateMin1Hud(active ? idx : null);
     if (!active) {

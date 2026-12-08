@@ -11,7 +11,6 @@
   /* UI 样式验收开关：false 使用真实数据 */
   var USE_MIN1_DEMO = false;
   var demoCache = null;
-  var mainMeta = null;
   var subMetas = { highLow: null, diff: null };
 
   function slotToHHMM(slot) {
@@ -164,109 +163,6 @@
     ctx.restore();
   }
 
-  /* —— 1 分主图（蜡烛 + VWAP + 高抛/低吸带描边信号标记） —— */
-  function drawMainBase(ctx, ch) {
-    mainMeta = null;
-    var data = getMin1Data();
-    if (!data || !data.res) return;
-    var pts = data.intraday, n = pts.length, off = data.offset, res = data.res;
-    var W = ch.W, H = ch.H, plotH = H - PAD_T - PAD_B;
-    var xm = xMapper(W), bw = xm.bw, halfW = bw / 2;
-    function xAt(k) { return xm.xAt(pts[k].slotIdx); }
-    var i;
-
-    var minP = Infinity, maxP = -Infinity, hasPrice = false;
-    for (i = 0; i < n; i++) {
-      var pt = pts[i];
-      var hi = pt.high > 0 ? pt.high : pt.price;
-      var lo = pt.low > 0 ? pt.low : pt.price;
-      var vw = res.vwap[off + i];
-      if (hi > 0) { hasPrice = true; if (hi > maxP) maxP = hi; }
-      if (lo > 0) { hasPrice = true; if (lo < minP) minP = lo; }
-      if (vw > 0) { if (vw > maxP) maxP = vw; if (vw < minP) minP = vw; }
-    }
-    if (!hasPrice) { minP = 0; maxP = 1; }
-    else if (minP === maxP) { minP -= 0.5; maxP += 0.5; }
-    else { var ps = maxP - minP; minP -= ps * 0.14; maxP += ps * 0.16; }
-
-    var rangeP = maxP - minP;
-    function yP(v) { return PAD_T + (1 - (v - minP) / rangeP) * plotH; }
-
-    /* 网格 */
-    var r;
-    for (r = 0; r <= 4; r++) D.hline(ch, ctx, PAD_T + (r / 4) * plotH, D.PAD_X, W - D.PAD_X, P.grid);
-    for (r = 1; r <= 3; r++) D.vline(ch, ctx, xm.xAt(r * 60), PAD_T, PAD_T + plotH, P.grid);
-
-    /* 蜡烛图 */
-    for (i = 0; i < n; i++) {
-      var p = pts[i], c = p.price;
-      if (!(c > 0)) continue;
-      var o = p.open > 0 ? p.open : c;
-      var h = p.high > 0 ? p.high : Math.max(o, c);
-      var l = p.low > 0 ? p.low : Math.min(o, c);
-      var x = xAt(i);
-      var col = c >= o ? '#FF453A' : '#30D158';
-      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, yP(h)); ctx.lineTo(x, yP(l)); ctx.stroke();
-      var yo = yP(o), yc = yP(c);
-      ctx.fillRect(x - halfW, Math.min(yo, yc), bw, Math.max(1.2, Math.abs(yc - yo)));
-    }
-
-    /* VWAP 均价线 */
-    D.polyline(ctx, n, xAt, function (k) { return yP(res.vwap[off + k]); }, function (k) { return !(res.vwap[off + k] > 0); });
-    ctx.strokeStyle = P.vwap; ctx.lineWidth = 1.1; ctx.stroke();
-
-    /* 高抛（红）& 低吸（绿）信号标记（带深色描边，防止与 K 线融合） */
-    var lastHighX = -999, lastLowX = -999;
-    for (i = 0; i < n; i++) {
-      var idx = off + i;
-      var sx = xAt(i);
-      var tx = Math.max(16, Math.min(W - 16, sx));
-      if (res.highTrigger[idx]) {
-        var sh = pts[i].high > 0 ? pts[i].high : pts[i].price;
-        var syH = Math.max(PAD_T + 14, yP(sh));
-        drawTriangle(ctx, sx, syH, false, '#FF453A');
-        if (sx - lastHighX >= 28) {
-          lastHighX = sx;
-          drawStrokedLabel(ctx, '高抛', tx, Math.max(PAD_T + 10, syH - 13), '#FF453A');
-        }
-      }
-      if (res.lowTrigger[idx]) {
-        var sl = pts[i].low > 0 ? pts[i].low : pts[i].price;
-        var syL = Math.min(PAD_T + plotH - 14, yP(sl));
-        drawTriangle(ctx, sx, syL, true, '#30D158');
-        if (sx - lastLowX >= 28) {
-          lastLowX = sx;
-          drawStrokedLabel(ctx, '低吸', tx, Math.min(PAD_T + plotH - 3, syL + 20), '#30D158');
-        }
-      }
-    }
-
-    /* 坐标轴 */
-    var cache = S.seriesCache[S.selectedCode];
-    var dp = (cache && cache.isEtf) ? 3 : 2;
-    ctx.font = D.font(11, 400); ctx.textBaseline = 'alphabetic';
-    for (r = 0; r <= 4; r++) {
-      var ratio = 1 - r / 4, ly = PAD_T + (r / 4) * plotH + (r === 0 ? 12 : -4);
-      ctx.fillStyle = P.priceText; ctx.textAlign = 'left';
-      ctx.fillText((minP + ratio * rangeP).toFixed(dp), D.PAD_X, ly);
-    }
-    D.timeAxis(ctx, W, H - 5);
-
-    mainMeta = { minP: minP, rangeP: rangeP, plotH: plotH };
-  }
-
-  function drawMainOver(ctx, ch) {
-    var idx = R.Hover.activeIndex();
-    var data = getMin1Data();
-    if (idx === null || !mainMeta || !data || idx >= data.intraday.length) return false;
-    var pt = data.intraday[idx], xm = xMapper(ch.W), x = xm.xAt(pt.slotIdx);
-    D.vline(ch, ctx, x, PAD_T, PAD_T + mainMeta.plotH, P.axis);
-    var y = PAD_T + (1 - (pt.price - mainMeta.minP) / mainMeta.rangeP) * mainMeta.plotH;
-    if (pt.price > 0) D.dot(ctx, x, y, P.price);
-    D.timePill(ctx, ch.W, ch.H, x, pt.time);
-  }
-
   /* —— 合并副图：高抛低吸（低吸绿 / 高抛红 / 重叠紫） —— */
   function drawHighLowBase(ctx, ch) {
     subMetas.highLow = null;
@@ -403,7 +299,6 @@
   }
 
   R.Min1Charts = {
-    initMain: function (el) { return make(el, drawMainBase, drawMainOver); },
     initHighLow: function (el) { return make(el, drawHighLowBase, drawHighLowOver); },
     initDiff: function (el) { return make(el, drawDiffBase, drawDiffOver); },
     getData: getMin1Data,

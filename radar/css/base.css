@@ -125,7 +125,7 @@ html { scrollbar-width: none; }                 /* Firefox：标准属性 */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.m-tab-glider):not(.m-fab-add):not(.m-sort-fab):not(.m-sort-menu):not(.sort-menu-item):not(.sub-sheet-backdrop):not(.sub-sheet):not(.sub-row):not(.sub-ctrl):not(.sub-add):not(.scan-sheet-backdrop):not(.scan-sheet):not(.scan-row):not(.scan-box):not(.wl-scan-btn):not(.wl-row):not(.wl-expand):not(.wl-card-main):not(.wl-swipe-del):not(.wl-chevron),
+  *:not(.m-tab-glider):not(.m-fab-add):not(.m-sort-fab):not(.m-sort-menu):not(.sort-menu-item):not(.main-pick-menu):not(.main-pick-opt):not(.m-main-caret):not(.sub-sheet-backdrop):not(.sub-sheet):not(.sub-row):not(.sub-ctrl):not(.sub-add):not(.scan-sheet-backdrop):not(.scan-sheet):not(.scan-row):not(.scan-box):not(.wl-scan-btn):not(.wl-row):not(.wl-expand):not(.wl-card-main):not(.wl-swipe-del):not(.wl-chevron),
   *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 

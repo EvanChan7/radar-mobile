@@ -56,6 +56,40 @@
   color: var(--blue, #0A84FF);
   box-shadow: inset 0 0 0 1px rgba(10, 132, 255, .45);
 }
+
+/* —— 分时主图选择：胶囊 + 下拉菜单 —— */
+/* flex 化以消除 inline-flex 按钮的基线行盒下沉，确保与右侧胶囊严格对齐 */
+.m-main-pick-wrap { position: relative; flex-shrink: 0; display: flex; align-items: center; }
+.m-main-pick { gap: 3px; padding: 0 7px 0 9px; }
+.m-main-pick[aria-expanded="true"] {
+  background: var(--blue-fill, rgba(10, 132, 255, .24));
+  color: var(--blue, #0A84FF);
+}
+.m-main-caret { width: 10px; height: 10px; flex: none; }
+.m-main-caret path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.m-main-pick[aria-expanded="true"] .m-main-caret { transform: rotate(180deg); }
+.main-pick-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: calc(var(--z-bar) + 4);
+  min-width: 132px; padding: var(--sp-1);
+  border-radius: var(--r-ctl); background: var(--surface-3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .36);
+  animation: main-pick-in 140ms var(--ease);
+}
+.main-pick-menu[hidden] { display: none; }
+@keyframes main-pick-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.main-pick-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  width: 100%; min-height: 34px; padding: 0 var(--sp-3);
+  border-radius: var(--r-sm); color: var(--label);
+  font-size: var(--fs-footnote); font-weight: 500; text-align: left;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.main-pick-opt:hover { background: var(--hover-fill, var(--surface-2)); }
+.main-pick-opt:active { transform: scale(.97); }
+.main-pick-opt.is-active { color: var(--blue-text, #64B5FF); }
+.mp-check { width: 14px; height: 14px; flex: none; opacity: 0; }
+.mp-check path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.main-pick-opt.is-active .mp-check { opacity: 1; }
 .m-min1-signals {
   display: flex; align-items: center; gap: 8px;
   font-family: "MiSans Num Text", var(--font);
