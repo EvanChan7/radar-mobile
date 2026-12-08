@@ -390,6 +390,8 @@
         volume: volumeValue, volumeFresh: volumeFresh, amount: amountYuan,
         turnover: parseFloat(d.f8) || prev.turnover || 0,
         volRatio: parseFloat(d.f10) || prev.volRatio || 0,
+        /* 行业板块名（f100）：'-' / 缺失时沿用上一轮的，不闪空 */
+        industry: (d.f100 && d.f100 !== '-') ? String(d.f100) : (prev.industry || ''),
         circMV: parseFloat(d.f21) || prev.circMV || 0,
         mainFlowFresh: !!hasFlow,
         amountFresh: amountFresh,
@@ -909,11 +911,33 @@
     return true;
   }
 
+  /* —— 高抛低吸监控的取数口（2026-12-08，从 PC 主线移植）——
+     只从 priceCache 拼 bars 跑同一份 TDX 公式（R.Min1Ind.compute），
+     不碰 seriesCache —— 绝不会覆盖用户正在看的那只票的任何东西。
+     ETF / 场内基金没有这套信号，直接返回 null。 */
+  function hlOfPrices(code) {
+    if (!R.Min1Ind || R.isFundCode(code)) return null;
+    var pc = S.priceCache[code];
+    if (!pc || !pc.list || !pc.list.length) return null;
+    var pts = pc.list, bars = new Array(pts.length);
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i], px = p.price > 0 ? p.price : 0;
+      bars[i] = {
+        date: 'today', time: p.time, slotIdx: p.slotIdx,
+        open: p.open > 0 ? p.open : px, price: px,
+        high: p.high > 0 ? p.high : px, low: p.low > 0 ? p.low : px,
+        vol: p.vol || 0, amt: (p.vol || 0) * 100 * px, vwap: p.vwap || px
+      };
+    }
+    return { hl: R.Min1Ind.compute(bars), pts: pts, date: pc.dataDate || '' };
+  }
+
   R.Series = {
     computeDarkPoolMinute: computeDarkPoolMinute,
     cachedPriceRes: cachedPriceRes, ingestTrends: ingestTrends, ingestSnapshots: ingestSnapshots,
     ingestMarketTrends: ingestMarketTrends,
     buildDetail: buildDetail, synthesizeTail: synthesizeTail, recomputeFactors: recomputeFactors,
-    ingestDark: ingestDark, refreshDark: refreshDark, truthOf: truthOf
+    ingestDark: ingestDark, refreshDark: refreshDark, truthOf: truthOf,
+    hlOfPrices: hlOfPrices
   };
 })(window.Radar);

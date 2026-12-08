@@ -125,7 +125,10 @@ html { scrollbar-width: none; }                 /* Firefox：标准属性 */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.m-tab-glider):not(.m-fab-add):not(.m-sort-fab):not(.m-sort-menu):not(.sort-menu-item):not(.main-pick-menu):not(.main-pick-opt):not(.m-main-caret):not(.sub-sheet-backdrop):not(.sub-sheet):not(.sub-row):not(.sub-ctrl):not(.sub-add):not(.scan-sheet-backdrop):not(.scan-sheet):not(.scan-row):not(.scan-box):not(.wl-scan-btn):not(.wl-row):not(.wl-expand):not(.wl-card-main):not(.wl-swipe-del):not(.wl-chevron),
+  *:not(.m-tab-glider):not(.m-fab-add):not(.m-sort-fab):not(.m-sort-menu):not(.sort-menu-item):not(.main-pick-menu):not(.main-pick-opt):not(.m-main-caret):not(.sub-sheet-backdrop):not(.sub-sheet):not(.sub-row):not(.sub-ctrl):not(.sub-add):not(.scan-sheet-backdrop):not(.scan-sheet):not(.scan-row):not(.scan-box):not(.wl-scan-btn):not(.wl-row):not(.wl-expand):not(.wl-card-main):not(.wl-swipe-del):not(.wl-chevron)
+  /* 高抛低吸监控（2026-12-08）：新信号的圆点脉冲 / 内容换行进场 / 面板与角标
+     必须在「减弱动态效果」下也看得见 —— 用户设备开着这项，不进白名单等于没有动画 */
+  :not(.top-sub):not(.hl-pill):not(.hl-shine):not(.hl-dot):not(.hl-txt):not(.hl-badge):not(.hl-panel):not(.hl-row):not(.hl-hlty):not(.hl-sig):not(.wl-bs),
   *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 

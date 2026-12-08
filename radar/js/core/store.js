@@ -103,10 +103,14 @@
   /* —— 存档层 ——
      主键之外再留一份「上一版」和一圈历史，全部是同一份 JSON 的副本。
      键名不跟着版本号跑（v4 之后只升内部 v 字段），避免又在升级时换键丢数据。 */
-  var BAK_KEY = C.WATCHLIST_KEY + '_bak';
-  var BEST_KEY = C.WATCHLIST_KEY + '_best';
-  var HIST_KEY = C.WATCHLIST_KEY + '_hist';
-  var RESCUE_KEY = C.WATCHLIST_KEY + '_rescue';
+  /* 存档键全部**动态**由 Config.WATCHLIST_KEY 派生（2026-12-08 改）：
+     演示模式（mock-data.js）会在启动前把主键换成 demo_ 命名空间，
+     存档链（_bak / _best / _hist / _rescue）必须跟着走 ——
+     否则演示数据会写进真实存档的历史链，将来被「最完整存档」自愈捞回来。 */
+  function bakKey() { return C.WATCHLIST_KEY + '_bak'; }
+  function bestKey() { return C.WATCHLIST_KEY + '_best'; }
+  function histKey() { return C.WATCHLIST_KEY + '_hist'; }
+  function rescueKey() { return C.WATCHLIST_KEY + '_rescue'; }
   var HIST_MAX = 6;             // 历史快照保留份数：够回滚到误操作之前，又不至于吃满配额
   var loaded = false;           // 读完盘之前禁止保存，否则初始化的空 state 会把存档写没
   var lastContents = null;      // 本页上次落盘的内容（不含时间戳），「有没有变」只认它
@@ -175,7 +179,7 @@
 
   function readHist() {
     var arr = null;
-    try { arr = JSON.parse(lsGet(HIST_KEY) || '[]'); } catch (e) { arr = null; }
+    try { arr = JSON.parse(lsGet(histKey()) || '[]'); } catch (e) { arr = null; }
     return Array.isArray(arr) ? arr : [];
   }
 
@@ -186,20 +190,37 @@
     if (n && arr.length && arr[0] && arr[0].raw && normContent(arr[0].raw) === n) return;  // 同一条不重复占位
     arr.unshift({ ts: Date.now(), raw: raw });
     if (arr.length > HIST_MAX) arr.length = HIST_MAX;
-    lsSet(HIST_KEY, JSON.stringify(arr));
+    lsSet(histKey(), JSON.stringify(arr));
   }
 
-  /* —— 系统固定分组（出厂只有「自选」）+ 「持仓」只读名单 ——
-     由 Config.FIXED_GROUPS 定义，始终存在、不可删除（可以改名）。
+  /* —— 系统固定分组（出厂：自选 + 持仓，2026-12-08）——
+     由 Config.FIXED_GROUPS 定义，始终存在、不可删除、不可改名。
      老数据里已经有同名分组的，在这里就地收编：换成固定 id、挂上 fixed 标记，
      组内股票通过 remap 改指向 —— 一只都不会丢，也不会多出一个空组。
      顺序固定为「固定分组在前、用户自建分组在后」，和下拉里的排列一致。
 
-     注意：移动端**没有** sys_hold，也**没有**仓位口径。「持仓」是用户自己的分组
-     （或老存档带过来的同 id 组），只是被就地补上 fixed 标记变成只读名单 ——
-     不换 id、不 remap、不写 hold 字段（写了界面就会去要仓位）。
-     它的数据优先级由 main.js 的 holdGroupIds 按组名判断，与这里的标记互不依赖。 */
+     注意：移动端**没有**仓位口径。「持仓」固定组仍然只是一份名单 ——
+     不记录股数、不记成本。用户自建的旧「持仓」组在 normalizeGroups 里
+     改名成「持仓1 / 持仓2 …」让位给出厂组，股票原样保留。 */
   function normalizeGroups(raw) {
+    /* —— 「持仓」让位（2026-12-08 用户要求）——
+       出厂固定组新增了 sys_hold「持仓」。老存档里用户自建的同名「持仓」组
+       要先改名成「持仓1 / 持仓2 …」让位：改名发生在收编之前，后面 byName
+       里就不会再有占着「持仓」名字的用户组，出厂组名得以原样保留。
+       让位的组只换名字 —— id 不换、组内股票不 remap，一只不丢；
+       它不再是固定组（可删可改名），但数据优先级仍由 main.js 的 holdGroupIds
+       按组名里的「持仓」二字识别，持仓1 照样享受最高的行情优先级。 */
+    var taken = {};
+    raw.forEach(function (g) { if (g && g.name) taken[g.name] = (taken[g.name] || 0) + 1; });
+    raw.forEach(function (g) {
+      if (!g || g.id === 'sys_hold') return;      // 真正的 sys_hold（PC 端导入）不用让位
+      if (g.name !== '持仓') return;
+      var i = 1, nm = '持仓1';
+      while (taken[nm]) { i += 1; nm = '持仓' + i; }
+      taken[nm] = 1;
+      g.name = nm;
+    });
+
     var defs = C.FIXED_GROUPS || [];
     var byId = {}, byName = {};
     raw.forEach(function (g) {
@@ -221,16 +242,6 @@
         fixed: true
       });
     });
-    /* 「持仓」只读名单的目标组 id：先找名字正好是「持仓」的，没有才退到第一个含「持仓」的。
-       放在固定组收编之后算，used 里已经有了被收编的组，不会把固定组重复算进去；
-       也不会出现「持仓 2 排在前面、反而把真·持仓挤掉」。 */
-    var holdPinId = '';
-    for (var i1 = 0; i1 < raw.length && !holdPinId; i1++) {
-      if (raw[i1].name === '持仓' && !used[raw[i1].id]) holdPinId = raw[i1].id;
-    }
-    for (var i2 = 0; i2 < raw.length && !holdPinId; i2++) {
-      if (/持仓/.test(raw[i2].name) && !used[raw[i2].id]) holdPinId = raw[i2].id;
-    }
     raw.forEach(function (g) {
       if (used[g.id]) return;
       /* 老存档里可能带 PC 端的「模拟」组（sys_paper，组内股票由账本派生）。
@@ -239,21 +250,7 @@
       if (g.id === 'sys_paper') return;
       /* 用户自建分组不许占用固定分组的 id（理论上撞不上，撞上就以固定分组为准） */
       if (defs.some(function (d) { return d.id === g.id; })) return;
-      /* —— 「持仓」只读名单（2026-12-07 用户要求）——
-         「持仓」是用户最在意的那一份名单，不能误删、也不该被顺手改名。
-         但它**不是**出厂固定组：FIXED_GROUPS 里不声明它，因为移动端不承载仓位口径
-         （一旦进了 FIXED_GROUPS 就容易被理解成「这里有持仓账本」）。
-         所以这里就地补一个 fixed 标记，**不换 id、不 remap 股票** ——
-         除既有的 fixed 字段（和「自选」一样会跟着落盘、读入时重算）之外，
-         存档结构没有任何变化，迁移风险为零；数据优先级仍由 main.js 的 holdGroupIds
-         按组名判断，两条线互不依赖（这里将来被去掉，优先级也不会掉）。
-         只钉一个组：用户建了「持仓 2 / 持仓短线」之类时，其余的仍是普通组，
-         可以自由删 —— 否则两个以上 fixed 组会让分组面板再也删不掉任何东西。
-         认领优先级：名字正好是「持仓」的 > 第一个含「持仓」的。 */
-      var pin = (g.id === holdPinId);
-      var rec = { id: g.id, name: g.name };
-      if (pin) rec.fixed = true;
-      out.push(rec);
+      out.push({ id: g.id, name: g.name });
     });
     return { groups: out, remap: remap };
   }
@@ -350,12 +347,12 @@
   function keepBest(raw) {
     var w = weigh(raw);
     if (!w) return;
-    var cur = lsGet(BEST_KEY);
+    var cur = lsGet(bestKey());
     var cw = cur ? weigh(cur) : null;
     if (!cw || w.stocks > cw.stocks ||
         (w.stocks === cw.stocks && (w.groups > cw.groups ||
           (w.groups === cw.groups && rawTs(raw) >= rawTs(cur))))) {
-      lsSet(BEST_KEY, raw);
+      lsSet(bestKey(), raw);
     }
   }
 
@@ -363,20 +360,20 @@
      上次没读出来的原文 → 任何形似观察池的老键（历史上键名换过几回，这是保险丝）。 */
   function fallbackCands() {
     var list = [];
-    var bak = lsGet(BAK_KEY);
+    var bak = lsGet(bakKey());
     if (bak) list.push({ from: '上一版', raw: bak });
     readHist().forEach(function (h) {
       if (h && h.raw) list.push({ from: '历史存档', raw: h.raw, ts: h.ts });
     });
-    var best = lsGet(BEST_KEY);
+    var best = lsGet(bestKey());
     if (best) list.push({ from: '最完整存档', raw: best });
-    var rescue = lsGet(RESCUE_KEY);
+    var rescue = lsGet(rescueKey());
     if (rescue) list.push({ from: '上次没读出来的数据', raw: rescue });
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (!k || k === C.WATCHLIST_KEY || k === BAK_KEY || k === HIST_KEY ||
-            k === BEST_KEY || k === RESCUE_KEY) continue;
+        if (!k || k === C.WATCHLIST_KEY || k === bakKey() || k === histKey() ||
+            k === bestKey() || k === rescueKey()) continue;
         if (!/watchlist/i.test(k)) continue;
         var raw = lsGet(k);
         if (raw) list.push({ from: '旧版存档', raw: raw });
@@ -490,7 +487,7 @@
       }
       /* 读不出来不等于数据没了：原文原封不动留一份，下次换成正常代码还能捡回来。
              saveWatchlist 从不写这个键，所以它不会被后续操作覆盖。 */
-      lsSet(RESCUE_KEY, primary);
+      lsSet(rescueKey(), primary);
     }
 
     /* 2) 主键缺失或坏了：在存档里挑股票最多的一份 */
@@ -537,12 +534,12 @@
      比丢掉用户的分组划算得多。 */
   function freeSpace() {
     try { localStorage.removeItem(C.STORAGE_SNAP_KEY); } catch (e) {}
-    try { localStorage.removeItem(DARK_SAMPLES_KEY); } catch (e) {}
+    try { localStorage.removeItem(darkKey()); } catch (e) {}
     (C.STORAGE_SNAP_LEGACY || []).forEach(function (k) {
       try { localStorage.removeItem(k); } catch (e) {}
     });
     var arr = readHist();
-    if (arr.length > 2) { arr.length = 2; lsSet(HIST_KEY, JSON.stringify(arr)); }
+    if (arr.length > 2) { arr.length = 2; lsSet(histKey(), JSON.stringify(arr)); }
   }
 
   /* 保存：内容没变就不写；变了先把旧值推进存档，再覆盖主键。
@@ -561,7 +558,7 @@
     var prev = lsGet(C.WATCHLIST_KEY);
     if (prev) {
       pushHist(prev);                                        // 旧值进历史（内含去重）
-      lsSet(BAK_KEY, prev);                                  // 上一版始终是最靠前的那份存档
+      lsSet(bakKey(), prev);                                  // 上一版始终是最靠前的那份存档
       keepBest(prev);
     }
     var next = snapshotRaw();
@@ -632,10 +629,10 @@
       try { localStorage.removeItem(C.STORAGE_SNAP_KEY); } catch (e2) {}
     }
   }
-  var CACHE_DAY_KEY = 'em_radar_cache_day_v1';
+  function cacheDayKey() { return (C.USE_MOCK_DATA ? 'demo_' : '') + 'em_radar_cache_day_v1'; }
   /* 暗盘真值采样点单独存：每 60s 一个点，刷新页面不该把当天已经采到的中间点丢掉。
      只存 samples + date，绝不存 an/m7/m8 —— 卡片读数必须等新一次东财真值回来才认。 */
-  var DARK_SAMPLES_KEY = 'em_radar_dark_samples_v1';
+  function darkKey() { return (C.USE_MOCK_DATA ? 'demo_' : '') + 'em_radar_dark_samples_v1'; }
   function normYmd(s) {
     s = String(s || '');
     return /^\d{8}$/.test(s) ? (s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8)) : s;
@@ -662,14 +659,14 @@
         items[code] = { date: t.date, samples: t.samples.slice(-241) };
         any = true;
       });
-      if (any) lsSet(DARK_SAMPLES_KEY, JSON.stringify({ ts: Date.now(), day: today, items: items }));
-      else localStorage.removeItem(DARK_SAMPLES_KEY);
+      if (any) lsSet(darkKey(), JSON.stringify({ ts: Date.now(), day: today, items: items }));
+      else localStorage.removeItem(darkKey());
     } catch (e) {}
   }
   function loadDarkSamples() {
     try {
       state.darkTruth = state.darkTruth || {};
-      var p = JSON.parse(lsGet(DARK_SAMPLES_KEY) || 'null');
+      var p = JSON.parse(lsGet(darkKey()) || 'null');
       if (!p || !p.items) return;
       var today = sessionDayYmd();
       Object.keys(p.items).forEach(function (code) {
@@ -694,11 +691,11 @@
     /* 用会话日而不是自然日比较：周末/节假日会话日仍是上一交易日，不会误清；
        到下一个交易日的 09:00 会话日翻页，才清空、等当天数据写入。 */
     var today = sessionDayYmd();
-    var prev = lsGet(CACHE_DAY_KEY);
+    var prev = lsGet(cacheDayKey());
     if (prev === today) return false;
     try {
       localStorage.removeItem(C.STORAGE_SNAP_KEY);
-      localStorage.removeItem(DARK_SAMPLES_KEY);
+      localStorage.removeItem(darkKey());
       localStorage.removeItem('em_radar_mkt_vol5_v1');
     } catch (e) {}
     state.quotesMap = {};
@@ -711,7 +708,7 @@
     state.mktVolRatio = null;
     state.mktVolInfo = null;
     state.darkTruth = {};
-    lsSet(CACHE_DAY_KEY, today);
+    lsSet(cacheDayKey(), today);
     return !!prev;
   }
 
@@ -761,8 +758,8 @@
   function info() {
     var hist = readHist();
     var archives = hist.length;
-    if (lsGet(BAK_KEY)) archives += 1;
-    if (lsGet(BEST_KEY)) archives += 1;
+    if (lsGet(bakKey())) archives += 1;
+    if (lsGet(bestKey())) archives += 1;
     return {
       key: C.WATCHLIST_KEY,
       ok: storageOk,

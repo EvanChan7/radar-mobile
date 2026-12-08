@@ -1,0 +1,210 @@
+/* ============================================================
+   hl.css · 顶栏第二行「高抛低吸」监控胶囊 + 半屏展开面板（2026-12-08）
+   ------------------------------------------------------------
+   胶囊与 .pnl-pill 同一套玻璃底 / 圆角语言；用色只走涨跌规范：
+   红涨 --up（高抛 S）/ 绿跌 --down（低吸 B）。不描边不投影；
+   面板是唯一的浮层，用 --surface-2 + 一层大阴影。
+   本文件涉及的所有动画元素都已写进 base.css 的
+   prefers-reduced-motion :not() 白名单（用户设备开着减弱动态效果）。
+   ============================================================ */
+
+/* —— 顶栏第二行容器：与第一行同宽，横向可滚（兜底超长内容） —— */
+.top-sub {
+  width: 100%;
+  padding: 4px 4px 0;
+  display: flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+  overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.top-sub::-webkit-scrollbar { display: none; }
+
+/* —— 胶囊（收起态）：一行 = 圆点 + 最新信号 + 未读角标 ——
+   高度 44px 与第一行 .pnl-pill 完全一致（用户要求两行同高）。 */
+.hl-pill {
+  --c: var(--label-3);
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 44px; padding: 0 12px; min-width: 0; max-width: 100%;
+  border-radius: var(--r-pill); background: rgba(68, 68, 74, .52);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur) var(--ease);
+}
+.hl-pill:active { background: var(--surface-3); }
+.hl-pill[aria-expanded="true"] { background: var(--surface-3); }
+
+.hl-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--c); flex: none;
+}
+/* 新信号：圆点按方向色脉冲两次（动画在白名单里，减弱动态效果下也能看到） */
+.hl-pill.is-new .hl-dot { animation: hlPulse 1.6s ease-out 2; }
+@keyframes hlPulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); }
+  to   { box-shadow: 0 0 0 9px transparent; }
+}
+
+/* —— 未读 > 0：持续循环的吸引动画（用户反馈小红点不够急迫）——
+   三条循环同周期 2.6s，同一起点，观感是「整枚胶囊每 2.6 秒提醒一次」：
+   1) 一道高光从左扫到右（划过整枚胶囊的斜向 shine）；
+   2) 圆点向外扩一圈光晕并消散（呼吸信标）；
+   3) 未读角标在高光扫过时轻轻弹一下。
+   都写在 base.css 的 prefers-reduced-motion 白名单里。 */
+.hl-pill.has-unread {
+  position: relative; overflow: hidden;
+  /* 底色往信号方向压一点，让胶囊整体比休市态更「亮」一档 */
+}
+/* 扫光必须是真实元素：base.css 的减弱动态效果白名单按类名放行，
+   *::after 一律被压成瞬时 —— 伪元素上的动画用户永远看不到 */
+.hl-shine {
+  display: none;
+}
+.hl-pill.has-unread .hl-shine {
+  display: block; position: absolute; top: 0; bottom: 0; left: -55%;
+  width: 50%; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .16) 45%, rgba(255, 255, 255, .05) 60%, transparent);
+  animation: hlSweep 2.6s var(--ease) infinite;
+}
+@keyframes hlSweep {
+  0%        { transform: translateX(0); }
+  62%, 100% { transform: translateX(320%); }
+}
+.hl-pill.has-unread .hl-dot { animation: hlBreath 2.6s var(--ease) infinite; }
+@keyframes hlBreath {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 62%, transparent); }
+  55%  { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.hl-pill.has-unread .hl-badge { animation: hlBadgePop 2.6s var(--ease) infinite; }
+@keyframes hlBadgePop {
+  0%, 58%, 100% { transform: scale(1); }
+  70%  { transform: scale(1.22); }
+  82%  { transform: scale(.94); }
+  90%  { transform: scale(1.06); }
+}
+/* 展开面板即视为已读，循环动画随之停止（open() 里摘掉 has-unread） */
+
+.hl-txt {
+  display: flex; align-items: baseline; gap: 7px;
+  min-width: 0; overflow: hidden;
+  font-size: var(--fs-footnote); line-height: 1;
+}
+/* 新信号：内容整行向上换入（旧的淡出，新的从下方 8px 升上来） */
+.hl-txt.hl-swap { animation: hlSwap .35s var(--ease); }
+@keyframes hlSwap {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.hl-k { color: var(--label-2); font-weight: 500; font-size: 12px; }
+.hl-idle, .hl-t { color: var(--label-3); flex: none; font-size: 12px; }
+.hl-nm {
+  color: var(--label); font-weight: 600; font-size: var(--fs-callout);
+  overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.hl-v { flex: none; font-weight: 700; font-size: var(--fs-callout); }
+
+/* S / B 圆徽标：16px 实色圆 + 挖空字母，红 S 高抛 / 绿 B 低吸。
+   align-self:center 必须写：.hl-txt 是 baseline 对齐，16px 的圆按基线摆会陷下去半格。
+   字母居中：line-height 等于圆高；Canvas TextMetrics 实测（MiSans Num Text 11px/700）
+   墨迹中心比圆心低 0.62px，上移 0.62px 找平（截图 3 倍放大目检确认）。 */
+.hl-sig {
+  flex: none; align-self: center;
+  display: block;
+  width: 16px; height: 16px; border-radius: 50%;
+  font-style: normal; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center;
+  letter-spacing: 0;
+  transform: translateY(-.62px);
+}
+.hl-sig.is-sell { background: var(--red-fill-strong); color: var(--up); }
+.hl-sig.is-buy  { background: var(--green-fill-strong); color: var(--down); }
+
+/* 未读角标：胶囊右侧小红点数字 */
+.hl-badge {
+  flex: none; min-width: 17px; height: 17px; line-height: 17px;
+  padding: 0 5px; border-radius: 9px; text-align: center;
+  font-size: 11px; font-weight: 700; color: #fff; background: var(--up);
+}
+.hl-badge[hidden] { display: none; }
+
+/* —— 展开面板（半屏）：贴在胶囊正下方，宽 = 屏宽 - 8px，高 ≤ 半屏 ——
+   iOS 14 不认 dvh，用 vh 兜底写在前面。 */
+.hl-panel {
+  position: fixed; left: 4px; right: 4px; z-index: calc(var(--z-bar) + 5);
+  max-height: min(46vh, 430px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 20px; background: var(--surface-2);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.hl-panel[hidden] { display: none; }
+
+.hl-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px 8px;
+}
+.hl-head b { font-size: var(--fs-callout); font-weight: 600; }
+.hl-seg { display: flex; padding: 2px; border-radius: 10px; background: var(--surface-3); }
+.hl-seg button { padding: 4px 11px; border-radius: 8px; font-size: 12px; color: var(--label-2); }
+.hl-seg button.on { background: var(--surface); color: var(--label); font-weight: 600; }
+.hl-seg u {
+  text-decoration: none; margin-left: 3px; font-size: 11px;
+  color: var(--label-3); font-variant-numeric: tabular-nums;
+}
+
+/* —— 列表行：时间 52 / 名字+标签 1fr / 方向胶囊 max-content / 价格 64 ——
+   第三格 max-content：胶囊宽度不用猜，右边价格列永远齐着同一条线。 */
+.hl-list {
+  flex: 1 1 auto; min-height: 0;
+  padding: 0 8px 8px;
+  overscroll-behavior: contain;
+}
+.hl-row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) max-content 64px;
+  align-items: center; gap: 8px;
+  padding: 9px 8px; border-radius: 12px;
+  cursor: pointer;
+}
+.hl-row:active { background: var(--hover-fill); }
+.hl-rt { color: var(--label-3); font-size: 12px; }
+.hl-rn { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hl-rnm { color: var(--label); font-size: var(--fs-callout); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-rv { text-align: right; font-size: var(--fs-callout); font-weight: 600; }
+.hl-rty { text-align: right; }
+
+/* 持仓 / 自选 小标签 */
+.hl-tag {
+  flex: none; padding: 1px 6px; border-radius: var(--r-pill);
+  font-style: normal; font-size: 10px; font-weight: 600; line-height: 14px;
+  background: var(--gray-fill); color: var(--label-2);
+}
+.hl-tag.hold { background: var(--amber-fill); color: var(--amber); }
+
+/* 「S 高抛」/「B 低吸」方向胶囊：14px 实色圆挖空字母 + 两个字 */
+.hl-hlty {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 20px; padding: 0 8px 0 3px; border-radius: var(--r-pill);
+  font-size: 11px; font-style: normal; font-weight: 600; line-height: 1;
+  letter-spacing: .02em; white-space: nowrap;
+}
+.hl-hlty.is-sell { background: var(--red-fill); color: var(--up); }
+.hl-hlty.is-buy  { background: var(--green-fill); color: var(--down); }
+/* 圆用实色主题色、字母用面板底色挖空 —— 底色叠底色会看不出边界。
+   字母居中：14px 圆 / 9px 800 系统字体，Canvas 实测墨迹偏下 0.29px，上移找平。 */
+.hl-hlt-i {
+  flex: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  font-style: normal; font-size: 9px; font-weight: 800; line-height: 14px; text-align: center;
+  letter-spacing: 0;
+  transform: translateY(-.29px);
+}
+/* 圆用实色主题色、字母用面板底色挖空 —— 底色叠底色会看不出边界 */
+.hl-hlty.is-sell .hl-hlt-i { background: var(--up); color: var(--surface-2); }
+.hl-hlty.is-buy  .hl-hlt-i { background: var(--down); color: var(--surface-2); }
+
+.hl-empty {
+  padding: 28px 0 24px; text-align: center;
+  color: var(--label-2); font-size: var(--fs-callout); line-height: 1.6;
+}
+.hl-empty small { color: var(--label-3); font-size: var(--fs-caption); }
+/* 底栏（口径说明 + 清空今日）已移除：清空由 hl-watch 在下个交易日 9:00 自动做 */

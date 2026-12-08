@@ -66,6 +66,31 @@
   App.isEtf = function (code) { return isEtf(findStock(code)); };
   App.stockOf = findStock;
 
+  /* —— 后台扫一只票的分时（只发 1 个请求，2026-12-08 从 PC 主线移植）——
+     高抛低吸监控要「全天盯着自选 + 持仓」，但它只需要分钟价格线（开高低收量）。
+     fetchDetail 会顺手再拉分钟资金流（一只票 2 个请求），对一个后台监控太贵；
+     这里只取 trends2，结果由 ingestTrends 合并进 priceCache（只动价格序列，
+     不重建 seriesCache），所以绝不会覆盖用户正在看的那只票的任何东西。
+     东财不接就退回腾讯分钟线 —— 那条通道不走东财闸门，监控不会因为熔断而全瞎。 */
+  App.scanPrice = function (code) {
+    if (!code) return Promise.resolve(false);
+    if (C.USE_MOCK_DATA && R.MockData) return Promise.resolve(true);
+    var stk = findStock(code) || { code: code, market: R.marketId(code) };
+    return R.Api.trends(R.secId(stk), code, { priority: 'low', tag: code })
+      .then(function (res) {
+        var pr = R.Series.ingestTrends(code, res);
+        return !!(pr && pr.list && pr.list.length);
+      })
+      .catch(function () {
+        return R.Api.trendsTx(code)
+          .then(function (jx) {
+            var pr = R.Series.ingestTrends(code, jx);
+            return !!(pr && pr.list && pr.list.length);
+          })
+          .catch(function () { return false; });
+      });
+  };
+
   function dataSig() {
     var code = S.selectedCode, c = S.seriesCache[code];
     if (!code || !c) return (code || 'none') + '|none';
@@ -88,6 +113,7 @@
     R.Watchlist.render();
     if (R.WatchGroups) R.WatchGroups.render();
     if (R.HoldPnl) R.HoldPnl.render();
+    if (R.HlAlerts) R.HlAlerts.render();
     if (R.Overview) R.Overview.render();
     if (R.AuctionSheet && R.AuctionSheet.refresh) R.AuctionSheet.refresh();
 
@@ -871,6 +897,8 @@
     R.Watchlist.init();
     if (R.WatchGroups) R.WatchGroups.init();
     if (R.HoldPnl) R.HoldPnl.init();
+    if (R.HlWatch) R.HlWatch.init();        /* 高抛低吸监控：先于胶囊启动，feed 就绪后胶囊才有数据 */
+    if (R.HlAlerts) R.HlAlerts.init();
     if (R.Overview) R.Overview.init();
     if (R.AuctionSheet) R.AuctionSheet.init();
     if (R.SubEditor) R.SubEditor.init();

@@ -12,8 +12,9 @@
   'use strict';
   var C = R.Config, G = R.Guard;
 
-  /* 观察池快照字段：价格 / 成交 / 五档净额 f62,f66,f72,f78,f84 / 五档净占比 f184,f69,f75,f81,f87 */
-  var SNAP_FIELDS = 'f2,f3,f4,f5,f6,f8,f10,f12,f13,f14,f15,f16,f17,f18,f20,f21,f62,f66,f69,f72,f75,f78,f81,f84,f87,f124,f184';
+  /* 观察池快照字段：价格 / 成交 / 五档净额 f62,f66,f72,f78,f84 / 五档净占比 f184,f69,f75,f81,f87
+     f100 = 所属行业板块名（2026-12-08 加：卡片换手率下架后改展示行业） */
+  var SNAP_FIELDS = 'f2,f3,f4,f5,f6,f8,f10,f12,f13,f14,f15,f16,f17,f18,f20,f21,f62,f66,f69,f72,f75,f78,f81,f84,f87,f100,f124,f184';
   var TREND_F1 = 'f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13';
   var TREND_F2 = 'f51,f52,f53,f54,f55,f56,f57,f58';
   var HOST_PUSH2 = 'https://push2.eastmoney.com';

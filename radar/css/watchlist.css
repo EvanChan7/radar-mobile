@@ -257,12 +257,27 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .wl-auc[hidden] { display: none; }
-.wl-turnover {
-  flex-shrink: 0;
-  font-family: "MiSans Num Text", var(--font); font-size: 12px; line-height: 26px; font-weight: 400;
-  color: var(--label-2); opacity: .7; white-space: nowrap;
+/* 高抛低吸信号徽标（2026-12-08）：名称旁 17px 实色圆挖空字母，红 S 高抛 / 绿 B 低吸，
+   与顶栏监控胶囊、展开面板里的 S / B 是同一套语言。
+   字母居中：line-height = 圆高；Canvas TextMetrics 实测（MiSans Num Text 11px/700）
+   墨迹中心比圆心低 0.62px，上移找平 —— 与 .hl-sig 同口径。 */
+.wl-bs {
+  flex: none; display: block;
+  width: 17px; height: 17px; border-radius: 50%;
+  font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; letter-spacing: 0;
+  transform: translateY(-.62px);
 }
-.wl-turnover[hidden] { display: none; }
+.wl-bs.is-sell { background: var(--red-fill-strong); color: var(--up); }
+.wl-bs.is-buy  { background: var(--green-fill-strong); color: var(--down); }
+.wl-bs[hidden] { display: none; }
+/* 行业（2026-12-08）：换手率下架后，代码行右侧改放股票所属行业，纯文字不抢戏 */
+.wl-ind {
+  flex-shrink: 1; min-width: 0;
+  font-size: 12px; line-height: 26px; font-weight: 400;
+  color: var(--label-2); opacity: .7; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.wl-ind[hidden] { display: none; }
 .wl-name-row { width: fit-content; max-width: 100%; cursor: pointer; padding: 4px 10px 4px 4px; margin: -4px -10px -4px -4px; border-radius: 8px; }
 .wl-name-row:active .wl-name, .wl-name-row:active .wl-kline-corner { opacity: .68; }
 .wl-kline-corner {

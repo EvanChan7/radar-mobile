@@ -6,11 +6,12 @@
   --pad-card: 14px;
 }
 
-/* —— 顶部悬浮胶囊栏（无边框裁剪，支持横滑出屏幕边缘） —— */
+/* —— 顶部悬浮胶囊栏（无边框裁剪，支持横滑出屏幕边缘） ——
+   2026-12-08 起两行：第一行市况胶囊，第二行高抛低吸监控胶囊（见 hl.css）。 */
 .topbar {
   position: sticky; top: 0; z-index: var(--z-bar);
   padding: max(4px, env(safe-area-inset-top)) 0 0;
-  display: flex; align-items: center; justify-content: flex-start;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
   background: transparent;
   pointer-events: none;
 }

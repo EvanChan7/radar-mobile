@@ -39,8 +39,12 @@
           '<div class="wl-top">' +
             '<div class="wl-id"><div class="wl-name-row" role="button" tabindex="0" aria-label="查看K线图"><span class="wl-name"></span>' +
               '<svg class="wl-kline-corner" viewBox="0 0 10 10" aria-hidden="true"><path d="M8.5 1.8v5.9a.8.8 0 0 1-.8.8H1.8a.55.55 0 0 1-.39-.94l6.15-6.15a.55.55 0 0 1 .94.39z" fill="currentColor"/></svg>' +
-              '<span class="wl-kind" hidden>ETF</span></div>' +
-              '<span class="wl-code-line"><span class="wl-code num"></span><span class="wl-turnover num" hidden></span><span class="wl-auc num" hidden></span></span></div>' +
+              '<span class="wl-kind" hidden>ETF</span>' +
+              /* 高抛低吸信号徽标（2026-12-08）：名称旁红 S 高抛 / 绿 B 低吸，
+                 竞价强弱标签跟在它右边 —— 两个信号在名字这一行一次看完 */
+              '<span class="wl-bs" hidden></span>' +
+              '<span class="wl-auc num" hidden></span></div>' +
+              '<span class="wl-code-line"><span class="wl-code num"></span><span class="wl-ind num" hidden></span></span></div>' +
             '<div class="wl-quote"><span class="wl-price num"></span><span class="wl-pill num"></span></div>' +
           '</div>' +
           '<div class="wl-flows">' +
@@ -61,8 +65,9 @@
       expand: el.querySelector('.wl-expand-clip'),
       name: el.querySelector('.wl-name'),
       kind: el.querySelector('.wl-kind'),
+      bs: el.querySelector('.wl-bs'),
       auc: el.querySelector('.wl-auc'),
-      turnover: el.querySelector('.wl-turnover'),
+      ind: el.querySelector('.wl-ind'),
       code: el.querySelector('.wl-code'),
       price: el.querySelector('.wl-price'),
       pill: el.querySelector('.wl-pill'),
@@ -80,11 +85,26 @@
     R.setText(r.name, q.name || stk.name || stk.code);
     if (r.kind.hidden !== !etf) r.kind.hidden = !etf;
     R.setText(r.code, R.marketPrefix(stk.code) + ' ' + stk.code);
-    if (r.turnover) {
-      var tv = q.turnover;
-      var showTv = has && tv !== undefined && tv !== null && isFinite(+tv) && +tv > 0;
-      if (r.turnover.hidden !== !showTv) r.turnover.hidden = !showTv;
-      if (showTv) R.setText(r.turnover, '· 换 ' + (+tv).toFixed(2) + '%');
+    if (r.ind) {
+      /* 换手率下架（2026-12-08 用户要求），改展示股票所在行业（纯文字）。
+         行情字段来自东财快照 f100（行业板块名），演示模式由 MockData 提供。
+         ETF / 场内基金没有「行业」一说，不显示。 */
+      var ind = etf ? '' : (q.industry || '');
+      var showInd = !!ind;
+      if (r.ind.hidden !== !showInd) r.ind.hidden = !showInd;
+      if (showInd) R.setText(r.ind, '· ' + ind);
+    }
+    if (r.bs) {
+      /* 高抛低吸徽标：当日这只票的最新信号（红 S 高抛 / 绿 B 低吸），没有就不显示 */
+      var bs = (!etf && R.HlWatch && R.HlWatch.latest) ? R.HlWatch.latest(stk.code) : null;
+      if (r.bs.hidden !== !bs) r.bs.hidden = !bs;
+      if (bs) {
+        R.setText(r.bs, bs.kind === 'high' ? 'S' : 'B');
+        R.setClass(r.bs, 'wl-bs ' + (bs.kind === 'high' ? 'is-sell' : 'is-buy'));
+        r.bs.title = bs.kind === 'high' ? '高抛信号' : '低吸信号';
+      } else {
+        r.bs.title = '';
+      }
     }
     if (r.auc) {
       var auc = (!etf && C.USE_MOCK_DATA && S.auctionMap && S.auctionMap[stk.code])
