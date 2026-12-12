@@ -198,7 +198,7 @@ async function emRequest(base,params,src='大市行情',allowJsonp){
 const KLT={day:101,m5:5,m15:15,m30:30,m60:60};
 async function fetchEastmoneyKline(code,period='day'){
   const klt=KLT[period]||101;
-  // lmt 统一取 KLINE_BARS（300）：300 根足够 MA60/60 日窗口预热 + 默认 120 根视图，不必多要
+  // lmt 取 KLINE_BARS（120）：前 60 根预热 MA60/BOLL，后 60 根为默认视图，不必多要
   const base={secid:marketSecid(code),fields1:'f1,f2,f3,f4,f5,f6',fields2:'f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61',klt,fqt:1,lmt:KLINE_BARS};
   // 日线用很早的起始日表示「不限」，实际长度由 lmt 截断；分钟线不能带 beg/end，否则会被日期区间裁成很少几根
   const params=period==='day'?{...base,beg:19900101,end:20500101}:base;

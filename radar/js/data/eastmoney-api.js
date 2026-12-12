@@ -51,9 +51,9 @@
       var num = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? '-' : v; };
       var yi = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? '-' : v * 1e8; };
       var fn = function (k) { var v = parseFloat(f[k]); return isNaN(v) ? 0 : v; };
-      /* 提取腾讯盘口五档（买一~买五 / 卖一~卖五），用于 9:15-9:25 竞价承接与挂单压力分析。
+      /* 提取腾讯盘口五档（买一~买五 / 卖一~卖五）。
          腾讯 47/48 位是**交易所口径的涨跌停价**（ST / 新股 / 北交所都准），44 位是流通市值(亿)，
-         一并带上：竞价模型判「一字 / 涨停开盘」和算封单强度都要用，不能靠自己按幅度推。 */
+         一并带上：涨跌停价不能靠自己按幅度推。 */
       var bid = [], ask = [], bi, rb = 0, rs = 0;
       for (bi = 0; bi < 5; bi++) {
         bid.push({ p: fn(9 + bi * 2), v: fn(10 + bi * 2) });

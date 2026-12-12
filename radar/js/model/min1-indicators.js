@@ -282,5 +282,33 @@
     };
   }
 
-  R.Min1Ind = { compute: compute };
+  /* —— 信号锁存 ——
+     compute() 是纯函数：末根 bar 的价量每 tick 都在变，冲高瞬间成立的
+     highTrigger 在股价回落后会被重算成 false，图上的标注就"闪一下没了"。
+     这里把已成立过的信号按「槽位」固化：一旦某槽位触发过，整个交易日都保持
+     true，不再随后续价格回落撤销。槽位是分钟级稳定标识，不随 offset 漂移。 */
+  function latchTriggers(prev, res, intraday, offset, date) {
+    var latch = (prev && prev.date === date) ? prev : { date: date, h: {}, l: {} };
+    if (!res) return latch;
+    var i, slot, idx, len = intraday ? intraday.length : 0;
+    /* 1) 收集本轮（含此前累积）已成立的触发 */
+    for (i = 0; i < len; i++) {
+      slot = intraday[i].slotIdx;
+      if (typeof slot !== 'number') continue;
+      idx = offset + i;
+      if (res.highTrigger && res.highTrigger[idx]) latch.h[slot] = 1;
+      if (res.lowTrigger && res.lowTrigger[idx]) latch.l[slot] = 1;
+    }
+    /* 2) 回写：只置 true，从不撤销 —— "信号固定"的核心 */
+    for (i = 0; i < len; i++) {
+      slot = intraday[i].slotIdx;
+      if (typeof slot !== 'number') continue;
+      idx = offset + i;
+      if (latch.h[slot]) res.highTrigger[idx] = true;
+      if (latch.l[slot]) res.lowTrigger[idx] = true;
+    }
+    return latch;
+  }
+
+  R.Min1Ind = { compute: compute, latchTriggers: latchTriggers };
 })(window.Radar);

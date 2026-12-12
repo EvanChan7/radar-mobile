@@ -9,12 +9,12 @@
      1. 存储键整体换名（demo_ 前缀）：演示模式的读写绝不碰真实存档；
      2. 置 C.USE_MOCK_DATA = true：main.js 的所有网络取数口自动短路；
      3. seedWatchlist / populateAll / ensureStock / search：观察池、行情、
-        顶栏胶囊、概览卡、竞价标签全部用静态假数据喂满；
+        顶栏胶囊、概览卡全部用静态假数据喂满；
      4. 高抛低吸信号由 hl-watch.js 的演示 feeder 提供（每 25 秒推一条新
         信号，专门验收「新信号动画 + 未读角标」）。
 
    覆盖的 UI 状态清单（验收对照）：
-     · 卡片：上涨 / 大涨 / 下跌 / ETF（无资金行）/ 有无竞价标签 /
+     · 卡片：上涨 / 大涨 / 下跌 / ETF（无资金行）/
        S 徽标 / B 徽标 / 有无行业文字 / 展开态手风琴
      · 分组：自选（固定）/ 持仓（固定）/ 盯盘（自建，可删可改名）
      · 顶栏：主力 / 放量 / 涨跌 / 韩国四枚胶囊有数
@@ -29,10 +29,6 @@
   C.STORAGE_SNAP_KEY = 'demo_radar_real_snap_v7';
   C.STORAGE_SNAP_LEGACY = [];
   C.PINS_KEY = 'demo_radar_pins_v1';
-  if (R.AuctionCfg && R.AuctionCfg.KEYS) {
-    if (R.AuctionCfg.KEYS.LOG) R.AuctionCfg.KEYS.LOG = 'demo_' + R.AuctionCfg.KEYS.LOG;
-    if (R.AuctionCfg.KEYS.BASE) R.AuctionCfg.KEYS.BASE = 'demo_' + R.AuctionCfg.KEYS.BASE;
-  }
 
   /* —— 2. 总开关：放在文件尾统一置位（上方注释里已说明）—— */
 
@@ -143,12 +139,52 @@
     };
     Object.keys(MQ).forEach(function (k) { S.macroQuotes[k] = MQ[k]; });
 
-    /* 竞价强弱标签：good(红) / bad(绿) / mid(灰) 三种底色都要出现 */
-    S.auctionMap = {
-      '603236': { shortTag: '竞价 +4.2% 强', grade: 'good', tip: '演示数据：竞价高开承接有力' },
-      '603893': { shortTag: '竞价 +9.8% 一字', grade: 'good', tip: '演示数据：涨停预判' },
-      '601318': { shortTag: '竞价 平开 中性', grade: 'mid', tip: '演示数据：平开观察' },
-      '600667': { shortTag: '竞价 -2.1% 弱', grade: 'bad', tip: '演示数据：低开走弱' }
+    /* 日线副图（波段信号灯 / BOLL）共用同一份缓存：按每只票生成 200 根前复权假日线，
+       用真实指标函数算出结果塞进 waveCache。txDayK 也在下面短路成同一份数据，
+       这样验收期两个副图都出图，又完全不发网络请求。 */
+    seedDayK();
+  }
+
+  function seedDayK() {
+    if (!R.WaveInd || !R.Api) return;
+    S.waveCache = S.waveCache || {};
+    var codes = Object.keys(QUOTES);
+    codes.forEach(function (code, ci) {
+      var q = QUOTES[code], seed = 0, z;
+      for (z = 0; z < code.length; z++) seed += code.charCodeAt(z);
+      var base = q.price / (1 + q.chg / 100) * (0.84 + (ci % 4) * 0.02);
+      var bars = [];
+      /* 确定性伪随机（同一只票每次刷新都一样）：真实日线是随机游走，不是正弦叠加。
+         正弦叠加有两个致命副作用——60 根内价格被拉成单向趋势，会把 BOLL 副图
+         纵向 range 撑到 55%、单根蜡烛压成 1px；周期项还会和 KDJ 的 9 日窗口共振，
+         把波段信号灯画成一串规律性跳水尖峰。随机游走两头都自然。 */
+      var rnd = function (n) { var x = Math.sin((n + seed) * 12.9898) * 43758.5453; return x - Math.floor(x); };
+      for (var i = 0; i < 200; i++) {
+        var t = i + seed;
+        var c = i === 0 ? base
+          : bars[i - 1].c * (1 + (rnd(i) - 0.5) * 0.035 + 0.0007 + 0.0006 * Math.sin(t / 25));
+        var o = i ? bars[i - 1].c : c * (1 - rnd(i + 7) * 0.01);
+        var dt = new Date(); dt.setDate(dt.getDate() - (199 - i));
+        bars.push({
+          d: dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'),
+          o: o, c: c, h: Math.max(o, c) * 1.012, l: Math.min(o, c) * 0.988,
+          v: 600000 + 500000 * Math.abs(Math.sin(t / 6))
+        });
+      }
+      var res = R.WaveInd.compute(bars);
+      S.waveCache[code] = {
+        bars: bars, ind: res.ind, wave: res.wave, macd: res.macd, ready: res.ready,
+        ts: Date.now(), lastDate: bars[bars.length - 1].d
+      };
+    });
+    var origDayK = R.Api.txDayK;
+    R.Api.txDayK = function (sym, n) {
+      var code = String(sym || '').replace(/^(sh|sz|bj)/, '');
+      var ent = S.waveCache[code];
+      if (!ent) return origDayK ? origDayK(sym, n) : Promise.resolve(null);
+      var rows = ent.bars.map(function (b) { return [b.d, b.o, b.c, b.h, b.l, b.v]; });
+      var box = {}; box[String(sym || '').toLowerCase()] = { qfqday: rows };
+      return Promise.resolve({ data: box });
     };
   }
 

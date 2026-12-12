@@ -27,7 +27,10 @@
 html,body{min-height:100%;background:var(--bg);color:var(--text);font:13px/1.55 'MiSans Num',-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 body{height:100vh;overflow:hidden;padding:4px;overscroll-behavior-y:none}
 button,input{font:inherit;color:inherit}
-button,input,a,[role="button"]{-webkit-tap-highlight-color:transparent}
+/* 移动端点按高亮：真机（尤其 Android / MIUI）默认会给可点元素盖一层圆角色块，
+   在深色卡上非常突兀。整页统一关掉，按压反馈一律由 :active 自己给。 */
+html{-webkit-tap-highlight-color:transparent}
+button,input,a,summary,[role="button"]{-webkit-tap-highlight-color:transparent}
 button{border:0;cursor:pointer}
 #app{height:100%;display:flex;flex-direction:column;gap:4px;width:100%;max-width:none;margin:0}
 .panel{background:var(--panel);border:0;border-radius:20px;box-shadow:none}

@@ -222,7 +222,7 @@
       var d = json.data.diff[i], code = String(d.f12);
       if (!code) continue;
       /* 行情数组以 6 位代码为键，指数与个股可能同码（上证指数 000001 / 平安银行 000001）。
-         指数交给 AuctionData.ingestEmIndices；不能写入个股 quotesMap 覆盖真实股票。 */
+         这四个指数不写入个股 quotesMap，避免覆盖真实股票。 */
       var marketCode = String(d.f13) + '.' + code;
       if (marketCode === '1.000001' || marketCode === '0.399001' ||
           marketCode === '0.399006' || marketCode === '1.000688') continue;
@@ -278,8 +278,7 @@
       var volumeValue = volumeFresh ? rawVol : (prev.volume || 0);
       var amountRaw = parseFloat(d.f6), amountFresh = d.f6 !== '-' && d.f6 !== null && d.f6 !== undefined && isFinite(amountRaw) && amountRaw > 0;
       var amountYuan = amountFresh ? amountRaw : (prev.amount || 0);
-      /* 今开（f17）：开盘验证 / 竞价对比要用它做基准 —— 盘前 f17 可能是 '-'，
-         这时退回上一轮拿到的今开，再退到昨收。 */
+      /* 今开（f17）：盘前 f17 可能是 '-'，这时退回上一轮拿到的今开，再退到昨收。 */
       var openPx = parseFloat(d.f17);
       if (!(openPx > 0)) openPx = prev.open > 0 ? prev.open : 0;
       var highRaw = parseFloat(d.f15), lowRaw = parseFloat(d.f16);
@@ -407,9 +406,6 @@
         _flowAmt: flowAmt, _flowTs: flowTsOut, _flowPending: prev._flowPending, _flowUnconf: flowUnconfOut,
         _txBook: freshBook
       };
-      if (R.AuctionModel && R.AuctionModel.record) {
-        R.AuctionModel.record(code, S.quotesMap[code]);
-      }
     }
     synthesizeTail(S.selectedCode);
     /* 这里原来还有一次 R.Store.saveWatchlist()，纯属多余：synthesizeTail 只动序列，

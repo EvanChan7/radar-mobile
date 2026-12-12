@@ -49,8 +49,12 @@ function panePath(g,L,top,w,h,r){
 /* 调用前必须 g.save()，块末 g.restore() —— 裁切是随 save 回滚的 */
 function paneBox(g,L,kx,top,bottom,padX=0){
   const bl=L-padX,bw=kx-L+padX*2;
-  panePath(g,bl,top,bw,bottom-top,PANE_R);
-  g.fillStyle=PANE_BG;g.fill();
+  /* 桌面「日K副图」卡（focus-subs）：底板铺满画布全宽，与卡头标题栏两侧齐平，
+     颜色压到比外层 --surface(#111317) 更深的一档，圆角统一 16px，和主图卡同规格。
+     原生 mobile 仍用 L/kx 边界、PANE_R 圆角、给筹码走廊留白，绘制一行都不动。 */
+  const focus=document.documentElement.classList.contains('focus-subs');
+  panePath(g,focus?0:bl,top,focus?(g.canvas.clientWidth||kx+padX):bw,bottom-top,focus?16:PANE_R);
+  g.fillStyle=focus?'#0a0c10':PANE_BG;g.fill();
   panePath(g,bl,top,bw,bottom-top,PANE_R);
   if(!padX)g.rect(kx+6,top,60,bottom-top);
   g.clip();
@@ -114,7 +118,7 @@ function polyline(g,arr,v0,v1,X,Y,color,width){
   g.stroke();
 }
 function chartMetrics(mobile){
-  return {MAIN_H:mobile?290:300,AI_H:mobile?152:144,SUB_H:mobile?114:104,GAP:5,bottomPad:mobile?14:8};
+  return {MAIN_H:mobile?290:300,AI_H:mobile?152:144,SUB_H:mobile?114:104,GAP:5,bottomPad:8};
 }
 function syncChartPanelHeight(){
   const panel=$('chartPanel');
@@ -216,6 +220,12 @@ function draw(){
   st.g={L,kx,bw,v0,v1,top,priceTop,priceBottom,waveTop,waveBottom,macdTop,macdBottom,volTop,volBottom,bollTop,bollBottom,
         netBuyTop,netBuyBottom,fishTop,fishBottom,stateTop,stateBottom,sailorTop,sailorBottom,ctrlTop,ctrlBottom,chartBottom,mobile:MOBILE,
         indicatorTop:waveTop,indicatorBottom:waveBottom};
+  /* 桌面「日K副图」卡：主图也补一层同色底板，和下面每块副图组成一列对齐的圆角卡片。
+     必须在网格 / K 线之前画；原生 mobile 不画，主图保持透明。 */
+  if(document.documentElement.classList.contains('focus-subs')){
+    panePath(g,0,top,W,priceBottom-top,16);
+    g.fillStyle='#0a0c10';g.fill();
+  }
   const infoY=MOBILE?12:top-18;
   g.font='11px '+CH_FONT;g.textAlign='left';
   const b=clamp(st.sel?.[1]??n-1,0,n-1);

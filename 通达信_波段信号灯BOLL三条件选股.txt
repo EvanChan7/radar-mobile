@@ -1,0 +1,98 @@
+{==========================================================}
+{ 名称：波段信号灯 + BOLL 三条件共振（.401 排序 / 条件选股通用）}
+{ 口径：与 K 线页「波段信号灯」副图、「BOLL」副图逐项对齐，无未来函数}
+{ 输出：XG = 1 满足全部条件；XG = 0 不满足}
+{==========================================================}
+
+{---------- 可调参数（改这里即可，无需动下面的逻辑） ----------}
+N1:=3;       {底部出击窗口：1=仅当日；3=近3个交易日内出现过，推荐 3}
+N2:=5;       {长上影窗口：5=最近一周（5个交易日）}
+VM:=2;       {倍量倍数：当日成交量 >= 前一日成交量的 VM 倍}
+SH1:=1.5;    {长上影：上影线 >= 实体 × SH1}
+SH2:=0.5;    {长上影：上影线 >= 当日振幅 × SH2}
+SH3:=0.01;   {长上影：上影线 >= 收盘价 × SH3（防止低价股窄幅波动误判）}
+
+{---------- 基础：RSI5 ----------}
+LC:=REF(CLOSE,1);
+RSIX:=SMA(MAX(CLOSE-LC,0),5,1)/SMA(ABS(CLOSE-LC),5,1)*100;
+
+{---------- 基础：DMI / ADX（10日，ADX 取 5 日均线） ----------}
+TRX:=MAX(MAX(HIGH-LOW,ABS(HIGH-LC)),ABS(LC-LOW));
+HDX:=HIGH-REF(HIGH,1);
+LDX:=REF(LOW,1)-LOW;
+DMP:=IF(HDX>0 AND HDX>LDX,HDX,0);
+DMM:=IF(LDX>0 AND LDX>HDX,LDX,0);
+PDI:=SUM(DMP,10)/SUM(TRX,10)*100;
+MDI:=SUM(DMM,10)/SUM(TRX,10)*100;
+ADXV:=MA(ABS(MDI-PDI)/(MDI+PDI)*100,5);
+
+{---------- 基础：WR10（截断口径给「阶段底部」，含当日口径给评分） ----------}
+HH10P:=HHV(REF(HIGH,1),10);
+LL10P:=LLV(REF(LOW,1),10);
+WR10RAW:=IF(HH10P=LL10P,50,(HH10P-CLOSE)/(HH10P-LL10P)*100);
+WR10REF:=MIN(MAX(WR10RAW,0),100);
+HH10:=HHV(HIGH,10);
+LL10:=LLV(LOW,10);
+WR10T:=IF(HH10=LL10,50,(HH10-CLOSE)/(HH10-LL10)*100);
+
+{---------- 阶段底部 与 底部出击 ----------}
+PHASE:=RSIX+ADXV+(RSIX-WR10REF);
+STRIKE:=CROSS(PHASE,0);
+VMA5:=MA(VOL,5);
+VEXP:=VOL>VMA5*1.3;
+ENH:=STRIKE AND VEXP AND MA(CLOSE,5)>=MA(CLOSE,10);
+
+{---------- KDJ（与 K 线页同口径：K=EMA(EMA(RSV,3),3)，D=MA(K,3)） ----------}
+RSVX:=(CLOSE-LLV(LOW,9))/(HHV(HIGH,9)-LLV(LOW,9))*100;
+KDJK:=EMA(EMA(RSVX,3),3);
+KDJD:=MA(KDJK,3);
+
+{---------- 波段信号灯评分（仅作排序参考，不参与选股判定） ----------}
+HH60:=HHV(HIGH,60);
+LL60:=LLV(LOW,60);
+POS60:=IF(HH60=LL60,50,(CLOSE-LL60)/(HH60-LL60)*100);
+SBT:=2*RSIX+ADXV-WR10T;
+MOMX:=MIN(MAX(SBT,0),60)/60*25;
+AST:=MIN(MAX((ADXV-15)/35,0),1)*25;
+KB:=IF(KDJK>KDJD,IF(KDJK<80,20,8),0);
+UPC:=MIN(MAX(30+MOMX+AST+KB,0),100);
+LOWPOS:=100-POS60;
+UPSIDE:=IF(CLOSE>0,MIN(MAX((HH60-CLOSE)/CLOSE/0.3*100,0),100),0);
+BASE:=MIN(MAX(UPC*0.4+LOWPOS*0.3+UPSIDE*0.3,0),100);
+BRK:=CLOSE>REF(HHV(HIGH,20),1) AND CLOSE/LC>1.02;
+DIFFP:=(EMA(CLOSE,12)-EMA(CLOSE,26))/EMA(CLOSE,26)*100;
+DEAP:=EMA(DIFFP,9);
+MAC1:=2*(DIFFP-DEAP);
+MAC2:=(3*MAC1+2*REF(MAC1,1)+REF(MAC1,2))/6;
+MACDC:=DIFFP>0 AND MAC1>=MAC2;
+MAINC:=(EXIST(BRK,5) OR MACDC) AND CLOSE>MA(CLOSE,60) AND MA(CLOSE,5)>=MA(CLOSE,10) AND KDJK>KDJD AND PHASE<230;
+FLOORX:=MIN(UPC*0.85+10,95);
+BUYSCORE:=IF(MAINC,MAX(BASE,FLOORX),BASE);
+OVERB:=MIN(MAX((PHASE-230)/120,0),1)*30;
+KBEAR:=IF(KDJK<KDJD,IF(KDJK>80,30,IF(KDJK>50,15,0)),0);
+DOWNP:=MIN(MAX(40+OVERB+KBEAR,0),100);
+DOWNSIDE:=IF(CLOSE>0,MIN(MAX((CLOSE-LL60)/CLOSE/0.3*100,0),100),0);
+SELLSCORE:=-(DOWNP*0.4+POS60*0.3+DOWNSIDE*0.3);
+ISSELL:=PHASE>230 OR KDJK<KDJD;
+SCORE:=IF(ISSELL,SELLSCORE,BUYSCORE);
+
+{---------- 条件1：波段信号灯 KDJ 位于「中低位 ~ 中轴」，且近期出现底部出击 ----------}
+{  排除 高压区/高位观察（>=90）、低位观察/低压区（<=10）、中高位（K>50 且 D>50）  }
+ZONE:=MAX(KDJK,KDJD)<90 AND MIN(KDJK,KDJD)>10 AND NOT(KDJK>50 AND KDJD>50);
+C1:=ZONE AND EXIST(STRIKE,N1);
+
+{---------- 条件2：放倍量站上 BOLL 中轨（当日上穿 + 量能较前一日翻倍） ----------}
+MID:=MA(CLOSE,20);
+C2:=CROSS(CLOSE,MID) AND VOL>=REF(VOL,1)*VM;
+
+{---------- 条件3：最近一周出现过长上影线 ----------}
+UPWICK:=HIGH-MAX(OPEN,CLOSE);
+BODY:=MAX(OPEN,CLOSE)-MIN(OPEN,CLOSE);
+LSHADOW:=UPWICK>=BODY*SH1 AND UPWICK>=(HIGH-LOW)*SH2 AND UPWICK>=CLOSE*SH3 AND HIGH>LOW;
+C3:=EXIST(LSHADOW,N2);
+
+{---------- 输出 ----------}
+XG:IF(C1 AND C2 AND C3,1,0);
+SC:SCORE;
+VR:VOL/REF(VOL,1);
+KPOS:KDJK;

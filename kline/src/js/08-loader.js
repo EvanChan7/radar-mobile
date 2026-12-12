@@ -10,8 +10,7 @@
 'use strict';
 async function load(code){
   code=String(code||'').trim();if(!/^\d{6}$/.test(code))return;
-  /* 右侧首屏现在是选股面板，「正在读取…」不再有地方显示，
-     所以加载反馈改由主图顶部的进度条承担；异常分支会把详细数据自动展开。 */
+  /* 换股时由诊断卡内的马里奥动画反馈加载状态；图表本体不再叠加进度条。 */
   setChartLoading(true);
   try{
   const requestId=(st.loadId||0)+1;st.loadId=requestId;

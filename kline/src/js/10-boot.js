@@ -29,7 +29,14 @@ function applyLocalState(){
     if(rawSub){
       const parsed=JSON.parse(rawSub);
       const validIds=new Set(SUB_CHARTS_CATALOG.map(x=>x.id));
-      const clean=Array.isArray(parsed)?parsed.filter(id=>validIds.has(id)).slice(0,10):[];
+      let clean=Array.isArray(parsed)?parsed.filter(id=>validIds.has(id)).slice(0,10):[];
+      /* 2026-12-10 迁移：波段信号灯已从默认副图移除，旧存档里若还留着它，
+         这里剔除并回写一次，避免用户明明删了却因 localStorage 继续看到。 */
+      if(clean.indexOf('wave')>=0){
+        clean=clean.filter(id=>id!=='wave');
+        if(!clean.length)clean=DEFAULT_SUB_CHARTS.slice();
+        store.set('settings:subCharts',JSON.stringify(clean));
+      }
       if(clean.length>=1)nextSub=clean;
     }
   }catch(e){}

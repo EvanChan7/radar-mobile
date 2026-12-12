@@ -137,29 +137,6 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* —— 竞价战绩卡（跨两列）—— */
-.m-ov-wide { grid-column: 1 / -1; }
-.m-ov-wide .m-ov-head { margin-bottom: 12px; }
-.m-auc-table { display: flex; flex-direction: column; gap: 4px; }
-.m-auc-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) 44px minmax(0, 1fr) 52px 64px;
-  align-items: center; gap: 8px;
-  min-height: 28px;
-  font-size: 13px; line-height: 18px;
-  color: var(--label-1);
-}
-.m-auc-row > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
-.m-auc-row > span:first-child { text-align: left; }
-.m-auc-head { font-size: 11px; color: var(--label-3); min-height: 20px; }
-.m-auc-sig { font-weight: 500; }
-.m-auc-warn { font-style: normal; color: var(--orange, #ff9f0a); margin-left: 4px; }
-.m-auc-empty { font-size: 13px; line-height: 18px; color: var(--label-3); padding: 8px 0 4px; }
-.m-auc-note {
-  margin: 10px 0 0; font-size: 11px; line-height: 16px; color: var(--label-3);
-}
-.m-auc-note b { font-weight: 600; color: var(--label-2); }
-
 /* —— 极简磨砂玻璃态（无描边、无内高光、无投影） —— */
 .m-liquid-glass {
   position: relative;

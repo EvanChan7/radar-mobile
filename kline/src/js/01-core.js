@@ -50,7 +50,9 @@ const SUB_CHARTS_CATALOG=[
   {id:'yn_flowCurve', name:'分时成交额(曲线)',   tall:false},
   {id:'momentum2',    name:'动能二号',          tall:false}
 ];
-const DEFAULT_SUB_CHARTS=['wave','macd','vol','boll','netBuy','fishing','mainState','sailor','control'];
+/* 2026-12-10：波段信号灯已从默认副图里拿掉（用户不需要），但仍保留在目录里，
+   编辑弹窗可随时加回来。其余 8 个维持 mobile 原生顺序。 */
+const DEFAULT_SUB_CHARTS=['macd','vol','boll','netBuy','fishing','mainState','sailor','control'];
 const st={k:[],v:null,sel:[0,0],hov:null,stage:'neutral',m:null,N:360,g:null,chipAvailable:false,ind:null,indReady:false,indVolumeAvailable:false,indWarnings:[],klineDegraded:false,klineNote:'',flowOnlyToday:false,period:'day',name:'',code:'',wave:null,macd:null,hy:null,zy:null,cy:null,yn:null,momentum2:null,jcdy:null,jcdyNetBuy:null,indexMap:null,darkMap:null,mainMode:'zhiyan',subCharts:DEFAULT_SUB_CHARTS.slice()};
 /* 周期：day 为日线，其余为分钟线（值为该周期包含的分钟数）。
    分钟线只用于看图：阶段诊断 / 资金流 / 筹码都是日频概念，切到分钟周期时按 st.period 降级。 */
@@ -58,8 +60,10 @@ const PERIODS=['day','m5','m15','m30','m60'];
 const PERIOD_LABEL={day:'日K',m5:'5分K',m15:'15分K',m30:'30分K',m60:'60分K'};
 const PERIOD_SPAN={day:0,m5:5,m15:15,m30:30,m60:60};
 /* 单次加载的 K 线上限（日线与各分钟周期统一）。
-   580 根可满足 SUM(VOL,480) + MA20 + MA10 预热及默认 60 根视图，保证主力控盘/主力状态F与客户端一致。 */
-const KLINE_BARS=580;
+   2026-12-10：从 580 缩到 60 后长周期指标（MA60/BOLL/主力成本）缺预热样本，
+   故定为 120 根 = 60 根预热 + 60 根默认视图（setView(60) 只显示最近 60 根），
+   接口量约为原来的 1/5，指标完整且压力可控。 */
+const KLINE_BARS=120;
 const isMinutePeriod=()=>!!st.period&&st.period!=='day';
 const periodLabel=()=>PERIOD_LABEL[st.period]||'日K';
 /* 换股后把「选区 / 视野 / 悬停」夹到新 K 线范围内。

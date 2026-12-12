@@ -144,11 +144,7 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
 #refreshBtn:hover{background:#424245;color:var(--text)}
 #refreshBtn:active{transform:scale(.93)}
 #refreshBtn:disabled{cursor:default;opacity:.5}
-#refreshBtn>svg{display:block;transform-origin:50% 50%}
-#refreshBtn.is-loading>svg{animation:refspin .85s linear infinite}
-@keyframes refspin{to{transform:rotate(360deg)}}
-/* 动效敏感的人把这个关掉时也别停转：只是改慢、不闪烁 */
-@media(prefers-reduced-motion:reduce){#refreshBtn.is-loading>svg{animation-duration:2.4s}}
+#refreshBtn>svg{display:block}
 @media(max-width:600px){#refreshBtn{width:28px;height:28px}}
 
 /* ===== 信号符号（02b-glyph.js 的 DOM 版）=====
@@ -503,10 +499,7 @@ h3{font-size:13px;font-weight:650;margin-bottom:7px}
 .scWinMenu div:hover{background:#3a3a3e}
 .scWinMenu div.on{color:var(--blue);font-weight:600}
 
-/* 换股时的顶部进度条：右侧已经不放「正在读取」，这一条是主图区唯一的加载反馈 */
-#chartPanel{position:relative}
-#chartPanel.is-loading::after{content:'';position:absolute;z-index:9;left:0;top:0;height:2px;width:38%;border-radius:0 2px 2px 0;background:var(--blue);animation:chartLoading 1.15s infinite ease-in-out;pointer-events:none}
-@keyframes chartLoading{0%{left:-38%;width:38%}55%{left:100%;width:52%}100%{left:100%;width:38%}}
+/* 换股期间只保留诊断卡内的马里奥动画，图表本体不再叠加第二套加载动效。 */
 
 /* ============================================================
  * 手机版专用覆盖（chip_lab_mobile）
@@ -522,10 +515,10 @@ html.is-embed #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
 /* --- 顶栏已移除：股票名在结论卡里，收藏按钮也移进结论卡右上角 --- */
 #top{display:none}
-#favBtn{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:17px;background:var(--panel2);color:var(--muted);font-size:20px;line-height:1;transition:background .15s,color .15s,transform .12s}
-#favBtn.on{color:var(--yellow)}
-#favBtn:hover{background:#3a3a3c;color:var(--yellow)}
-#favBtn:active{transform:scale(.88)}
+#favBtn{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:17px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.55);font-size:20px;line-height:1;transition:background .16s,color .16s,transform .12s}
+#favBtn.on{background:rgba(255,214,10,.14);color:var(--yellow)}
+#favBtn:hover{background:rgba(255,255,255,.13);color:var(--yellow)}
+#favBtn:active{background:rgba(255,255,255,.18);transform:scale(.9)}
 
 /* --- 主工作区：单列 --- */
 #workspace{display:flex;flex-direction:column;gap:4px}
@@ -719,3 +712,121 @@ body.sheetOpen #app::after{opacity:1}
 @keyframes marioCoin{0%,79%{opacity:0;transform:translateY(0)}82%{opacity:1;transform:translateY(-10px)}90%{opacity:0;transform:translateY(-16px)}100%{opacity:0}}
 @keyframes marioPoseA{0%,49%{opacity:1}50%,100%{opacity:0}}
 @keyframes marioPoseB{0%,49%{opacity:0}50%,100%{opacity:1}}
+
+
+/* ============================================================
+   个股诊断首屏 · 内容优先
+   一个状态结论 / 三个关键价位 / 两条离场条件。
+   只用 A 股红、绿与中性灰；不为版式增加重复文案或装饰性英文。
+   ============================================================ */
+#heroCard{padding:16px 22px 13px;background:#1c1c1e;overflow:hidden}
+/* 顶部情绪光：只用渐变，不画任何线条。
+   回到上一版的处理——一层偏左的大柔光 + 一层右上小柔光 + 一路向下消融的底色，
+   颜色完全跟随结论大字。叠加处自然融合，不会出现硬边。 */
+.heroAura{position:absolute;z-index:0;top:0;left:0;right:0;height:236px;pointer-events:none;--aura-rgb:184,184,189}
+.heroAura[data-tone="is-bull"],.heroAura[data-tone="is-bull-soft"]{--aura-rgb:255,69,58}
+.heroAura[data-tone="is-warn"],.heroAura[data-tone="is-bear-soft"],.heroAura[data-tone="is-bear"]{--aura-rgb:48,209,88}
+.heroAura::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(120% 132% at 16% -14%,rgba(var(--aura-rgb),.22),rgba(var(--aura-rgb),0) 60%),
+  radial-gradient(74% 92% at 98% -14%,rgba(var(--aura-rgb),.10),rgba(var(--aura-rgb),0) 64%),
+  linear-gradient(180deg,rgba(var(--aura-rgb),.07),rgba(var(--aura-rgb),0) 72%)}
+#heroBody{position:relative;z-index:1}
+#heroCard .heroTop{padding-right:42px;align-items:flex-start}
+#heroCard .heroName{font-size:21px;letter-spacing:-.45px;line-height:1.2}
+/* 代码行用「白 + 透明度」，不用固定灰度：#77787e 在带色背景上会发死、发脏 */
+#heroCard .heroCode{margin-top:5px;letter-spacing:.15px;color:rgba(255,255,255,.42)}
+#heroCard .heroCode i{font-style:normal;color:rgba(255,255,255,.18);margin:0 3px}
+#heroCard .heroStance,#heroCard .heroKicker,#heroCard .heroSafetyNote,#heroCard .heroAct,#heroCard .heroHeadline{display:none}
+/* 核心判断：恢复顶部编辑线与现价侧分割线；用压在字身下沿的半透明色块形成视觉锤，不使用低级竖向色条。 */
+.heroEditorial{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;margin:15px 0 22px;padding:12px 0 4px;border-top:1px solid rgba(255,255,255,.10)}
+.heroStatusBlock{min-width:0;padding:0;border:0}
+.heroStatusBlock.is-bull,.heroStatusBlock.is-bull-soft{--hero-status-wash:rgba(255,69,58,.24)}
+.heroStatusBlock.is-warn,.heroStatusBlock.is-bear-soft,.heroStatusBlock.is-bear{--hero-status-wash:rgba(48,209,88,.24)}
+.heroStatusBlock.is-neutral{--hero-status-wash:rgba(184,184,189,.17)}
+.heroSafetyValue{position:relative;display:inline-block;isolation:isolate;width:max-content;max-width:100%;margin:0;padding:0;font-size:clamp(30px,9.1vw,36px);line-height:1.08;font-weight:850;letter-spacing:-1.2px;white-space:nowrap}
+/* 色块：直角长方形，宽度严格等于文字盒子（left/right 均为 0，不倾斜、不外溢） */
+.heroSafetyValue::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:3px;height:11px;background:var(--hero-status-wash);border-radius:0;transform:none;pointer-events:none}
+.heroSafetyValue.is-bull,.heroSafetyValue.is-bull-soft{color:var(--red)}
+.heroSafetyValue.is-warn,.heroSafetyValue.is-bear-soft,.heroSafetyValue.is-bear{color:var(--green)}
+.heroSafetyValue.is-neutral{color:#b8b8bd}
+.heroPriceBlock{min-width:94px;padding-left:12px;border-left:1px solid rgba(255,255,255,.10);text-align:right}
+.heroPriceBlock span{display:block;color:#8e8e93;font-size:10px;letter-spacing:0}
+.heroPriceBlock b{display:block;margin-top:5px;color:#f5f5f7;font-size:32px;line-height:1;font-weight:500;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.heroPriceBlock small{display:none}
+.heroEmpty{display:inline-block;color:#77787e;font-size:10px;font-weight:500;line-height:1;letter-spacing:0;vertical-align:baseline}
+/* 两个分区标题与「更多诊断依据」使用完全相同的字号、字重与中性灰。 */
+.heroSectionHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px}
+.heroSectionHead>b{font-size:11px;font-weight:600;letter-spacing:0;color:#8e8e93}
+.heroSectionHead>span{display:none}
+/* 关键价位底卡左右外凸 10px；卡内首列文字回到标题基准线。 */
+.heroLevels{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:8px;margin:0 -10px;padding:10px;background:#151517;border-radius:14px}
+.heroLevelPrimary{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 10px 4px 0;border-right:1px solid rgba(255,255,255,.09)}
+.heroLevelLabel,.heroLevelMini>span{display:flex;align-items:center;gap:6px;color:#999aa0;font-size:10px;font-weight:600}
+/* 数字用 MiSans Num 的真字重 500：600/700 会触发合成加粗，笔画发糊发胖 */
+.heroLevelPrimary>b{margin-top:7px;color:var(--green);font-size:31px;font-weight:500;line-height:1;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.heroLevelPrimary>small,.heroLevelMini>small{margin-top:5px;color:#77787e;font-size:9px;line-height:1.35}
+.heroLevelSide{display:grid;grid-template-rows:1fr 1fr;min-width:0}
+.heroLevelMini{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 5px 5px 10px}
+.heroLevelMini+.heroLevelMini{border-top:1px solid rgba(255,255,255,.08)}
+.heroLevelMini>b{margin-top:3px;color:var(--red);font-size:17px;line-height:1.05;font-weight:500;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+.heroLevelSupport>b{color:var(--green)}
+.heroLevelMini>small{margin-top:3px}
+.heroActionHead{margin-top:18px}
+.heroTriggers{display:grid;gap:0;border-top:1px solid rgba(255,255,255,.10)}
+.heroTrigger{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.heroTriggerLabel{font-size:11px;line-height:1.5;font-weight:750;white-space:nowrap}
+.heroTriggerProfit .heroTriggerLabel{color:var(--red)}
+.heroTriggerStop .heroTriggerLabel{color:var(--green)}
+.heroTrigger>p{min-width:0;color:#a1a1a8;font-size:10.5px;line-height:1.5}
+.heroMore{margin-top:5px;border:0}
+.heroMore>summary{display:flex;align-items:center;gap:8px;min-height:38px;padding:5px 0 2px;cursor:pointer;list-style:none;color:#8e8e93;outline:none}
+/* 点击不要出现任何底色色块；只有键盘 Tab 进来才给一圈细环 */
+.heroMore>summary:focus-visible{outline:1.5px solid rgba(255,255,255,.32);outline-offset:5px;border-radius:8px}
+.heroMore>summary::-webkit-details-marker{display:none}
+.heroMore>summary>span{font-size:11px;font-weight:600}
+/* 展开图标：整枚「+」绕自身中心旋转 45° 变成「×」，收起时反向转回；
+   横竖两笔等长且始终居中，旋转过程中不会出现长短不一或跳位。 */
+.heroMore>summary>i{position:relative;display:block;flex:none;width:16px;height:16px;margin-left:auto;margin-right:0;border:0;transform:rotate(0deg);transform-origin:50% 50%;transition:transform .32s cubic-bezier(.34,1.32,.64,1)}
+.heroMore>summary>i::before,.heroMore>summary>i::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:1.5px;margin:-.75px 0 0 -5.5px;border-radius:1px;background:#8e8e93;transition:transform .32s cubic-bezier(.34,1.32,.64,1),width .32s cubic-bezier(.34,1.32,.64,1),margin-left .32s cubic-bezier(.34,1.32,.64,1),background .2s ease}
+.heroMore>summary>i::after{transform:rotate(90deg)}
+.heroMore>summary:hover>i::before,.heroMore>summary:hover>i::after,.heroMore>summary:focus-visible>i::before,.heroMore>summary:focus-visible>i::after{background:#c7c7cc}
+.heroMore[open]>summary>i{transform:rotate(45deg)}
+/* 斜置后笔画投影变短，视觉上会「缩水」，展开时把两笔各加长 1.5px 补回来 */
+.heroMore[open]>summary>i::before,.heroMore[open]>summary>i::after{width:12.5px;margin-left:-6.25px;background:#c7c7cc}
+.heroMoreBody{padding:2px 0 12px}
+.heroMoreSection+.heroMoreSection{margin-top:15px}
+.heroMoreSection .heroSectionHead{margin:8px 0 7px}
+.heroEvidence{display:grid;gap:0}
+.heroEvidenceRow{display:grid;grid-template-columns:64px 74px minmax(0,1fr);align-items:start;gap:7px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.heroEvidenceRow:last-child{border-bottom:0}
+.heroEvidenceName{color:#b8b8bd;font-size:10px}
+.heroEvidenceRow>b{font-size:10px;font-weight:700}
+.heroEvidenceNote{color:#77787e;font-size:9px;line-height:1.4}
+.heroScenarios{display:grid;gap:0}
+.heroScenarioRow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.heroScenarioRow:last-child{border-bottom:0}
+.heroScenarioRow>b{color:#b8b8bd;font-size:10px}
+.heroScenarioRow>span{color:#888990;font-size:9.5px;line-height:1.45}
+.heroMoreRisks{display:grid;gap:6px;list-style:none}
+.heroMoreRisks li{position:relative;padding-left:10px;color:#999aa0;font-size:9.5px;line-height:1.5}
+.heroMoreRisks li:before{content:"";position:absolute;left:0;top:.58em;width:4px;height:4px;border-radius:50%;background:var(--green)}
+@media(max-width:600px){
+  #heroCard{padding:14px 18px 12px;border-radius:17px}
+  #heroCard .heroTop{padding-right:38px}
+  #heroCard .heroName{font-size:20px}
+  .heroPriceBlock{min-width:90px;padding-left:8px}
+  .heroPriceBlock b{font-size:30px}
+  .heroEditorial{gap:8px;margin-top:14px;margin-bottom:22px;padding:11px 0 4px}
+  .heroSafetyValue{font-size:clamp(29px,9.1vw,35px)}
+  .heroSafetyValue::after{height:10px;bottom:3px}
+  .heroSectionHead{margin-top:0}
+  .heroActionHead{margin-top:19px}
+  .heroLevels{gap:5px;padding:9px;margin-left:-10px;margin-right:-10px}
+  .heroLevelPrimary{padding-right:6px}
+  .heroLevelPrimary>b{font-size:27px}
+  .heroLevelMini{padding-left:7px}
+  .heroLevelMini>b{font-size:16px}
+  .heroTrigger{grid-template-columns:42px minmax(0,1fr);gap:10px;padding:10px 0}
+  .heroTrigger>p{font-size:10px}
+  .heroEvidenceRow{grid-template-columns:58px 66px minmax(0,1fr);gap:5px}
+}

@@ -244,9 +244,13 @@ cv.addEventListener('pointerleave',e=>{if(e.pointerType==='touch')return;if(!dra
 let panAcc=0;
 cv.addEventListener('wheel',e=>{
   if(!st.v||!st.g)return;
-  e.preventDefault();
   const unit=e.deltaMode===1?16:(e.deltaMode===2?cv.clientWidth:1);   // 行 / 页 统一成像素
   const dx=e.deltaX*unit,dy=e.deltaY*unit;
+  /* 副图聚焦模式（桌面卡内嵌）：纵向滚动必须留给页面，否则 Mac 触控板上下滑
+     全被这里吃掉，看不到下面的副图。横向仍平移 K 线。 */
+  const embedSubs=document.documentElement.classList.contains('focus-subs');
+  if(embedSubs&&Math.abs(dy)>=Math.abs(dx))return;
+  e.preventDefault();
   const delta=Math.abs(dx)>Math.abs(dy)?dx:dy;                        // 横向滑动优先，否则用纵向
   const n=st.k.length,w=st.v[1]-st.v[0],maxStart=Math.max(0,n-1-w);
   if(!maxStart||!delta)return;
@@ -405,8 +409,7 @@ if(searchFab){
 /* 选股后立即收回搜索框（已并入 chooseStock） */
 
 /* ===== 加载态与详细数据的展开 =====
-   选股面板占了首屏之后，#res 被折叠进「详细数据」。两个小工具负责把状态说清楚：
-   setChartLoading  = 主图顶部一条走马灯进度条（唯一的换股反馈）；
+   换股加载动画统一由诊断卡里的马里奥承担；setChartLoading 仅保留兼容状态，不再绘制进度条。
    openDetail       = 行情失败 / 渲染失败时自动展开折叠区，否则错误信息会藏在里面。 */
 function setChartLoading(on){
   const el=document.getElementById('chartPanel');

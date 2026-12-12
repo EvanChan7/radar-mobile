@@ -1,0 +1,39 @@
+/* ============================================================
+ * 04-focus-subs.css · 副图聚焦模式（桌面端「日K副图」iframe 专用）
+ * 2026-12-10：只做容器显隐与高度铺满，副图绘制 / 编辑弹窗 / 排序样式
+ * 全部沿用 02-components.css 的原始定义，这里一个像素都不改。
+ * 触发：<html class="focus-subs">（由 index.html 的 ?focus=subs 参数注入）
+ * ============================================================ */
+/* 背景全部透明：外层桌面卡片已经有 --surface 背景，iframe 再铺一层 #1c1c1e
+   就成了两层灰，视觉上发糊。图表本体（PANE_BG 副图小卡）由 canvas 自己画，不受影响。 */
+html.focus-subs, html.focus-subs body { background: transparent; padding: 0; }
+/* 原生 #chartPanel 高度由 syncChartPanelHeight() 按副图数量算出，专门给主图+副图留纵深。
+   这里不能覆盖成 100%：卡片只有 ~970px，压扁后 draw() 会因 priceBottom-priceTop<56
+   直接 return，整张画布一片空白。让 iframe 内部按原生高度滚动即可。 */
+/* 标准模式下 scrollingElement 是 <html> 不是 <body>，滚动容器和隐藏滚动条必须挂在 html 上；
+   挂在 body 上滚动条照样出现在右边、还挡内容。 */
+html.focus-subs { height: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+html.focus-subs::-webkit-scrollbar { width: 0; height: 0; display: none; }
+html.focus-subs body { height: auto; min-height: 100%; overflow: visible; }
+html.focus-subs #chartPanel { background: transparent; }
+html.focus-subs #app { height: auto; min-height: 100%; padding: 0; gap: 0; }
+
+/* 结论卡 / 右侧结论栏 / 悬浮按钮 / 搜索自选浮层：副图卡里不需要 */
+html.focus-subs #heroCard,
+html.focus-subs #side,
+html.focus-subs #fabStack,
+html.focus-subs #searchDock,
+html.focus-subs #favDock { display: none !important; }
+
+/* 图表工具条整条隐藏：桌面卡头已有独立的「副图」编辑按钮，
+   主图口径 / 周期 / 筹码在副图卡里没有意义（副图固定日K口径）。 */
+html.focus-subs #chartHead { display: none !important; }
+
+/* #workspace / #chartPanel / #cv 的尺寸、圆角、画布高度一律保留 01-base.css 与
+   02-components.css 的原始定义 —— 副图样式一个像素都不动。
+   视野 60 根由 08-loader.js 的 setView(minute?200:60) 原生给出。 */
+html.focus-subs #workspace { display: block; height: auto; }
+
+/* 副图编辑弹窗：保留 02-components.css 的原生 #subEditorMask / #subEditorBox 样式，
+   这里只把遮罩与弹窗的层级抬到 iframe 顶层，避免被画布裁切。 */
+html.focus-subs #subEditorMask { position: fixed; z-index: 2147483000; }

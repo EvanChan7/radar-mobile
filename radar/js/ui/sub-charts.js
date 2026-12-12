@@ -11,11 +11,20 @@
   var CATALOG = [
     { id: 'highlow',   name: '高抛低吸',       el: 'subMin1HighLow', bound: true },
     { id: 'absorb',    name: '分时主力吸筹',   el: 'subAbsorb' },
+    /* 波段信号灯：日线口径的评分曲线 + KDJ 色带 + 事件带，数据 5 分钟一刷（见 charts/wave-chart.js） */
+    { id: 'wave',      name: '波段信号灯',     el: 'subWave' },
+    /* BOLL(20,2)：日线口径三轨 + 细 K 线 + B/S 标记，复用波段图同一份日线缓存 */
+    { id: 'boll',      name: 'BOLL(20,2)',     el: 'subBoll' },
     { id: 'volume',    name: '成交量',         el: 'subVolume' },
     { id: 'diff',      name: '现均差',         el: 'subMin1Diff' },
     { id: 'flow',      name: '实时资金流向图', el: 'subRealtime' }
   ];
-  var DEFAULT = ['highlow', 'absorb', 'volume', 'diff', 'flow'];
+  var DEFAULT = ['highlow', 'absorb', 'wave', 'boll', 'volume', 'diff', 'flow'];
+  /* 波段信号灯是后加的副图，老存档里没有它。判定用「用户是否主动移除」这个反向标记：
+     不能再用「是否已补过一次」——那样只要补完后没落盘，下次启动读到旧列表就永久消失。 */
+  var REMOVED_KEY = 'em_radar_trend_subcharts_wave_removed_v1';
+  var BOLL_REMOVED_KEY = 'em_radar_trend_subcharts_boll_removed_v1';
+  var LEGACY_SEED_KEY = 'em_radar_trend_subcharts_seeded_wave_v1';
   var active = DEFAULT.slice();
   var lastMain = 'highlow';
   var backdrop, sheet, btn, activeEl, allEl, countEl;
@@ -23,24 +32,62 @@
   function boundVisible() { return lastMain !== 'xiaoxiba'; }
 
   function load() {
+    var out = null, dirty = false;
     try {
       var arr = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (!Array.isArray(arr)) return;
-      var seen = {}, out = [];
-      arr.forEach(function (id) {
-        if (seen[id] || out.length >= MAX) return;
-        if (!CATALOG.some(function (x) { return x.id === id; })) return;
-        seen[id] = 1; out.push(id);
-      });
+      if (Array.isArray(arr)) {
+        var seen = {}, list = [];
+        arr.forEach(function (id) {
+          if (seen[id] || list.length >= MAX) return;
+          if (!CATALOG.some(function (x) { return x.id === id; })) return;
+          seen[id] = 1; list.push(id);
+        });
+        out = list;
+      }
+    } catch (e) { out = null; }
+    if (out && out.length) {
       /* 高抛低吸副图随主图强绑定：任何存档都必须保留它，且排在首位 */
-      if (out.indexOf('highlow') < 0) out.unshift('highlow');
-      if (out.length) active = out;
-    } catch (e) {}
+      if (out.indexOf('highlow') < 0) { out.unshift('highlow'); dirty = true; }
+      /* 波段信号灯：老存档里没有就补到吸筹后面；用户自己移除过的（带标记）不再塞回来 */
+      if (out.indexOf('wave') < 0 && !waveRemoved()) {
+        var at = out.indexOf('absorb');
+        out.splice(at < 0 ? out.length : at + 1, 0, 'wave');
+        dirty = true;
+      }
+      /* BOLL：老存档里没有就补到波段信号灯后面；用户主动移除过的不再塞回来 */
+      if (out.indexOf('boll') < 0 && !bollRemoved()) {
+        var bt = out.indexOf('wave');
+        out.splice(bt < 0 ? out.length : bt + 1, 0, 'boll');
+        dirty = true;
+      }
+      active = out;
+    }
     if (active.indexOf('highlow') < 0) active.unshift('highlow');
+    /* 补进来的条目必须立刻落盘：只改内存的话，下一次启动读到旧列表又会丢图 */
+    if (dirty) persist();
+    try { localStorage.removeItem(LEGACY_SEED_KEY); } catch (e) {}
   }
 
   function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(active)); } catch (e) {}
+  }
+  function waveRemoved() {
+    try { return localStorage.getItem(REMOVED_KEY) === '1'; } catch (e) { return false; }
+  }
+  function markWaveRemoved(removed) {
+    try {
+      if (removed) localStorage.setItem(REMOVED_KEY, '1');
+      else localStorage.removeItem(REMOVED_KEY);
+    } catch (e) {}
+  }
+  function bollRemoved() {
+    try { return localStorage.getItem(BOLL_REMOVED_KEY) === '1'; } catch (e) { return false; }
+  }
+  function markBollRemoved(removed) {
+    try {
+      if (removed) localStorage.setItem(BOLL_REMOVED_KEY, '1');
+      else localStorage.removeItem(BOLL_REMOVED_KEY);
+    } catch (e) {}
   }
 
   function esc(s) {
@@ -96,6 +143,20 @@
     requestAnimationFrame(function () {
       if (R.Charts) R.Charts.invalidateData('intraday');
       if (R.RadarPanel) R.RadarPanel.updateHud();
+      /* 波段信号灯刚被显示出来时要立刻补一次数据：隐藏期间 tick 不发请求，
+         否则用户得等 20 秒才看到图（缓存还有效时 sync 内部直接返回，不会多发请求） */
+      var wv = R.$('subWave');
+      if (R.WaveChart && wv && !wv.hidden) {
+        R.WaveChart.sync(R.state.selectedCode);
+        if (R.Charts) R.Charts.invalidateData('wave');
+        R.WaveChart.hud(null);
+      }
+      /* BOLL 与波段图同源：日线数据由 WaveChart 负责拉取，这里只刷新自己的读数与画布 */
+      var bl = R.$('subBoll');
+      if (R.BollChart && bl && !bl.hidden) {
+        R.BollChart.sync();
+        if (R.Charts) R.Charts.invalidateData('wave');
+      }
     });
   }
 
@@ -117,6 +178,9 @@
     if (next.indexOf('highlow') < 0) next.unshift('highlow');
     active = next;
     persist();
+    /* 记下用户对波段信号灯 / BOLL 的真实取舍：移除就永不再自动加回，重新添加就清标记 */
+    markWaveRemoved(active.indexOf('wave') < 0);
+    markBollRemoved(active.indexOf('boll') < 0);
     render();
     sync(lastMain);
   }

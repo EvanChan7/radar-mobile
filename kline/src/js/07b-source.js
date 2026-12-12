@@ -17,15 +17,14 @@
 
 const TENCENT={
   kline:'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get',
-  bars:KLINE_BARS          // 与东财 lmt 一致取 300；腾讯上限是 800，但请求更多既无必要也会拖慢首屏
+  bars:KLINE_BARS          // 与东财 lmt 一致取 120；腾讯上限是 800，但请求更多既无必要也会拖慢首屏
 };
 /* ===== 分钟线走的是另一个域名 =====
    web.ifzq.gtimg.cn 只服务日K；分钟线 /appstock/app/kline/mkline 会 301 到 web3.ifzq.gtimg.cn，
    而本机实测 web3 这个域名解析为空。ifzq.gtimg.cn（主域）可直连，且同样回
    `access-control-allow-origin: *`，所以 file:// 双击模式也能用，不需要代理。
-   实测 2026-11-11：m5/m15/m30/m60 请求 800 根都能拿满，m5 覆盖约 13 个交易日、
-   m15 约 50 个、m60 约 200 个。现统一按 KLINE_BARS（300）请求：m5 覆盖约 5 个交易日、
-   m15 约 19 个、m30 约 38 个、m60 约 75 个，够看图与指标预热。 */
+   实测 2026-11-11：m5/m15/m30/m60 请求 800 根都能拿满。现统一按 KLINE_BARS（120）请求：
+   m5 覆盖约 2 个交易日、m15 约 8 个、m30 约 15 个、m60 约 30 个；副图卡只用日K，够看图即可。 */
 const TENCENT_MIN={base:'https://ifzq.gtimg.cn/appstock/app/kline/mkline',bars:KLINE_BARS};
 const TX_PERIOD={m5:'m5',m15:'m15',m30:'m30',m60:'m60'};
 function txSymbol(code){return (/^(6|5|9)/.test(code)?'sh':'sz')+code;}

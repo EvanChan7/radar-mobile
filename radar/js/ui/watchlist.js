@@ -40,10 +40,8 @@
             '<div class="wl-id"><div class="wl-name-row" role="button" tabindex="0" aria-label="查看K线图"><span class="wl-name"></span>' +
               '<svg class="wl-kline-corner" viewBox="0 0 10 10" aria-hidden="true"><path d="M8.5 1.8v5.9a.8.8 0 0 1-.8.8H1.8a.55.55 0 0 1-.39-.94l6.15-6.15a.55.55 0 0 1 .94.39z" fill="currentColor"/></svg>' +
               '<span class="wl-kind" hidden>ETF</span>' +
-              /* 高抛低吸信号徽标（2026-12-08）：名称旁红 S 高抛 / 绿 B 低吸，
-                 竞价强弱标签跟在它右边 —— 两个信号在名字这一行一次看完 */
-              '<span class="wl-bs" hidden></span>' +
-              '<span class="wl-auc num" hidden></span></div>' +
+              /* 高抛低吸信号徽标（2026-12-08）：名称旁红 S 高抛 / 绿 B 低吸 */
+              '<span class="wl-bs" hidden></span></div>' +
               '<span class="wl-code-line"><span class="wl-code num"></span><span class="wl-ind num" hidden></span></span></div>' +
             '<div class="wl-quote"><span class="wl-price num"></span><span class="wl-pill num"></span></div>' +
           '</div>' +
@@ -66,7 +64,6 @@
       name: el.querySelector('.wl-name'),
       kind: el.querySelector('.wl-kind'),
       bs: el.querySelector('.wl-bs'),
-      auc: el.querySelector('.wl-auc'),
       ind: el.querySelector('.wl-ind'),
       code: el.querySelector('.wl-code'),
       price: el.querySelector('.wl-price'),
@@ -104,19 +101,6 @@
         r.bs.title = bs.kind === 'high' ? '高抛信号' : '低吸信号';
       } else {
         r.bs.title = '';
-      }
-    }
-    if (r.auc) {
-      var auc = (!etf && C.USE_MOCK_DATA && S.auctionMap && S.auctionMap[stk.code])
-        ? S.auctionMap[stk.code]
-        : ((!etf && R.AuctionModel && R.AuctionModel.get) ? R.AuctionModel.get(stk.code) : null);
-      if (r.auc.hidden !== !auc) r.auc.hidden = !auc;
-      if (auc) {
-        R.setText(r.auc, auc.shortTag);
-        R.setClass(r.auc, 'wl-auc num is-' + auc.grade);
-        r.auc.__tip = auc.tip || auc.shortTag;
-      } else {
-        r.auc.__tip = '';
       }
     }
     R.setText(r.price, has ? q.price.toFixed(dp) : '-');
@@ -315,17 +299,6 @@
 
     listEl.addEventListener('click', function (e) {
       if (Date.now() < suppressClickUntil) return;
-      var aucTap = e.target.closest('.wl-auc');
-      if (aucTap && aucTap.__tip) {
-        e.stopPropagation();
-        closeSwiped();
-        var aucRow = aucTap.closest('.wl-row');
-        var aucCode = aucRow && aucRow.getAttribute('data-code');
-        /* 7 段详情用底部弹层展示；弹层模块缺失时退回 toast（会被截断，只当兜底） */
-        if (R.AuctionSheet && R.AuctionSheet.open && aucCode) R.AuctionSheet.open(aucCode);
-        else if (R.Toast && R.Toast.show) R.Toast.show(aucTap.__tip.replace(/\n/g, ' · '), 4200);
-        return;
-      }
       var idTap = e.target.closest('.wl-name-row');
       if (idTap) {
         var idRow = idTap.closest('.wl-row');

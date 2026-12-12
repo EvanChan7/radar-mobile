@@ -205,6 +205,10 @@
       setTier(el.rtSmallAmt, el.rtSmallRatio, q.smallWan, q.smallRatio);
     }
     if (R.App && R.App.fetchKline1m) R.App.fetchKline1m(code);
+    /* 波段信号灯是日线口径，5 分钟一刷；sync 内部按 TTL 节流，不会跟着 6 秒心跳发请求 */
+    if (R.WaveChart) R.WaveChart.sync(code);
+    /* BOLL 与波段图共用日线数据：这里只重置读数与画布，请求仍由 WaveChart 统一节流 */
+    if (R.BollChart) R.BollChart.sync();
     updateHud();
   }
 

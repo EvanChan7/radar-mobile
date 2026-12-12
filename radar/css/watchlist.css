@@ -248,15 +248,6 @@
   color: var(--label-2); background: var(--surface-3);
 }
 .wl-kind[hidden] { display: none; }
-.wl-auc {
-  /* 可收缩 + 省略：信号名再长也只截断胶囊自己，绝不把左边的代码挤到换行 */
-  flex: 0 1 auto; min-width: 0; max-width: 100%;
-  padding: 0 8px; border-radius: var(--r-pill);
-  font-family: "MiSans Num Text", var(--font); font-size: var(--fs-caption); line-height: 18px; font-weight: 400;
-  color: var(--label-2); background: var(--surface-3);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.wl-auc[hidden] { display: none; }
 /* 高抛低吸信号徽标（2026-12-08）：名称旁 17px 实色圆挖空字母，红 S 高抛 / 绿 B 低吸，
    与顶栏监控胶囊、展开面板里的 S / B 是同一套语言。
    字母居中：line-height = 圆高；Canvas TextMetrics 实测（MiSans Num Text 11px/700）
@@ -286,9 +277,6 @@
   align-self: flex-end; margin-bottom: 3px; margin-left: -1px;
   transition: opacity .15s;
 }
-.wl-auc.is-good { background: var(--red-fill); color: var(--up); }
-.wl-auc.is-bad { background: var(--green-fill); color: var(--down); }
-.wl-auc.is-mid { background: var(--gray-fill); color: var(--label-2); }
 
 .wl-row.is-etf .wl-flows { display: none; }
 .wl-quote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; }
@@ -346,13 +334,19 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  border-radius: 20px;
-  background: var(--surface-2);
-  transition: grid-template-rows .28s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+  margin: 0;
+  border-radius: 16px;
+  background: transparent;
+  overflow: hidden;
+  transition: grid-template-rows .28s cubic-bezier(.22, 1, .36, 1), opacity .22s ease, margin .28s ease, background-color .2s ease;
 }
 .wl-expand-clip { overflow: hidden; min-height: 0; }
 .wl-expand-inner { padding: 12px; }
 .wl-row.is-expanded .wl-expand {
+  /* 与外层股票卡之间保留 4px 呼吸边距，内层使用指定深色而非泛灰面板。 */
   grid-template-rows: 1fr;
   opacity: 1;
+  margin: 0 4px 4px;
+  background: #141416;
+  border-radius: 16px;
 }

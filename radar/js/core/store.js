@@ -22,10 +22,10 @@
     rawDayFlowCache: {},  // 盘后日线资金流原始行
     rawDayFlowTs: {},
     priceCache: {},       // 分钟价格原始序列
+    waveCache: {},        // 波段信号灯日线（按 code 缓存，5 分钟 TTL，见 charts/wave-chart.js）
     mktSeries: null,      // 大盘指数分时序列（供 SellModel / BuyModel 推算大盘环境）
     mktVolRatio: null,    // 沪深两市实时量能比（<0.88 缩量, >1.15 放量）
     mktVolInfo: null,     // 两市量能详情（当日累计量/5日均量/进度）
-    auctionMap: {},       // 9:15-9:25 竞价体检结果与轨迹缓存
 
     hoverIndex: null,     // 四个联动图表共用的十字光标位置
     cfgVer: 0,            // 因子配置版本号，变更时驱动图表重绘
@@ -704,6 +704,7 @@
     state.rawDayFlowCache = {};
     state.rawDayFlowTs = {};
     state.priceCache = {};
+    state.waveCache = {};
     state.mktSeries = null;
     state.mktVolRatio = null;
     state.mktVolInfo = null;
@@ -798,7 +799,7 @@
 
   /* —— 整包备份（分组面板底部的「导出 / 导入」）——
      只导观察池不够：用户删主屏图标重装时丢掉的是「所有他自己弄过的东西」，
-     包括列表排序、分时副图选择、以及竞价日志里的历史记录。所以打成一个包。
+     包括列表排序、分时副图选择。所以打成一个包。
 
      包结构（带 app/kind 前缀，是为了导入时能认出来这是备份，而不是一份裸观察池）：
        { app:'radar-mobile', kind:'backup', v:1, build, ts, pool:{...}, prefs:{...} }
@@ -808,7 +809,7 @@
        ③ 更早的纯数组存档。②③ 都直接交给 importJSON（它内部走 adopt 校验）。
 
      为什么要单独列 PREF 键：这些设置各自把 key 硬编码在自己的模块里
-     （sort.js / sub-charts.js / auction-config.js 的 KEYS），store 不认识它们。
+     （sort.js / sub-charts.js），store 不认识它们。
      备份是唯一需要跨模块搬运它们的地方，所以把 key 收在这一处，
      并在导入后由界面整页重载 —— 各模块重新读盘，不做半截状态的热更新。 */
   var BACKUP_APP = 'radar-mobile', BACKUP_VER = 1;
@@ -817,13 +818,7 @@
     { k: 'subCharts', key: 'em_radar_trend_subcharts_v1' }
   ];
   function prefKeys() {
-    var out = PREF_KEYS.slice();
-    var AK = R.AuctionCfg && R.AuctionCfg.KEYS;
-    if (AK) {
-      if (AK.LOG) out.push({ k: 'auctionLog', key: AK.LOG });
-      if (AK.BASE) out.push({ k: 'auctionBase', key: AK.BASE });
-    }
-    return out;
+    return PREF_KEYS.slice();
   }
   function readJson(k) {
     var raw = lsGet(k);

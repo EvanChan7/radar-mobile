@@ -115,7 +115,6 @@
     if (R.HoldPnl) R.HoldPnl.render();
     if (R.HlAlerts) R.HlAlerts.render();
     if (R.Overview) R.Overview.render();
-    if (R.AuctionSheet && R.AuctionSheet.refresh) R.AuctionSheet.refresh();
 
     if (stk) {
       R.RadarPanel.update();
@@ -144,8 +143,7 @@
   /* 行情分级：0 = 选中股（画图用，最短 TTL）；1 = 用户眼前这一屏的股票（当前分组 + 自选）；
      2 = 别的分组（不同步，切过去再拉）。
      这里原来只把「自选」算作 1 级 —— 一旦切到自建分组，整屏卡片的快照就不再请求，
-     竞价模型也因 shouldTrack(code) 为 false 而不采样，于是出现「不点开卡片股价不动、
-     竞价胶囊点开才有」的现象。卡片就在眼前，就必须和选中股一样保持新鲜。 */
+     于是出现「不点开卡片股价不动」的现象。卡片就在眼前，就必须和选中股一样保持新鲜。 */
   var MAX_SNAP_CODES = 60;                 // 单次 ulist 请求最多带多少只（URL 长度与上游解析都有上限）
 
   /* —— 持仓分组（2026-12-07 用户要求：持仓的数据优先级最高）——
@@ -198,8 +196,7 @@
     for (var i = 0; i < S.stocks.length; i++) {
       var s = S.stocks[i];
       if (s.code !== code) continue;
-      /* 持仓股无论当前在看哪个分组，都算「第一屏」：它是用户最关心的名单，
-         竞价/开盘验证也需要它连续采样。 */
+      /* 持仓股无论当前在看哪个分组，都算「第一屏」：它是用户最关心的名单，必须连续采样。 */
       if (gids.length && gids.indexOf(s.group) >= 0) return 1;
       if (s.group === tierGroupId() || s.group === watchId) return 1;
     }
@@ -291,19 +288,7 @@
     var holdOnScreen = holdGids.length && holdGids.indexOf(S.activeGroupId) >= 0;
     var emIds = holdIdList.concat(restIdList);
 
-    var bj = R.Time && R.Time.beijingNow ? R.Time.beijingNow() : new Date();
-    var hms = bj.getHours() * 10000 + bj.getMinutes() * 100 + bj.getSeconds();
-    var inAuctionWindow = hms >= 91500 && hms <= 92700;
-    var inLiveVerify = hms >= 93000 && hms <= 93959;
     if (!emIds.length) return Promise.resolve();
-
-    /* 四个大盘指数与个股同批请求，不另开腾讯 3 秒轮询。指数开盘涨幅用于 E7。 */
-    if (inAuctionWindow || inLiveVerify) {
-      ['1.000001', '0.399001', '0.399006', '1.000688'].forEach(function (id) {
-        pushId(restIdList.length ? restIdList : holdIdList, id);
-        pushId(emIds, id);
-      });
-    }
     if (restIdList.length > MAX_SNAP_CODES) restIdList.length = MAX_SNAP_CODES;
     if (holdIdList.length > MAX_SNAP_CODES) holdIdList.length = MAX_SNAP_CODES;
     /* 兜底只覆盖「这一轮真正发过的那批」，并守 60 只：腾讯一次拼全部代码，太长会直接断。
@@ -321,7 +306,6 @@
         .then(function (json) {
           if (!R.Series.ingestSnapshots(json)) throw new Error('em empty');
           snapFallbackFails = 0; snapFallbackUntil = 0; snapFallbackAt = 0;
-          if (R.AuctionData && R.AuctionData.ingestEmIndices) R.AuctionData.ingestEmIndices(json);
           /* 持仓批不等主屏批：先把盈亏/持仓卡片推到最新 */
           if (hot) App.renderSoon(0);
           return json;
@@ -348,7 +332,6 @@
       return R.Api.snapshotsTx(txCodes).then(function (json) {
         snapFallbackFails = 0; snapFallbackUntil = 0;
         if (R.Series.ingestSnapshots(json)) {
-          if (R.AuctionData && R.AuctionData.ingestEmIndices) R.AuctionData.ingestEmIndices(json);
           App.renderSoon(0);
         }
       }).catch(function () {
@@ -900,7 +883,6 @@
     if (R.HlWatch) R.HlWatch.init();        /* 高抛低吸监控：先于胶囊启动，feed 就绪后胶囊才有数据 */
     if (R.HlAlerts) R.HlAlerts.init();
     if (R.Overview) R.Overview.init();
-    if (R.AuctionSheet) R.AuctionSheet.init();
     if (R.SubEditor) R.SubEditor.init();
     R.RadarPanel.init();
     if (R.PixelArena) R.PixelArena.init();
@@ -912,6 +894,8 @@
     }
     if (R.VolumeChart) R.VolumeChart.init($('chartVolume'));
     if (R.AbsorbChart) R.AbsorbChart.init($('chartAbsorb'));
+    if (R.WaveChart) R.WaveChart.init($('chartWave'));
+    if (R.BollChart) R.BollChart.init($('chartBoll'));
     if (R.EmCharts) R.EmCharts.init({ realtime: $('chartRealtime'), rtTime: $('rtFlowTime') });
 
     App.render(true);
