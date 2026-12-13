@@ -719,40 +719,92 @@ body.sheetOpen #app::after{opacity:1}
    一个状态结论 / 三个关键价位 / 两条离场条件。
    只用 A 股红、绿与中性灰；不为版式增加重复文案或装饰性英文。
    ============================================================ */
-#heroCard{padding:16px 22px 13px;background:#1c1c1e;overflow:hidden}
-/* 顶部情绪光：只用渐变，不画任何线条。
-   回到上一版的处理——一层偏左的大柔光 + 一层右上小柔光 + 一路向下消融的底色，
-   颜色完全跟随结论大字。叠加处自然融合，不会出现硬边。 */
-.heroAura{position:absolute;z-index:0;top:0;left:0;right:0;height:236px;pointer-events:none;--aura-rgb:184,184,189}
-.heroAura[data-tone="is-bull"],.heroAura[data-tone="is-bull-soft"]{--aura-rgb:255,69,58}
-.heroAura[data-tone="is-warn"],.heroAura[data-tone="is-bear-soft"],.heroAura[data-tone="is-bear"]{--aura-rgb:48,209,88}
-.heroAura::before{content:"";position:absolute;inset:0;background:
-  radial-gradient(120% 132% at 16% -14%,rgba(var(--aura-rgb),.22),rgba(var(--aura-rgb),0) 60%),
-  radial-gradient(74% 92% at 98% -14%,rgba(var(--aura-rgb),.10),rgba(var(--aura-rgb),0) 64%),
-  linear-gradient(180deg,rgba(var(--aura-rgb),.07),rgba(var(--aura-rgb),0) 72%)}
+#heroCard{padding:18px 22px 13px;background:#1c1c1e;overflow:hidden;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.07)}
+/* 顶部情绪光：三团大面积、低浓度的光，像隔着磨砂玻璃透出来的色雾。
+   · 每团用一种相邻色相，mix-blend-mode:screen 叠加：交叠处自然提亮并偏向第三种颜色。
+   · 径向渐变用 9 段 stop 逼近高斯曲线（σ≈0.42R），没有可辨认的圆形边界；整体浓度压低，
+     轻盈靠「大 + 淡 + 慢」，而不是靠颜色亮。
+   · 不用 filter:blur（每帧重算，且与 overflow 组合会在卡片顶沿产生暗边）。
+   · 位移只用 transform，周期 31s / 47s / 67s 互质，幅度小、速度慢，交叠区域缓慢流动。 */
+.heroAura{position:absolute;z-index:0;top:0;left:0;right:0;height:340px;pointer-events:none;isolation:isolate;overflow:hidden;
+  --ca:184,184,189;--cb:120,130,200;--cc:210,210,220;--ia:.22;--ib:.20;--ic:.10;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,.86) 30%,rgba(0,0,0,.46) 62%,rgba(0,0,0,0) 100%);
+          mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,.86) 30%,rgba(0,0,0,.46) 62%,rgba(0,0,0,0) 100%)}
+.heroAura[data-tone="is-bull"],.heroAura[data-tone="is-bull-soft"]{--ca:255,84,72;--cb:255,92,150;--cc:255,170,50;--ia:.34;--ib:.30;--ic:.14}
+.heroAura[data-tone="is-warn"],.heroAura[data-tone="is-bear-soft"],.heroAura[data-tone="is-bear"]{--ca:52,208,96;--cb:44,200,208;--cc:196,236,84;--ia:.34;--ib:.30;--ic:.13}
+.heroBlob{position:absolute;display:block;mix-blend-mode:screen;will-change:transform;
+  background:radial-gradient(closest-side,
+    rgba(var(--c),1) 0%,
+    rgba(var(--c),.95) 12.5%,
+    rgba(var(--c),.84) 25%,
+    rgba(var(--c),.67) 37.5%,
+    rgba(var(--c),.49) 50%,
+    rgba(var(--c),.31) 62.5%,
+    rgba(var(--c),.17) 75%,
+    rgba(var(--c),.06) 87.5%,
+    rgba(var(--c),0) 100%)}
+.heroBlobA{--c:var(--ca);width:150%;height:460px;left:-54%;top:-270px;opacity:var(--ia);animation:heroBlobA 31s ease-in-out infinite}
+.heroBlobB{--c:var(--cb);width:144%;height:440px;right:-52%;top:-240px;opacity:var(--ib);animation:heroBlobB 47s ease-in-out infinite}
+.heroBlobC{--c:var(--cc);width:110%;height:360px;left:12%;top:-80px;opacity:var(--ic);animation:heroBlobC 67s ease-in-out infinite}
+@keyframes heroBlobA{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  24%{transform:translate3d(38px,20px,0) scale(1.04)}
+  51%{transform:translate3d(64px,38px,0) scale(1.01)}
+  73%{transform:translate3d(24px,50px,0) scale(1.05)}
+  100%{transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes heroBlobB{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  22%{transform:translate3d(-34px,26px,0) scale(1.04)}
+  47%{transform:translate3d(-62px,12px,0) scale(.98)}
+  71%{transform:translate3d(-26px,-6px,0) scale(1.04)}
+  100%{transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes heroBlobC{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  30%{transform:translate3d(-44px,18px,0) scale(1.07)}
+  58%{transform:translate3d(8px,32px,0) scale(.95)}
+  82%{transform:translate3d(42px,8px,0) scale(1.05)}
+  100%{transform:translate3d(0,0,0) scale(1)}
+}
 #heroBody{position:relative;z-index:1}
-#heroCard .heroTop{padding-right:42px;align-items:flex-start}
-#heroCard .heroName{font-size:21px;letter-spacing:-.45px;line-height:1.2}
+#heroCard .heroTop{padding-right:0;align-items:flex-start}
+/* 版面：代码日期是题头小字 → 名称是标题 → 一条细线 → 三栏行情表 → 一条细线 → 结论 + 收藏。
+   所有层级只靠字号、字重和细线区分，不加底色块、不加胶囊。 */
+.heroStock{display:flex;flex-direction:column;min-width:0}
+#heroCard .heroName{order:1;font-size:clamp(28px,8.4vw,32px);font-weight:700;letter-spacing:-.9px;line-height:1.16;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 代码行用「白 + 透明度」，不用固定灰度：#77787e 在带色背景上会发死、发脏 */
-#heroCard .heroCode{margin-top:5px;letter-spacing:.15px;color:rgba(255,255,255,.42)}
+#heroCard .heroCode{order:0;margin:0 0 5px;font-size:12px;line-height:16px;letter-spacing:.5px;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
 #heroCard .heroCode i{font-style:normal;color:rgba(255,255,255,.18);margin:0 3px}
 #heroCard .heroStance,#heroCard .heroKicker,#heroCard .heroSafetyNote,#heroCard .heroAct,#heroCard .heroHeadline{display:none}
 /* 核心判断：恢复顶部编辑线与现价侧分割线；用压在字身下沿的半透明色块形成视觉锤，不使用低级竖向色条。 */
-.heroEditorial{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;margin:15px 0 22px;padding:12px 0 4px;border-top:1px solid rgba(255,255,255,.10)}
+/* 行情表：三栏等宽字号的数字（现价 / 涨跌幅 / 涨跌额），栏间一道竖细线，数字下方各有一行小注。
+   三个数字同字号，所以基线天然对齐、竖线天然等高；强弱只靠颜色表达——现价是白，涨跌用 A 股红绿，
+   涨跌额再淡一档。平盘、没有昨收数据时整行退成中性灰。 */
+.heroQuote{--dir:#98989f;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1.12fr) minmax(0,1fr);margin-top:16px;padding:14px 0 13px;border-top:1px solid rgba(255,255,255,.09)}
+.heroQuote[data-dir="up"]{--dir:#ff5f55}
+.heroQuote[data-dir="down"]{--dir:#34d65e}
+.heroStat{min-width:0}
+.heroStat+.heroStat{padding-left:14px;border-left:1px solid rgba(255,255,255,.09)}
+.heroStatV{display:block;font-size:clamp(20px,6.1vw,24px);line-height:30px;font-weight:500;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.heroStatPx{color:#f5f5f7}
+.heroStatChg{color:var(--dir)}
+.heroStatAmt{opacity:.72}
+.heroStatK{display:block;margin-top:3px;font-size:11px;line-height:14px;letter-spacing:.2px;color:rgba(255,255,255,.4)}
+/* 核心判断：结论大字 + 压在字身下沿的半透明色块；现价已上移，这一行只留结论。 */
+.heroEditorial{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 22px;padding:14px 0 0;border-top:1px solid rgba(255,255,255,.09)}
+.heroFavSlot{flex:none;display:flex}
+.heroFavSlot #favBtn{position:static;width:36px;height:36px;border-radius:18px}
 .heroStatusBlock{min-width:0;padding:0;border:0}
 .heroStatusBlock.is-bull,.heroStatusBlock.is-bull-soft{--hero-status-wash:rgba(255,69,58,.24)}
 .heroStatusBlock.is-warn,.heroStatusBlock.is-bear-soft,.heroStatusBlock.is-bear{--hero-status-wash:rgba(48,209,88,.24)}
 .heroStatusBlock.is-neutral{--hero-status-wash:rgba(184,184,189,.17)}
-.heroSafetyValue{position:relative;display:inline-block;isolation:isolate;width:max-content;max-width:100%;margin:0;padding:0;font-size:clamp(30px,9.1vw,36px);line-height:1.08;font-weight:850;letter-spacing:-1.2px;white-space:nowrap}
+.heroSafetyValue{position:relative;display:inline-block;isolation:isolate;width:max-content;max-width:100%;margin:0;padding:0;font-size:clamp(25px,7.4vw,28px);line-height:1.12;font-weight:850;letter-spacing:-.8px;white-space:nowrap}
 /* 色块：直角长方形，宽度严格等于文字盒子（left/right 均为 0，不倾斜、不外溢） */
-.heroSafetyValue::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:3px;height:11px;background:var(--hero-status-wash);border-radius:0;transform:none;pointer-events:none}
+.heroSafetyValue::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:2px;height:9px;background:var(--hero-status-wash);border-radius:0;transform:none;pointer-events:none}
 .heroSafetyValue.is-bull,.heroSafetyValue.is-bull-soft{color:var(--red)}
 .heroSafetyValue.is-warn,.heroSafetyValue.is-bear-soft,.heroSafetyValue.is-bear{color:var(--green)}
 .heroSafetyValue.is-neutral{color:#b8b8bd}
-.heroPriceBlock{min-width:94px;padding-left:12px;border-left:1px solid rgba(255,255,255,.10);text-align:right}
-.heroPriceBlock span{display:block;color:#8e8e93;font-size:10px;letter-spacing:0}
-.heroPriceBlock b{display:block;margin-top:5px;color:#f5f5f7;font-size:32px;line-height:1;font-weight:500;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
-.heroPriceBlock small{display:none}
 .heroEmpty{display:inline-block;color:#77787e;font-size:10px;font-weight:500;line-height:1;letter-spacing:0;vertical-align:baseline}
 /* 两个分区标题与「更多诊断依据」使用完全相同的字号、字重与中性灰。 */
 .heroSectionHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px}
@@ -773,11 +825,12 @@ body.sheetOpen #app::after{opacity:1}
 .heroLevelMini>small{margin-top:3px}
 .heroActionHead{margin-top:18px}
 .heroTriggers{display:grid;gap:0;border-top:1px solid rgba(255,255,255,.10)}
-.heroTrigger{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)}
-.heroTriggerLabel{font-size:11px;line-height:1.5;font-weight:750;white-space:nowrap}
+.heroTrigger{display:grid;grid-template-columns:50px minmax(0,1fr);align-items:start;gap:10px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.heroTriggerLabel{font-size:12.5px;line-height:1.5;font-weight:750;white-space:nowrap}
 .heroTriggerProfit .heroTriggerLabel{color:var(--red)}
 .heroTriggerStop .heroTriggerLabel{color:var(--green)}
-.heroTrigger>p{min-width:0;color:#a1a1a8;font-size:10.5px;line-height:1.5}
+/* 正文 13px / 1.55：手机端 10px 太小，读起来费劲 */
+.heroTrigger>p{min-width:0;color:#a8a9b0;font-size:13px;line-height:1.55}
 .heroMore{margin-top:5px;border:0}
 .heroMore>summary{display:flex;align-items:center;gap:8px;min-height:38px;padding:5px 0 2px;cursor:pointer;list-style:none;color:#8e8e93;outline:none}
 /* 点击不要出现任何底色色块；只有键盘 Tab 进来才给一圈细环 */
@@ -797,28 +850,26 @@ body.sheetOpen #app::after{opacity:1}
 .heroMoreSection+.heroMoreSection{margin-top:15px}
 .heroMoreSection .heroSectionHead{margin:8px 0 7px}
 .heroEvidence{display:grid;gap:0}
-.heroEvidenceRow{display:grid;grid-template-columns:64px 74px minmax(0,1fr);align-items:start;gap:7px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.heroEvidenceRow{display:grid;grid-template-columns:66px 80px minmax(0,1fr);align-items:start;gap:8px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .heroEvidenceRow:last-child{border-bottom:0}
-.heroEvidenceName{color:#b8b8bd;font-size:10px}
-.heroEvidenceRow>b{font-size:10px;font-weight:700}
-.heroEvidenceNote{color:#77787e;font-size:9px;line-height:1.4}
+.heroEvidenceName{color:#b8b8bd;font-size:12px;line-height:1.5}
+.heroEvidenceRow>b{font-size:12px;font-weight:700;line-height:1.5}
+.heroEvidenceNote{color:#8f9098;font-size:12px;line-height:1.5}
 .heroScenarios{display:grid;gap:0}
-.heroScenarioRow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.heroScenarioRow{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .heroScenarioRow:last-child{border-bottom:0}
-.heroScenarioRow>b{color:#b8b8bd;font-size:10px}
-.heroScenarioRow>span{color:#888990;font-size:9.5px;line-height:1.45}
-.heroMoreRisks{display:grid;gap:6px;list-style:none}
-.heroMoreRisks li{position:relative;padding-left:10px;color:#999aa0;font-size:9.5px;line-height:1.5}
-.heroMoreRisks li:before{content:"";position:absolute;left:0;top:.58em;width:4px;height:4px;border-radius:50%;background:var(--green)}
+.heroScenarioRow>b{color:#b8b8bd;font-size:12px;line-height:1.55}
+.heroScenarioRow>span{color:#95969e;font-size:12px;line-height:1.55}
+.heroMoreRisks{display:grid;gap:9px;list-style:none}
+.heroMoreRisks li{position:relative;padding-left:12px;color:#9c9da4;font-size:12px;line-height:1.6}
+.heroMoreRisks li:before{content:"";position:absolute;left:0;top:.62em;width:4px;height:4px;border-radius:50%;background:var(--green)}
 @media(max-width:600px){
   #heroCard{padding:14px 18px 12px;border-radius:17px}
-  #heroCard .heroTop{padding-right:38px}
-  #heroCard .heroName{font-size:20px}
-  .heroPriceBlock{min-width:90px;padding-left:8px}
-  .heroPriceBlock b{font-size:30px}
-  .heroEditorial{gap:8px;margin-top:14px;margin-bottom:22px;padding:11px 0 4px}
-  .heroSafetyValue{font-size:clamp(29px,9.1vw,35px)}
-  .heroSafetyValue::after{height:10px;bottom:3px}
+  .heroQuote{margin-top:14px}
+  .heroStat+.heroStat{padding-left:12px}
+  .heroEditorial{margin-bottom:22px;padding-top:13px}
+  .heroSafetyValue{font-size:clamp(25px,7.4vw,28px)}
+  .heroSafetyValue::after{height:9px;bottom:2px}
   .heroSectionHead{margin-top:0}
   .heroActionHead{margin-top:19px}
   .heroLevels{gap:5px;padding:9px;margin-left:-10px;margin-right:-10px}
@@ -826,7 +877,7 @@ body.sheetOpen #app::after{opacity:1}
   .heroLevelPrimary>b{font-size:27px}
   .heroLevelMini{padding-left:7px}
   .heroLevelMini>b{font-size:16px}
-  .heroTrigger{grid-template-columns:42px minmax(0,1fr);gap:10px;padding:10px 0}
-  .heroTrigger>p{font-size:10px}
-  .heroEvidenceRow{grid-template-columns:58px 66px minmax(0,1fr);gap:5px}
+  .heroTrigger{grid-template-columns:47px minmax(0,1fr);gap:9px;padding:12px 0}
+  .heroTrigger>p{font-size:13px}
+  .heroEvidenceRow{grid-template-columns:62px 78px minmax(0,1fr);gap:10px}
 }

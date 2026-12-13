@@ -33,10 +33,10 @@
 })();
 </script>
 <!-- 样式：01 基础 → 02 组件，顺序不可颠倒（后者含 @media 覆盖）；03 是老 WebKit 兜底，必须最后 -->
-<link rel="stylesheet" href="src/css/01-base.css?v=20261252">
-<link rel="stylesheet" href="src/css/02-components.css?v=20261252">
-<link rel="stylesheet" href="src/css/03-compat.css?v=20261252">
-<link rel="stylesheet" href="src/css/04-focus-subs.css?v=20261252">
+<link rel="stylesheet" href="src/css/01-base.css?v=20261256">
+<link rel="stylesheet" href="src/css/02-components.css?v=20261256">
+<link rel="stylesheet" href="src/css/03-compat.css?v=20261256">
+<link rel="stylesheet" href="src/css/04-focus-subs.css?v=20261256">
 <script>
 if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
   document.documentElement.classList.add('is-embed');
@@ -57,11 +57,14 @@ if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
     <!-- 手机版首屏第一张卡：股票名 + 综合判断结论 + 评分 + 自选按钮。
          顶栏已移除（与结论卡重复），收藏按钮移进本卡右上角。 -->
     <section class="panel card" id="heroCard">
-      <!-- 顶部情绪光：若干不同位置、不同大小的椭圆光斑叠成「雾化」渐层——
-           横向每个位置浓淡不同、纵向各光斑衰减高度不同，形成声浪般的起伏，
-           但整层不出现任何线条，也不是一条水平渐隐。纯装饰，不参与布局与交互。
-           颜色由 05-render.js 按结论大字写入 data-tone（绿 / 红 / 灰）。 -->
-      <div class="heroAura" id="heroAura" data-tone="is-neutral" aria-hidden="true"></div>
+      <!-- 顶部情绪光：三团大面积的光（两大一小，各占一种相邻色相），用 screen 叠加，
+           交叠处会自然生成第三种颜色；三者以互质周期缓慢漂移，所以交叠区域永远在变。
+           整层只在竖向渐隐，铺满卡片顶部。色系由 05-render.js 按结论写入 data-tone。纯装饰。 -->
+      <div class="heroAura" id="heroAura" data-tone="is-neutral" aria-hidden="true">
+        <span class="heroBlob heroBlobA"></span>
+        <span class="heroBlob heroBlobB"></span>
+        <span class="heroBlob heroBlobC"></span>
+      </div>
       <div id="heroBody"></div>
       <button id="favBtn" type="button" aria-pressed="false" aria-label="加入自选" title="加入自选">☆</button>
     </section>
@@ -281,22 +284,22 @@ if(window.self!==window.top||location.search.indexOf('embed=1')>=0){
 
 <!-- 脚本：classic script 共享全局作用域，编号即依赖顺序，不可随意调整。
      模块职责与导出清单见各文件头部注释；新增模块时在此追加一行即可。 -->
-<script src="src/js/01-core.js?v=20261252"></script>
-<script src="src/js/02-cache.js?v=20261252"></script>
-<script src="src/js/02b-glyph.js?v=20261252"></script>
-<script src="src/js/03-indicators.js?v=20261252"></script>
-<script src="src/js/03e-momentum2.js?v=20261252"></script>
-<script src="src/js/03b-huiyan.js?v=20261252"></script>
-<script src="src/js/03c-jcdy.js?v=20261252"></script>
-<script src="src/js/03d-yueniu.js?v=20261252"></script>
-<script src="src/js/04-metrics.js?v=20261252"></script>
-<script src="src/js/04b-signal.js?v=20261252"></script>
-<script src="src/js/05-render.js?v=20261252"></script>
-<script src="src/js/06-chart.js?v=20261252"></script>
-<script src="src/js/07-api.js?v=20261252"></script>
-<script src="src/js/07b-source.js?v=20261252"></script>
-<script src="src/js/08-loader.js?v=20261252"></script>
-<script src="src/js/09-ui.js?v=20261252"></script>
-<script src="src/js/10-boot.js?v=20261252"></script>
+<script src="src/js/01-core.js?v=20261256"></script>
+<script src="src/js/02-cache.js?v=20261256"></script>
+<script src="src/js/02b-glyph.js?v=20261256"></script>
+<script src="src/js/03-indicators.js?v=20261256"></script>
+<script src="src/js/03e-momentum2.js?v=20261256"></script>
+<script src="src/js/03b-huiyan.js?v=20261256"></script>
+<script src="src/js/03c-jcdy.js?v=20261256"></script>
+<script src="src/js/03d-yueniu.js?v=20261256"></script>
+<script src="src/js/04-metrics.js?v=20261256"></script>
+<script src="src/js/04b-signal.js?v=20261256"></script>
+<script src="src/js/05-render.js?v=20261256"></script>
+<script src="src/js/06-chart.js?v=20261256"></script>
+<script src="src/js/07-api.js?v=20261256"></script>
+<script src="src/js/07b-source.js?v=20261256"></script>
+<script src="src/js/08-loader.js?v=20261256"></script>
+<script src="src/js/09-ui.js?v=20261256"></script>
+<script src="src/js/10-boot.js?v=20261256"></script>
 </body>
 </html>

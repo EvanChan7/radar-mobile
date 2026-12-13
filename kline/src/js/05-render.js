@@ -208,6 +208,47 @@ function planCell(v,color){
   const empty=!v||v==='—'||v==='-';
   return empty?'<b class="heroEmpty">-</b>':`<b style="color:${color}">${escapeHTML(v)}</b>`;
 }
+/* 顶部报价：涨跌幅一律相对「前一个交易日收盘」。
+   日线就是前一根；分钟线要往前找到上一个自然日的最后一根，否则 5 分钟线显示的会是 0.0x% 的噪音。 */
+function heroPrevClose(b){
+  const cur=st.k[b];if(!cur)return NaN;
+  const day=String(cur.d||'').slice(0,10);
+  for(let i=b-1;i>=0;i--){
+    const p=st.k[i];
+    if(p&&Number.isFinite(p.c)&&p.c>0&&String(p.d||'').slice(0,10)!==day)return p.c;
+  }
+  return NaN;
+}
+function heroQuoteHTML(px,prev){
+  const stat=(v,k,cls)=>`<div class="heroStat"><b class="heroStatV ${cls}">${v}</b><span class="heroStatK">${k}</span></div>`;
+  const nil='—';
+  const delta=Number.isFinite(px)&&Number.isFinite(prev)&&prev>0?px-prev:NaN;
+  const pct=Number.isFinite(delta)?delta/prev*100:NaN;
+  const dir=!Number.isFinite(pct)||Math.abs(pct)<0.005?'flat':pct>0?'up':'down';
+  const sg=dir==='up'?'+':'';
+  return `<div class="heroQuote" data-dir="${dir}">`
+    +stat(Number.isFinite(px)?px.toFixed(2):nil,'现价','heroStatPx')
+    +stat(Number.isFinite(pct)?`${sg}${pct.toFixed(2)}%`:nil,'涨跌幅','heroStatChg')
+    +stat(Number.isFinite(delta)?`${sg}${delta.toFixed(2)}`:nil,'涨跌额','heroStatChg heroStatAmt')
+    +'</div>';
+}
+/* 收藏按钮要和结论大字同一行，但按钮本身只有一个（点击事件绑在它身上），不能随卡片内容一起被重写掉。
+   做法：拦截 #heroBody 的 innerHTML 赋值——重写前先把按钮请回卡片根节点，重写后若新内容里有
+   .heroFavSlot 就把按钮放进去；没有（加载中 / 数据不足等简化版）就留在卡片右上角。 */
+(function mountFavBtnIntoHero(){
+  const hb=$('heroBody');if(!hb)return;
+  const desc=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+  if(!desc||!desc.set||!desc.get)return;
+  Object.defineProperty(hb,'innerHTML',{configurable:true,
+    get(){return desc.get.call(hb);},
+    set(v){
+      const f=$('favBtn');
+      if(f&&hb.contains(f))hb.parentNode.appendChild(f);
+      desc.set.call(hb,v);
+      const slot=hb.querySelector('.heroFavSlot'),f2=$('favBtn');
+      if(slot&&f2)slot.appendChild(f2);
+    }});
+})();
 function renderSignalCard(){
   const el=$('res'),b=st.sel?.[1]??st.k.length-1,d=decide(b),label=periodLabel();
   if(!d){
@@ -278,7 +319,9 @@ function renderSignalCard(){
     /* 顶部情绪光带跟随结论大字的色系：绿=防守、红=进攻、灰=中性 */
     const aura=$('heroAura');
     if(aura)aura.dataset.tone=safety.cls;
-    const latestPrice=Number.isFinite(K[b]?.c)?K[b].c.toFixed(2):emptyValue;
+    /* K 是当前这根 K 线对象（st.k[b]），不是数组：写成 K[b].c 会永远取到 undefined，
+       最新价就一直显示成「-」。 */
+    const quoteHtml=heroQuoteHTML(K?.c,heroPrevClose(b));
     const defendGap=Number.isFinite(lv.distDefend)
       ? (lv.distDefend>=0?'距现价 '+lv.distDefend.toFixed(1)+'%':'已低于 '+Math.abs(lv.distDefend).toFixed(1)+'%')
       : emptyValue;
@@ -302,19 +345,18 @@ function renderSignalCard(){
     hero.innerHTML=`
       <div class="heroTop">
         <div class="heroStock">
-          <div class="heroName">${escapeHTML(st.name||st.code||'—')}</div>
           <div class="heroCode">${escapeHTML(st.code||'')} <i>·</i> ${escapeHTML(dateTag)}${prov?' <i>·</i> 盘中':''}</div>
+          <div class="heroName">${escapeHTML(st.name||st.code||'—')}</div>
         </div>
       </div>
+
+      ${quoteHtml}
 
       <div class="heroEditorial">
         <div class="heroStatusBlock ${safety.cls}">
           <div class="heroSafetyValue ${safety.cls}">${safety.label}</div>
         </div>
-        <div class="heroPriceBlock">
-          <span>最新价</span>
-          <b>${latestPrice}</b>
-        </div>
+        <div class="heroFavSlot"></div>
       </div>
 
       <div class="heroSectionHead"><b>关键价位</b></div>
