@@ -1,6 +1,20 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-15T12:52:27.517Z",
-  "deviceCount": 0,
-  "devices": []
+  "updatedAt": "2026-12-15T13:26:11.071Z",
+  "deviceCount": 1,
+  "devices": [
+    {
+      "id": "d-f395088597bca2b762525bbe",
+      "firstSeen": "2026-12-15T13:08:58.421Z",
+      "lastSeen": "2026-12-15T13:09:00.922Z",
+      "pings": 1,
+      "platform": "iOS · Safari",
+      "lang": "zh-CN",
+      "tz": "Asia/Shanghai",
+      "screen": "402x874",
+      "dpr": 3,
+      "pwa": true,
+      "build": "20261258"
+    }
+  ]
 }
