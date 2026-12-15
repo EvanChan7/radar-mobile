@@ -27,3 +27,11 @@ node tests/wave-parity.js /tmp/sh600519.rows.json      # 真实日 K（腾讯 qf
 curl -s "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh600519,day,,,260,qfq" \
   | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);const n=j.data.sh600519;require('fs').writeFileSync('/tmp/sh600519.rows.json',JSON.stringify(n.qfqday||n.day))})"
 ```
+
+## 设备使用统计（stats/）
+
+`radar/js/core/usage.js` 匿名上报设备 ID → ntfy.sh 公共 topic → `.github/workflows/device-usage.yml` 每 15 分钟调用 `scripts/sync-devices.mjs`，合并进 `stats/devices.json`（机器读）与 `stats/README.md`（设备清单报表）。
+
+```sh
+node tests/device-usage.js    # 脏消息过滤 / 合并幂等 / 注入净化 / CLI 端到端（本地模拟 ntfy，不联网）
+```
