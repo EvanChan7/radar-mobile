@@ -242,11 +242,11 @@
         for (i = 0; i < pts.length; i++) {
           idxK = off + i;
           if (res.highTrigger[idxK]) {
-            px = pts[i].high > 0 ? pts[i].high : pts[i].price;
+            px = pts[i].hlHighPx > 0 ? pts[i].hlHighPx : (pts[i].high > 0 ? pts[i].high : pts[i].price);
             if (px > maxHigh) maxHigh = px;
           }
           if (res.lowTrigger[idxK]) {
-            px = pts[i].low > 0 ? pts[i].low : pts[i].price;
+            px = pts[i].hlLowPx > 0 ? pts[i].hlLowPx : (pts[i].low > 0 ? pts[i].low : pts[i].price);
             if (px > 0 && px < minLow) minLow = px;
           }
         }

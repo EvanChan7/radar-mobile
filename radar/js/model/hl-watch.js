@@ -11,6 +11,12 @@
 
    节奏：每 4 秒挑一只票扫（轮转），同一只票最快 60 秒扫一次。
 
+   2026-12-15 P0：信号以 model/hl-latch.js 的锁存为准。
+     高抛公式吃当前价，冲高瞬间成立、回落就变 false；只看扫描那一刻必丢信号。
+     所以：① 指标走 hlOfPrices（内部已过锁存，算到过就留得住）；
+     ② 每次开页面 / 切组，先把锁存里今天已有的记录补进清单；
+     ③ 池内哪只票刚创日内新高，立刻插队扫一次，不等 60 秒轮转。
+
    报过的信号不再报：按「股票 + 交易日 + 分钟槽位」记账（seen）。
    第一次扫到一只票时，把它当天已经成立的信号一次性补进列表（标 hist），
    不发红点、不弹动画 —— 它们不是「刚刚发生」。
@@ -26,6 +32,8 @@
 
   var CFG = {
     SCAN_GAP_MS: 60000,     /* 同一只票最快扫一次：服务端分时缓存 TTL 就是 45s 量级 */
+    URGENT_GAP_MS: 20000,   /* 插队扫描的最小间隔（刚创新高的票） */
+    URGENT_WINDOW_MS: 90000,/* 「刚创新高」的判定窗口 */
     TICK_MS: 4000,          /* 每 4 秒挑一只 */
     MAX_FEED: 240,
     KEY: 'em_radar_hl_watch_v1',
@@ -123,13 +131,49 @@
   }
 
   function makeItem(code, kind, pt, slot) {
-    var px = kind === 'high' ? (pt.high || pt.price) : (pt.low || pt.price);
+    var px = kind === 'high'
+      ? (pt.hlHighPx > 0 ? pt.hlHighPx : (pt.high || pt.price))
+      : (pt.hlLowPx > 0 ? pt.hlLowPx : (pt.low || pt.price));
     return {
       id: sessionDay() + '_' + code + '_' + kind + '_' + slot,
       ts: Date.now(), t: pt.time, slot: slot,
       code: code, name: nameOf(code), kind: kind,
       price: px, tag: pool()[code] || ''
     };
+  }
+
+  /* —— 锁存回填 ——
+     锁存是「触发事实」的权威记录（含影子捕获到的那一瞬间）。清单只依赖
+     「扫描当时算出来的 true」的话，刷新一次、或那一分钟刚好落在两次扫描之间，
+     就再也补不回来了。 */
+  function recItem(code, kind, rec) {
+    return {
+      id: sessionDay() + '_' + code + '_' + kind + '_' + rec.slot,
+      ts: rec.ts || Date.now(), t: rec.t || '', slot: rec.slot,
+      code: code, name: nameOf(code), kind: kind,
+      price: rec.px, tag: pool()[code] || '', locked: true, src: rec.src || ''
+    };
+  }
+  function replay(code) {
+    if (!R.HlLatch || !R.HlLatch.all) return false;
+    var e = R.HlLatch.all(code);
+    if (!e) return false;
+    var ent = entry(code), list = [];
+    [['high', 'h'], ['low', 'l']].forEach(function (pair) {
+      var kind = pair[0], bag = e[pair[1]] || {};
+      for (var slot in bag) {
+        var rec = bag[slot];
+        if (!rec || !(rec.px > 0)) continue;
+        if (ent[pair[1]][slot]) continue;                 /* 已经报过 */
+        var it = recItem(code, kind, { slot: +slot, t: rec.t, px: rec.px, ts: rec.ts, src: rec.src });
+        if (feed.some(function (f) { return f.id === it.id; })) { ent[pair[1]][slot] = 1; continue; }
+        ent[pair[1]][slot] = 1;
+        list.push(it);
+      }
+    });
+    if (!list.length) { persist(); return false; }
+    push(list, true);                                     /* bulk：不弹红点，它们不是「刚刚」 */
+    return true;
   }
 
   /* —— 扫一只票：算信号 → 和已报过的槽位比对 —— */
@@ -139,7 +183,7 @@
     if (!hs || !hs.hl) return;
     /* 序列必须是「今天这一场」的：盘前 / 休市日拿到的是上一交易日的分时，
        拿它算出来的信号如果被记成今天的，清单里会出现一批根本没发生过的条目。 */
-    if (hs.date && R.Session && R.Session.sessionNow && hs.date !== R.Session.sessionNow()) return;
+    if (hs.date && hs.date !== sessionDay()) return;
     var hl = hs.hl, pts = hs.pts, e = entry(code), fresh = [], i, slot;
 
     for (i = 0; i < pts.length; i++) {
@@ -169,6 +213,14 @@
       var c = codes[(cursor + k) % codes.length];
       if (now - (lastScan[c] || 0) >= CFG.SCAN_GAP_MS) { code = c; break; }
     }
+    /* 插队：刚创日内新高的票优先 —— 冲高只有几秒到几十秒，等轮转回来早就回落了。
+       仍然保留 20 秒的最小间隔，避免一只票反复冲高时被连续猛扫。 */
+    if (!code && R.HlLatch && R.HlLatch.isNewHigh) {
+      for (var u = 0; u < codes.length; u++) {
+        var cu = codes[(cursor + u) % codes.length];
+        if (R.HlLatch.isNewHigh(cu, CFG.URGENT_WINDOW_MS) && now - (lastScan[cu] || 0) >= CFG.URGENT_GAP_MS) { code = cu; break; }
+      }
+    }
     if (!code) return;
     cursor = (cursor + 1) % codes.length;
     lastScan[code] = now;
@@ -176,6 +228,7 @@
     R.App.scanPrice(code).then(function (ok) {
       busy = false;
       if (ok) check(code);
+      replay(code);
     })['catch'](function () { busy = false; });
   }
 
@@ -191,7 +244,10 @@
     backfilled = true;
     codes.forEach(function (c, i) {
       setTimeout(function () {
-        R.App.scanPrice(c).then(function (ok) { if (ok) check(c); })['catch'](function () {});
+        R.App.scanPrice(c).then(function (ok) {
+          if (ok) check(c);
+          replay(c);                 /* 拉不到分时也要把锁存补进清单 */
+        })['catch'](function () { replay(c); });
       }, 600 + i * 1200);
     });
   }
@@ -281,6 +337,9 @@
       setTimeout(function () { demoStart(); }, 900);
       return;
     }
+    /* 先把锁存里今天已有的记录补进清单：刷新页面、换分组、甚至那一瞬间没扫到，
+       只要锁存里有，清单里就该有。 */
+    try { Object.keys(pool()).forEach(replay); } catch (e) {}
     start();
     scheduleClear();
     if (!(R.Time && R.Time.isActive && R.Time.isActive())) backfill();
@@ -304,6 +363,10 @@
     },
     onAlert: function (fn) { listeners.push(fn); },
     scanNow: function () { if (C.USE_MOCK_DATA) demoPush(DEMO_NEXT[demoCursor % DEMO_NEXT.length]); else tickScan(); },
-    _reset: function () { feed = []; seen = {}; lastScan = {}; stop(); if (demoTimer) { clearInterval(demoTimer); demoTimer = 0; } }
+    replayAll: function () { Object.keys(pool()).forEach(replay); },
+    _reset: function () {
+      feed = []; seen = {}; lastScan = {}; stop();
+      if (demoTimer) { clearInterval(demoTimer); demoTimer = 0; }
+    }
   };
 })(window.Radar);

@@ -406,6 +406,10 @@
         _flowAmt: flowAmt, _flowTs: flowTsOut, _flowPending: prev._flowPending, _flowUnconf: flowUnconfOut,
         _txBook: freshBook
       };
+      /* 2026-12-15 P0：把现价喂给锁存器的 tick 累积器（池内每票每轮一次比较，不产生请求）。
+         高抛公式吃的是「当前价」，而盘中冲高回落常常发生在一根快照之间 ——
+         没有这层分钟极值，「摸到过 6.14」这件事就无从证明。 */
+      if (R.HlLatch && R.HlLatch.tick) { try { R.HlLatch.tick(code, price); } catch (e1) {} }
     }
     synthesizeTail(S.selectedCode);
     /* 这里原来还有一次 R.Store.saveWatchlist()，纯属多余：synthesizeTail 只动序列，
@@ -907,25 +911,101 @@
     return true;
   }
 
+  /* —— 高抛 / 低吸信号锁存接入（2026-12-15 P0，与 PC 主线 model/hl-latch.js 同一口径）——
+     公式 highTrigger 吃当前价（bias>3%、C>vwap*1.03、C 较上一根变化、bias 创当日新高），
+     冲高瞬间成立、价格一回落就变 false。锁存把「响过」按 股票 + 交易日 + 槽位 记成
+     不可撤销的事件：出现那一刻就锁定，之后怎么回落 / 重建都不消失。 */
+
+  /* 分时点 → 公式输入。两处（hlOfPrices / min1-charts）共用，避免两份实现漂移。
+     ovIdx / ovPrice 用来做「影子那一遍」：把某一根的收盘价换成该分钟已见的 tick 高点。 */
+  function barsOfPts(pts, ovIdx, ovPrice) {
+    var bars = new Array(pts.length);
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i], px = p.price > 0 ? p.price : 0;
+      var useOv = (i === ovIdx && ovPrice > 0);
+      var c = useOv ? ovPrice : px;
+      var hi = p.high > 0 ? p.high : px;
+      if (useOv && ovPrice > hi) hi = ovPrice;
+      bars[i] = {
+        date: p.date || 'today', time: p.time, slotIdx: p.slotIdx,
+        open: p.open > 0 ? p.open : px, price: c,
+        high: hi, low: p.low > 0 ? p.low : px,
+        vol: p.vol || 0, amt: (p.vol || 0) * 100 * px, vwap: p.vwap || px
+      };
+    }
+    return bars;
+  }
+
+  /* 影子捕获：这一分钟内「确实摸到过」的高点也算一次触发。
+     盘中价格在两根快照之间冲高又回落是常态，只按扫描那一刻的现价判定会大量漏记；
+     这里用 tick 累积出来的本分钟最高价当收盘价再跑一遍公式，命中的只进锁存，
+     不改 K 线 / 副图 —— 图上画的仍然是诚实的现价口径。 */
+  function shadowCapture(code, pts, opt) {
+    if (!R.HlLatch || !R.Min1Ind || !pts || !pts.length) return 0;
+    var i = pts.length - 1, last = pts[i];
+    var hi = R.HlLatch.tickHigh(code, last.slotIdx);
+    if (!(hi > 0) || !(hi > (last.price || 0) + 1e-9)) return 0;
+    var off = (opt && opt.offset) || 0;
+    var srcBars = (opt && opt.bars && opt.bars.length > off + i) ? opt.bars : null;
+    var bars;
+    if (srcBars) {
+      bars = srcBars.slice();
+      var b = bars[off + i] || {};
+      bars[off + i] = {
+        date: b.date || 'today', time: b.time || last.time, slotIdx: b.slotIdx,
+        open: b.open > 0 ? b.open : (last.open > 0 ? last.open : hi),
+        price: hi,
+        high: Math.max(b.high || 0, hi),
+        low: b.low > 0 ? b.low : hi,
+        vol: b.vol || 0, amt: b.amt || ((b.vol || 0) * 100 * (last.price || hi)),
+        vwap: b.vwap || hi
+      };
+    } else {
+      bars = barsOfPts(pts, i, hi);
+    }
+    var hl = R.Min1Ind.compute(bars);
+    if (!hl) return 0;
+    return R.HlLatch.capture(code, hl, pts, {
+      src: 'tick', offset: off,
+      pxAt: function (k) { return (k === i) ? hi : ((pts[k].high > 0) ? pts[k].high : pts[k].price); }
+    });
+  }
+
+  /* 序列是不是「今天这一场」的？
+     盘前 / 休市日拿到的是上一交易日的分时，拿它算出来的信号若被记成今天的，
+     清单和统计行就会冒出一批根本没发生过的条目。认不出日期时放行。 */
+  function seriesIsToday(code) {
+    var pc = S.priceCache && S.priceCache[code];
+    var d = pc && pc.dataDate;
+    if (!d) return true;
+    var tn = (R.HlLatch && R.HlLatch.day) ? R.HlLatch.day()
+      : ((R.Session && R.Session.sessionNow) ? R.Session.sessionNow() : '');
+    return !tn || String(d) === String(tn);
+  }
+
+  /* 锁存一波：记本轮 → 影子补记 → 把历史并回 */
+  function latchHL(code, hl, pts, opt) {
+    if (!R.HlLatch || !code || !hl) return;
+    if (!seriesIsToday(code)) return;
+    var o = opt || {};
+    R.HlLatch.capture(code, hl, pts, { src: 'bar', offset: o.offset || 0 });
+    shadowCapture(code, pts, o);
+    R.HlLatch.apply(code, hl, pts, { offset: o.offset || 0 });
+  }
+
   /* —— 高抛低吸监控的取数口（2026-12-08，从 PC 主线移植）——
      只从 priceCache 拼 bars 跑同一份 TDX 公式（R.Min1Ind.compute），
      不碰 seriesCache —— 绝不会覆盖用户正在看的那只票的任何东西。
-     ETF / 场内基金没有这套信号，直接返回 null。 */
+     ETF / 场内基金没有这套信号，直接返回 null。
+     2026-12-15 P0：后台监控与选中股图共用同一份锁存，谁先算到谁记。 */
   function hlOfPrices(code) {
     if (!R.Min1Ind || R.isFundCode(code)) return null;
     var pc = S.priceCache[code];
     if (!pc || !pc.list || !pc.list.length) return null;
-    var pts = pc.list, bars = new Array(pts.length);
-    for (var i = 0; i < pts.length; i++) {
-      var p = pts[i], px = p.price > 0 ? p.price : 0;
-      bars[i] = {
-        date: 'today', time: p.time, slotIdx: p.slotIdx,
-        open: p.open > 0 ? p.open : px, price: px,
-        high: p.high > 0 ? p.high : px, low: p.low > 0 ? p.low : px,
-        vol: p.vol || 0, amt: (p.vol || 0) * 100 * px, vwap: p.vwap || px
-      };
-    }
-    return { hl: R.Min1Ind.compute(bars), pts: pts, date: pc.dataDate || '' };
+    var pts = pc.list, bars = barsOfPts(pts);
+    var hl = R.Min1Ind.compute(bars);
+    latchHL(code, hl, pts);
+    return { hl: hl, pts: pts, date: pc.dataDate || '' };
   }
 
   R.Series = {
@@ -934,6 +1014,6 @@
     ingestMarketTrends: ingestMarketTrends,
     buildDetail: buildDetail, synthesizeTail: synthesizeTail, recomputeFactors: recomputeFactors,
     ingestDark: ingestDark, refreshDark: refreshDark, truthOf: truthOf,
-    hlOfPrices: hlOfPrices
+    hlOfPrices: hlOfPrices, barsOfPts: barsOfPts, latchHL: latchHL
   };
 })(window.Radar);

@@ -100,7 +100,9 @@
           var tx = Math.max(16, Math.min(W - 16, sx));
           var pySig = yP(pts[i].price);
           if (sg.high) {
-            var syH = Math.max(PAD_T + 14, pySig);
+            /* 三角落在「触发那一刻」的价格上（锁存记录），不是回落后的现价 */
+            var hp = pts[i].hlHighPx > 0 ? pts[i].hlHighPx : pts[i].price;
+            var syH = Math.max(PAD_T + 14, Math.min(PAD_T + plotH, yP(hp)));
             R.Min1Charts.drawTriangle(ctx, sx, syH, false, '#FF453A');
             if (sx - lastHX >= 28) {
               lastHX = sx;
@@ -108,7 +110,8 @@
             }
           }
           if (sg.low) {
-            var syL = Math.min(PAD_T + plotH - 14, pySig);
+            var lp = pts[i].hlLowPx > 0 ? pts[i].hlLowPx : pts[i].price;
+            var syL = Math.min(PAD_T + plotH - 14, Math.max(PAD_T, yP(lp)));
             R.Min1Charts.drawTriangle(ctx, sx, syL, true, '#30D158');
             if (sx - lastLX >= 28) {
               lastLX = sx;

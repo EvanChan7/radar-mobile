@@ -12,9 +12,6 @@
   var USE_MIN1_DEMO = false;
   var demoCache = null;
   var subMetas = { highLow: null, diff: null };
-  /* 信号锁存：code -> { date, h:{slot:1}, l:{slot:1} }
-     独立于 seriesCache —— buildDetail 会整个替换 cache 对象，挂在它上面的状态会被冲掉。 */
-  var latchMap = {};
 
   function slotToHHMM(slot) {
     var mins = slot <= 120 ? (9 * 60 + 30 + slot) : (13 * 60 + (slot - 120));
@@ -94,24 +91,6 @@
     return demoCache;
   }
 
-  /* 把告警中心（hl-watch）已落盘的信号也视为「已固定」：
-     它按 股票+交易日+槽位 存盘，刷新页面后图上标注仍与清单一一对应。 */
-  function latchFromFeed(code, res, intraday, offset) {
-    if (!R.HlWatch || !R.HlWatch.feed || !res) return;
-    var feed = R.HlWatch.feed();
-    if (!feed || !feed.length) return;
-    var slotToIdx = {}, i;
-    for (i = 0; i < intraday.length; i++) slotToIdx[intraday[i].slotIdx] = offset + i;
-    for (i = 0; i < feed.length; i++) {
-      var it = feed[i];
-      if (!it || it.code !== code || typeof it.slot !== 'number') continue;
-      var idx = slotToIdx[it.slot];
-      if (idx === undefined) continue;
-      if (it.kind === 'high' && res.highTrigger) res.highTrigger[idx] = true;
-      else if (it.kind === 'low' && res.lowTrigger) res.lowTrigger[idx] = true;
-    }
-  }
-
   function getMin1Data() {
     if (USE_MIN1_DEMO) return buildDemoData();
     var cache = S.seriesCache[S.selectedCode];
@@ -134,16 +113,18 @@
       }
       var res = R.Min1Ind.compute(bars);
       var offset = bars.length - intraday.length;
-      /* 信号锁存：末根 bar 冲高回落不再撤销已出现的标注 */
+      /* 信号锁存（2026-12-15 P0）：冲高回落 / 序列重建都不撤销已出现的信号。
+         与后台监控 hlOfPrices 共用 model/hl-latch.js 同一份持久化锁存。 */
       var code = S.selectedCode;
-      var day = (intraday[intraday.length - 1].date) ||
-                (R.Session && R.Session.sessionNow ? R.Session.sessionNow() : '');
-      latchMap[code] = R.Min1Ind.latchTriggers
-        ? R.Min1Ind.latchTriggers(latchMap[code], res, intraday, offset, day)
-        : latchMap[code];
-      latchFromFeed(code, res, intraday, offset);
+      if (R.Series && R.Series.latchHL) {
+        try { R.Series.latchHL(code, res, intraday, { offset: offset, bars: bars }); } catch (e) {}
+      }
       cache._min1Res = { intraday: intraday, offset: offset, res: res };
       cache._min1Sig = sig;
+    } else if (R.HlLatch && R.HlLatch.apply) {
+      /* 缓存命中也要把后台锁存新记下的信号并回：选中股同时在被监控扫描，
+         新锁存的事件要立刻在图上出现，不等下一根价格/量变化触发重算。 */
+      try { R.HlLatch.apply(S.selectedCode, cache._min1Res.res, cache._min1Res.intraday, { offset: cache._min1Res.offset }); } catch (e) {}
     }
     return cache._min1Res;
   }
