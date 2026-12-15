@@ -1,0 +1,38 @@
+name: Device Usage Sync
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: device-usage-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pull device pings and update stats
+        run: node scripts/sync-devices.mjs
+      - name: Commit stats if changed
+        run: |
+          if git diff --quiet -- stats && [ -z "$(git status --porcelain -- stats)" ]; then
+            echo "No changes in stats/."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats
+          git commit -m "chore(stats): sync device usage ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git push
