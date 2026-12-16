@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-15T14:56:49.962Z",
-  "deviceCount": 4,
+  "updatedAt": "2026-12-16T06:13:41.960Z",
+  "deviceCount": 5,
   "devices": [
     {
       "id": "d-f395088597bca2b762525bbe",
       "firstSeen": "2026-12-15T13:08:58.421Z",
-      "lastSeen": "2026-12-15T13:09:00.922Z",
-      "pings": 1,
+      "lastSeen": "2026-12-16T01:31:46.635Z",
+      "pings": 4,
       "platform": "iOS · Safari",
       "lang": "zh-CN",
       "tz": "Asia/Shanghai",
@@ -45,14 +45,27 @@
     {
       "id": "d-2dfb7518813797885a42a951",
       "firstSeen": "2026-12-15T14:40:19.115Z",
-      "lastSeen": "2026-12-15T14:40:21.617Z",
-      "pings": 1,
+      "lastSeen": "2026-12-16T05:01:51.148Z",
+      "pings": 3,
       "platform": "iOS · Safari",
       "lang": "zh-cn",
       "tz": "Asia/Shanghai",
       "screen": "390x844",
       "dpr": 3,
       "pwa": true,
+      "build": "20261258"
+    },
+    {
+      "id": "d-7262e1e04846b674c73cbb1d",
+      "firstSeen": "2026-12-16T01:39:08.593Z",
+      "lastSeen": "2026-12-16T01:39:11.094Z",
+      "pings": 1,
+      "platform": "iOS · Safari",
+      "lang": "zh-CN",
+      "tz": "Asia/Shanghai",
+      "screen": "402x874",
+      "dpr": 3,
+      "pwa": false,
       "build": "20261258"
     }
   ]
