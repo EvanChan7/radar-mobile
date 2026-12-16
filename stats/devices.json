@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-16T06:13:41.960Z",
+  "updatedAt": "2026-12-16T18:11:08.747Z",
   "deviceCount": 5,
   "devices": [
     {
       "id": "d-f395088597bca2b762525bbe",
       "firstSeen": "2026-12-15T13:08:58.421Z",
-      "lastSeen": "2026-12-16T01:31:46.635Z",
-      "pings": 4,
+      "lastSeen": "2026-12-16T15:43:30.606Z",
+      "pings": 16,
       "platform": "iOS · Safari",
       "lang": "zh-CN",
       "tz": "Asia/Shanghai",
@@ -19,8 +19,8 @@
     {
       "id": "d-48fd8f15cfa64b518b3a8be3",
       "firstSeen": "2026-12-15T13:30:24.245Z",
-      "lastSeen": "2026-12-15T13:30:26.768Z",
-      "pings": 1,
+      "lastSeen": "2026-12-16T09:13:54.854Z",
+      "pings": 4,
       "platform": "iOS · Safari",
       "lang": "zh-CN",
       "tz": "Asia/Shanghai",
@@ -45,8 +45,8 @@
     {
       "id": "d-2dfb7518813797885a42a951",
       "firstSeen": "2026-12-15T14:40:19.115Z",
-      "lastSeen": "2026-12-16T05:01:51.148Z",
-      "pings": 3,
+      "lastSeen": "2026-12-16T17:05:15.307Z",
+      "pings": 6,
       "platform": "iOS · Safari",
       "lang": "zh-cn",
       "tz": "Asia/Shanghai",
