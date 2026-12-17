@@ -887,6 +887,7 @@
     if (R.HlWatch) R.HlWatch.init();        /* 高抛低吸监控：先于胶囊启动，feed 就绪后胶囊才有数据 */
     if (R.HlAlerts) R.HlAlerts.init();
     if (R.CostAlerts) R.CostAlerts.init();  /* 建仓/止损到价提醒：model 先于胶囊 */
+    if (R.AlertFeedback) R.AlertFeedback.init();  /* 到价声音/震动反馈：挂 onAlert，首次手势解锁音频 */
     if (R.CostAlertsUI) R.CostAlertsUI.init();
     if (R.Overview) R.Overview.init();
     if (R.SubEditor) R.SubEditor.init();

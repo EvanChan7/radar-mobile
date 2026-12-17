@@ -5,7 +5,7 @@
    所有动画元素已写入 base.css 的 prefers-reduced-motion 白名单。
    ============================================================ */
 
-/* —— 胶囊（收起态）：与高抛低吸胶囊并排，无事件时整枚隐藏 —— */
+/* —— 胶囊（收起态）：与高抛低吸胶囊并排，常驻；无事件转灰态 0 —— */
 .ca-pill {
   --c: var(--label-3);
   flex-shrink: 0;
@@ -69,6 +69,8 @@
   min-width: 18px; height: 18px; padding: 0 4px;
   line-height: 18px; font-size: 11px;
 }
+/* 空闲态（无到价事件）：与高抛低吸「暂无信号」同款中性灰，数字 0 */
+.ca-num.is-idle { background: var(--surface-3); color: var(--label-3); }
 
 /* —— 展开面板：贴在胶囊正下方，与 hl-panel 同款 —— */
 .ca-panel {
@@ -79,9 +81,24 @@
   box-shadow: 0 24px 70px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .06);
 }
 .ca-panel[hidden] { display: none; }
-.ca-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
-.ca-head b { font-size: var(--fs-callout); font-weight: 600; }
-.ca-seg { display: flex; padding: 2px; border-radius: 10px; background: var(--surface-3); }
+.ca-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 8px; }
+.ca-head b { font-size: var(--fs-callout); font-weight: 600; flex: none; }
+.ca-tools { display: flex; gap: 4px; margin-left: auto; flex: none; }
+.ca-tool {
+  width: 28px; height: 28px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--label-2); background: transparent;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.ca-tool .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ca-tool:hover { background: var(--surface-3); color: var(--label); }
+.ca-tool:active { background: var(--surface); transform: scale(.92); }
+.ca-tool .ca-snd-x { display: none; }
+.ca-tool.is-off { color: var(--label-3); }
+.ca-tool.is-off .ca-snd-w { display: none; }
+.ca-tool.is-off .ca-snd-x { display: block; }
+.ca-tool.is-disabled { opacity: .4; pointer-events: none; }
+.ca-seg { display: flex; padding: 2px; border-radius: 10px; background: var(--surface-3); flex: none; }
 .ca-seg button { padding: 4px 11px; border-radius: 8px; font-size: 12px; color: var(--label-2); }
 .ca-seg button.on { background: var(--surface); color: var(--label); font-weight: 600; }
 .ca-seg u { text-decoration: none; margin-left: 3px; font-size: 11px; color: var(--label-3); font-variant-numeric: tabular-nums; }

@@ -1,7 +1,8 @@
 /* ============================================================
    ui/cost-alerts.js · 「建仓 / 止损」到价提醒胶囊（2026-12-17）
    ------------------------------------------------------------
-   顶栏第二行、高抛低吸胶囊右侧：有到价事件才出现，无则完全隐藏。
+   顶栏第二行、高抛低吸胶囊右侧：胶囊常驻（与高抛低吸同款），无事件时
+   圆点与徽标转灰、数字 0；有到价事件转红并显示条数。
    点开是当天事件清单（半屏高），按 全部 / 建仓 / 止损 过滤；
    点某一行 = 切到那只票；点面板外空白 = 收回。
 
@@ -16,7 +17,7 @@
   var S = R.state;
   var bar, pill, txt, panel, listEl, cntEls = {};
   var scope = 'all';
-  var listSig = '', E = null;
+  var listSig = '', pillSig = '', E = null;
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function px(v) { return v > 0 ? v.toFixed(2) : '-'; }
@@ -42,14 +43,21 @@
   }
 
   /* —— 胶囊内容：固定「建/止」标签 + 事件数徽标（与 B/S 同款实色圆挖字）——
-     无事件整枚隐藏；有事件时数字 = 当天事件条数。 */
+     胶囊常驻（同高抛低吸）：无事件时圆点与徽标转灰、数字 0；有事件转红显示条数。
+     pillSig 幂等：没变化就不重写 innerHTML，免得每轮心跳把进行中的动画掐断。 */
   function paintPill(a, anim) {
-    if (!a) { pill.hidden = true; pill.classList.remove('has-unread'); return; }
+    var n = E.feed().length, idle = !n;
+    var sig = idle ? 'idle' : ('n' + n);
     pill.hidden = false;
-    pill.style.setProperty('--c', 'var(--up)');
-    var n = E.feed().length;
-    txt.innerHTML = '<span class="ca-k">建/止</span>' +
-      '<i class="hl-sig is-sell ca-num" aria-label="到价事件 ' + n + ' 条">' + (n > 99 ? '99+' : n) + '</i>';
+    pill.style.setProperty('--c', idle ? 'var(--label-3)' : 'var(--up)');
+    pill.classList.toggle('is-idle', idle);
+    if (sig !== pillSig) {
+      pillSig = sig;
+      txt.innerHTML = '<span class="ca-k">建/止</span>' +
+        '<i class="hl-sig is-sell ca-num' + (idle ? ' is-idle' : '') + '" aria-label="到价事件 ' + n + ' 条">' +
+        (n > 99 ? '99+' : n) + '</i>';
+    }
+    if (idle) { pill.classList.remove('has-unread'); return; }
     if (anim) {
       txt.classList.remove('ca-swap'); void txt.offsetWidth; txt.classList.add('ca-swap');
       pill.classList.remove('is-new'); void pill.offsetWidth; pill.classList.add('is-new');
@@ -76,6 +84,16 @@
     cntEls.all.textContent = all.length;
     cntEls.entry.textContent = all.filter(function (a) { return a.kind === 'entry'; }).length;
     cntEls.stop.textContent = all.filter(function (a) { return a.kind === 'stop'; }).length;
+  }
+
+  /* 提示音开关：关闭时齿轮图标加删除线，试听按钮置灰 */
+  function paintSoundBtn() {
+    if (!panel || !R.AlertFeedback) return;
+    var on = R.AlertFeedback.isEnabled();
+    var b = panel.querySelector('[data-act="sound"]');
+    var t = panel.querySelector('[data-act="test"]');
+    if (b) { b.classList.toggle('is-off', !on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = on ? '提示音已开，点击关闭' : '提示音已关，点击开启'; }
+    if (t) t.classList.toggle('is-disabled', !on);
   }
 
   function isOpen() { return !panel.hidden; }
@@ -112,7 +130,6 @@
     pill = document.createElement('button');
     pill.className = 'ca-pill';
     pill.id = 'caPill'; pill.type = 'button';
-    pill.hidden = true;
     pill.setAttribute('aria-expanded', 'false');
     pill.setAttribute('aria-label', '建仓止损到价提醒');
     pill.innerHTML = '<i class="ca-dot"></i><i class="ca-shine" aria-hidden="true"></i>' +
@@ -123,11 +140,19 @@
     panel = document.createElement('div');
     panel.className = 'ca-panel';
     panel.hidden = true;
-    panel.innerHTML = '<div class="ca-head"><b>建仓 / 止损到价</b><div class="ca-seg" data-k="scope">' +
+    panel.innerHTML = '<div class="ca-head"><b>建仓 / 止损到价</b><div class="ca-tools">' +
+      '<button type="button" class="ca-tool" data-act="sound" title="提示音开关" aria-label="提示音开关">' +
+        '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path class="ca-snd-w" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="ca-snd-w" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="ca-snd-x" d="m16 9 5 6m0-6-5 6"/></svg>' +
+      '</button>' +
+      '<button type="button" class="ca-tool" data-act="test" title="试听提示音" aria-label="试听提示音">' +
+        '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>' +
+      '</button>' +
+      '</div><div class="ca-seg" data-k="scope">' +
       '<button data-v="all" class="on">全部<u></u></button><button data-v="entry">建仓<u></u></button><button data-v="stop">止损<u></u></button>' +
       '</div></div><div class="ca-list scroll-y scroll-hidden"></div>';
     document.body.appendChild(panel);
     listEl = panel.querySelector('.ca-list');
+    paintSoundBtn();
     var us = panel.querySelectorAll('.ca-seg u');
     cntEls = { all: us[0], entry: us[1], stop: us[2] };
   }
@@ -138,7 +163,16 @@
     build();
     pill.addEventListener('click', function (e) { e.stopPropagation(); open(!isOpen()); });
     panel.addEventListener('click', function (e) {
-      var t = e.target, g = t.closest('[data-k]');
+      var t = e.target;
+      var tool = t.closest('button[data-act]');
+      if (tool && R.AlertFeedback) {
+        e.stopPropagation();
+        var act = tool.getAttribute('data-act');
+        if (act === 'sound') { R.AlertFeedback.toggle(); paintSoundBtn(); }
+        else if (act === 'test' && R.AlertFeedback.isEnabled()) R.AlertFeedback.preview('entry');
+        return;
+      }
+      var g = t.closest('[data-k]');
       var b = t.closest('button[data-v]');
       if (b && g) {
         scope = b.getAttribute('data-v');
@@ -157,11 +191,11 @@
     paintPill(E.feed()[0] || null, false);
   }
 
-  /* 每轮心跳：先扫描（产生事件会走 onAlert），无事件时同步隐藏态 */
+  /* 每轮心跳：先扫描（产生事件会走 onAlert），无事件时同步回灰态 0（胶囊常驻） */
   function render() {
     if (!E || !pill) return;
     E.tick();
-    if (!E.feed().length) paintPill(null, false);
+    paintPill(E.feed()[0] || null, false);
   }
 
   R.CostAlertsUI = { init: init, render: render };
