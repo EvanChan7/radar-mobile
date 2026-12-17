@@ -16,6 +16,10 @@
     activeGroupId: '',    // 当前分组 id；列表只显示这一组的股票
     stocks: [],           // 全部股票（含所有分组），每项带 group 字段
     notes: {},            // 股票备注：{ code: '文字' }，按 code 存 —— 同一只票在多个分组里共用一条备注
+    /* 建仓价 / 止损价（2026-12-17）：{ code: { e: number, s: number } }，按 code 存，
+       同一只票在多个分组共用一条。0 表示未设置。随 watchlist 存档链落盘（含 _bak/_hist/_best），
+       演示模式跟随 WATCHLIST_KEY 的 demo_ 前缀。这里只存价格标注，不带股数 / 盈亏账本 —— 移动端仍是只看盘。 */
+    costs: {},
     quotesMap: {},        // 观察池实时快照
     seriesCache: {},      // 组装好的分时 / 日线序列
     rawKlinesCache: {},   // 分钟资金流原始行（用于单调合并）
@@ -100,6 +104,28 @@
     return s ? cutNote(s, C.NOTE_MAX) : '';
   }
 
+  /* 建仓 / 止损价清洗：只认 0 < v < 1e6 的正数，保留 3 位小数（ETF 价用得到 3 位）。
+     0 / 负数 / NaN / 非数字一律归零（未设置）；未设置的条目整条丢掉，存档不臃肿。
+     按 code 存，不依赖分组 —— 一只票挪到别的组，成本价跟着走。 */
+  function cleanCostVal(v) {
+    var n = Number(v);
+    if (!(n > 0) || !isFinite(n) || n >= 1e6) return 0;
+    return Math.round(n * 1000) / 1000;
+  }
+  function cleanCosts(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (var code in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, code) || !/^\d{6}$/.test(code)) continue;
+      var it = raw[code];
+      if (!it || typeof it !== 'object') continue;
+      var e = cleanCostVal(it.e), s = cleanCostVal(it.s);
+      if (!e && !s) continue;
+      out[code] = { e: e, s: s };
+    }
+    return out;
+  }
+
   /* —— 存档层 ——
      主键之外再留一份「上一版」和一圈历史，全部是同一份 JSON 的副本。
      键名不跟着版本号跑（v4 之后只升内部 v 字段），避免又在升级时换键丢数据。 */
@@ -144,6 +170,7 @@
     o.activeGroupId = state.activeGroupId;
     o.stocks = state.stocks;
     o.notes = state.notes || {};
+    o.costs = state.costs || {};
     return o;
   }
 
@@ -161,7 +188,8 @@
     if (Array.isArray(p)) return JSON.stringify(p);
     return JSON.stringify({
       v: p.v, empty: p.empty === true, groups: p.groups,
-      activeGroupId: p.activeGroupId, stocks: p.stocks, notes: p.notes || {}
+      activeGroupId: p.activeGroupId, stocks: p.stocks, notes: p.notes || {},
+      costs: p.costs || {}
     });
   }
 
@@ -314,10 +342,14 @@
     var activeId = ids[actRaw] ? actRaw : groups[0].id;
     var want = stocks.filter(function (s) { return s.group === activeId; })[0];
 
+    /* 建仓 / 止损价：按 code 读，坏值就地洗掉；老存档没有这个字段就是空 */
+    var costs = cleanCosts(parsed.costs);
+
     state.groups = groups;
     state.activeGroupId = activeId;
     state.stocks = stocks;
     state.notes = notes;
+    state.costs = costs;
     /* 移动端一级为股票卡片列表，默认全部收起，点击卡片再展开分时图 */
     state.selectedCode = '';
     return true;
@@ -524,6 +556,7 @@
       return s;
     });
     state.notes = {};
+    state.costs = {};
     /* 出厂观察池是空数组（2026-11 用户要求默认不带股票），所以这里不能直接取 [0].code */
     state.selectedCode = state.stocks.length ? state.stocks[0].code : '';
   }
@@ -767,6 +800,7 @@
       stocks: state.stocks ? state.stocks.length : 0,
       groups: state.groups ? state.groups.length : 0,
       notes: state.notes ? Object.keys(state.notes).length : 0,
+      costs: state.costs ? Object.keys(state.costs).length : 0,
       lastWrite: lastWriteTs,
       archives: archives,
       /* 界面要区分「存进浏览器」和「存进硬盘文件」：后者才是刷新、清缓存、
@@ -988,8 +1022,29 @@
     return storageOk ? 'local' : 'none';
   }
 
+  /* —— 建仓 / 止损价读写（2026-12-17）——
+     按 code 存 {e,s}，0 = 未设置；读写都走清洗，写后立刻落盘（输入即保存）。
+     getCost 返回副本，避免调用方无意改到 state 却绕过存档。 */
+  function getCost(code) {
+    var it = state.costs && state.costs[code];
+    return it ? { e: it.e || 0, s: it.s || 0 } : { e: 0, s: 0 };
+  }
+  function setCost(code, field, value) {
+    if (!/^\d{6}$/.test(String(code || ''))) return false;
+    if (field !== 'e' && field !== 's') return false;
+    var v = cleanCostVal(value);
+    var cur = state.costs[code] || { e: 0, s: 0 };
+    if (cur[field] === v) return false;
+    cur[field] = v;
+    if (!cur.e && !cur.s) delete state.costs[code];
+    else state.costs[code] = cur;
+    saveWatchlist();
+    return true;
+  }
+
   R.Store = {
     loadWatchlist: loadWatchlist, resetWatchlist: resetWatchlist, saveWatchlist: saveWatchlist,
+    getCost: getCost, setCost: setCost,
     loadSnapshot: loadSnapshot, clearStaleIfNeeded: clearStaleIfNeeded, touch: touch, flush: flush,
     makeGroup: makeGroup, cleanName: cleanName, cleanNote: cleanNote, noteLen: noteLen,
     recovered: function () { return recoveredInfo; },

@@ -217,16 +217,25 @@
 }
 .m-fab-add .ic { width: 22px; height: 22px; stroke-width: 2.3; }
 
-/* —— 「+」上方的列表排序按钮：尺寸/背景与「+」及 K 线收藏一致，图标纯 fill 视觉更轻 —— */
-.m-sort-fab {
-  top: auto; bottom: calc(100% + 10px);
+/* —— 「+」上方的悬浮按钮组：成本价（上）/ 列表排序（下）——
+   尺寸 / 背景与「+」一致；图标纯线性，视觉重量低于「+」。 */
+.m-sort-fab, .m-cost-fab {
+  top: auto;
   width: 52px; height: 52px;
   color: #FFFFFF;
 }
+.m-sort-fab { bottom: calc(100% + 10px); }
+.m-cost-fab { bottom: calc(100% + 72px); }
 .m-sort-fab .sort-ic {
   width: 20px; height: 20px;
   fill: currentColor; stroke: none;
 }
+.m-cost-fab .cost-ic {
+  width: 21px; height: 21px;
+  fill: none; stroke: currentColor; stroke-width: 1.9;
+}
+.m-cost-fab:hover { transform: translateY(-2px); }
+.m-cost-fab:active { transform: scale(.93); }
 .m-sort-fab { z-index: calc(var(--z-bar) + 2); }
 .m-sort-fab:hover { background: rgba(84, 84, 88, .68); }
 .m-sort-fab.is-active { background: var(--blue-fill); color: var(--blue); }

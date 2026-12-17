@@ -278,7 +278,10 @@
   transition: opacity .15s;
 }
 
-.wl-row.is-etf .wl-flows { display: none; }
+/* ETF 没有主力资金口径：隐藏三项资金，但保留建仓 / 止损价（ETF 一样能设成本线） */
+.wl-row.is-etf .wl-flows { grid-template-columns: auto; }
+.wl-row.is-etf .wl-flow { display: none; }
+.wl-row.is-etf .wl-costs { border-left: 0; padding-left: 0; align-items: flex-start; }
 .wl-quote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; }
 .wl-price {
   align-self: stretch; text-align: center;
@@ -295,39 +298,52 @@
 .wl-pill.down { background: var(--green-fill); color: var(--down); }
 
 .wl-flows {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 8px;
-  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hairline);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px;
+  margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--hairline);
   align-items: center;
 }
-.wl-flow { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.wl-flow + .wl-flow { padding-left: 10px; }
+.wl-flow { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wl-flow + .wl-flow { padding-left: 8px; }
 .wl-flow + .wl-flow::before {
   content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
-  width: 1px; height: 24px; background: var(--hairline);
+  width: 1px; height: 22px; background: var(--hairline);
 }
-.wl-flabel { font-size: 12px; line-height: 16px; color: var(--label-2); white-space: nowrap; }
+.wl-flabel { font-size: 11px; line-height: 15px; color: var(--label-2); white-space: nowrap; }
 .wl-fval {
   display: inline-flex; align-items: center; gap: 2px;
-  font-family: "MiSans Num Text", var(--font); font-size: 14.5px; line-height: 20px; font-weight: 400;
+  font-family: "MiSans Num Text", var(--font); font-size: 13.5px; line-height: 18px; font-weight: 400;
   white-space: nowrap;
 }
 .wl-fnum { overflow: hidden; text-overflow: ellipsis; }
-.wl-farrow { display: none; width: 13px; height: 13px; flex-shrink: 0; stroke-width: 1.9; }
-.wl-fval.val-up .wl-farrow-up { display: inline-block; }
-.wl-fval.val-down .wl-farrow-down { display: inline-block; }
 
-/* 展开/收起指示箭头（与右栏价/涨跌右缘严格对齐） */
-.wl-chevron {
-  position: absolute; right: 20px; bottom: 20px;
-  width: 28px; height: 28px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--surface-2); color: var(--label-2);
-  pointer-events: none;
-  transition: transform var(--dur) var(--ease);
+/* —— 建仓 / 止损价（2026-12-17）——
+   占用原 chevron 的空间：两枚竖排紧凑字段，右对齐到卡片右缘。
+   字段值颜色跟分时线一致（建红 / 止绿），未设置是灰色短横，不抢资金区的视觉重量。 */
+.wl-costs {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+  padding-left: 8px; min-width: 62px;
+  border-left: 1px solid var(--hairline);
 }
-.wl-chevron .ic { width: 14px; height: 14px; stroke-width: 2.2; }
-.wl-row.is-expanded .wl-chevron { transform: rotate(180deg); }
-.wl-row.is-etf .wl-card-main { padding-bottom: 52px; }
+.wl-cost-item {
+  display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
+  font-size: 12px; line-height: 16px; white-space: nowrap;
+}
+.wl-cost-k {
+  font-style: normal; font-size: 10px; line-height: 14px; font-weight: 600;
+  color: var(--label-3);
+  min-width: 12px; text-align: center;
+  border-radius: 4px; background: var(--surface-2);
+}
+.wl-cost-v {
+  font-family: "MiSans Num Text", var(--font); font-size: 12.5px; font-weight: 500;
+  color: var(--label-3); letter-spacing: -.01em;
+}
+.wl-cost-item.is-entry.has-val .wl-cost-k { color: var(--up); background: var(--red-fill); }
+.wl-cost-item.is-entry.has-val .wl-cost-v { color: var(--up); }
+.wl-cost-item.is-stop.has-val .wl-cost-k { color: var(--down); background: var(--green-fill); }
+.wl-cost-item.is-stop.has-val .wl-cost-v { color: var(--down); }
+/* ETF 原本靠 chevron 占位把底部撑开；chevron 已移除，只保留常规内距 */
+.wl-row.is-etf .wl-card-main { padding-bottom: 20px; }
 
 /* —— 手风琴展开区 —— */
 .wl-expand {

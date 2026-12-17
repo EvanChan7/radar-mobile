@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<script>window.__R_BUILD__ = '20261262';</script>
+<title>建仓 / 止损价 · 盘口雷达</title>
+<link rel="icon" type="image/png" sizes="96x96" href="radar/assets/favicon.png?v=20261262">
+<link rel="preconnect" href="https://push2.eastmoney.com">
+
+<link rel="stylesheet" href="radar/css/fonts.css?v=20261262">
+<link rel="stylesheet" href="radar/css/tokens.css?v=20261262">
+<link rel="stylesheet" href="radar/css/base.css?v=20261262">
+<link rel="stylesheet" href="radar/css/cost.css?v=20261262">
+</head>
+<body>
+
+<!-- 线性图标库（成本页只用到返回、勾、编辑） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5.5L8.5 12l6.5 6.5"/></symbol>
+    <symbol id="i-xmark" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
+  </defs>
+</svg>
+
+<div class="cost-page">
+  <!-- 顶部：返回 + 标题 + 说明 -->
+  <header class="cost-head">
+    <button class="cost-back" id="costBack" type="button" aria-label="返回行情列表">
+      <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+    </button>
+    <div class="cost-head-txt">
+      <h1 class="cost-title">建仓 / 止损价</h1>
+      <p class="cost-sub">输入即保存 · 卡片与分时图同步显示</p>
+    </div>
+    <span class="cost-saved" id="costSaved" hidden><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>已存</span>
+  </header>
+
+  <!-- 分组标签：横向胶囊，点击切换 -->
+  <nav class="cost-tabs" id="costTabs" role="tablist" aria-label="分组"></nav>
+
+  <!-- 股票列表 -->
+  <main class="cost-list" id="costList" role="list"></main>
+
+  <p class="cost-foot">建仓价红色线 · 止损价绿色线 · 仅在分时价格接近时显示横线</p>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="radar/js/core/namespace.js?v=20261262"></script>
+<script src="radar/js/core/config.js?v=20261262"></script>
+<script src="radar/js/core/time.js?v=20261262"></script>
+<script src="radar/js/core/format.js?v=20261262"></script>
+<script src="radar/js/core/store.js?v=20261262"></script>
+<script src="radar/js/core/session.js?v=20261262"></script>
+<script src="radar/js/data/request-guard.js?v=20261262"></script>
+<script src="radar/js/data/eastmoney-api.js?v=20261262"></script>
+<script src="radar/js/ui/toast.js?v=20261262"></script>
+<script src="radar/js/ui/cost-editor.js?v=20261262"></script>
+</body>
+</html>

@@ -4,12 +4,13 @@
  * 内容：CSS 变量、reset、整体布局、顶栏、图表容器、侧栏
  * 加载顺序：01-base.css → 02-components.css（后者含 @media 覆盖）
  * ============================================================ */
-/* 数字字体：front/ 下是 MiSans Medium 的数字子集（0-9、+-,./:%、±、破折号及全角数字）。
+/* 数字字体：MiSans Medium 的数字子集（0-9、+-,./:%、±、破折号及全角数字）。
+   字体统一放 radar/front/ 共用一份（两页 MD5 一致），本页跨目录引用，避免重复文件。
    unicode-range 只把这些码点交给它，中文与拉丁继续回退到系统字体 —— 全页数字因此
    统一到同一套字形，不必逐个类挂 font-family。画布侧对应 06-chart.js 的 CH_FONT。 */
 @font-face{
   font-family:'MiSans Num';
-  src:url('../../front/misans-num-medium.woff2') format('woff2');
+  src:url('../../../radar/front/misans-num-medium.woff2') format('woff2');
   font-style:normal;
   font-weight:500;
   font-display:swap;

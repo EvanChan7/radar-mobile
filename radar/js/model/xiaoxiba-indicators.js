@@ -160,15 +160,19 @@
     var q = S.quotesMap[S.selectedCode] || {};
     var sig = intraday.length + '|' + (intraday[intraday.length - 1].price || 0) + '|' +
       (intraday[intraday.length - 1].vol || 0) + '|' + (k1 ? k1.length : 0) + '|' +
+      (intraday[intraday.length - 1].date || (S.priceCache && S.priceCache[S.selectedCode] && S.priceCache[S.selectedCode].dataDate) || '') + '|' +
       (q.high || 0) + '|' + (q.low || 0) + '|' + (q.amount || 0);
     if (!cache._xbRes || cache._xbSig !== sig) {
-      if (k1 && k1.length > intraday.length) {
-        var lastDate = intraday[intraday.length - 1].date || '';
+      /* 2026-12-17 修：与 min1-charts 同一处口径 —— 历史 k1 只取严格早于当日的部分；
+         当日日期认不出来就不拼 hist（旧写法 intraday 无 date 时会把当日 k1 也拼进来）。 */
+      var xbLastDate = (intraday[intraday.length - 1] && intraday[intraday.length - 1].date) ||
+        ((S.priceCache && S.priceCache[S.selectedCode] && S.priceCache[S.selectedCode].dataDate) || '');
+      if (k1 && k1.length > intraday.length && xbLastDate) {
         var hist = [];
         for (var i = 0; i < k1.length; i++) {
-          if (!lastDate || (k1[i].date && k1[i].date < lastDate)) hist.push(k1[i]);
+          if (k1[i] && k1[i].date && k1[i].date < xbLastDate) hist.push(k1[i]);
         }
-        bars = hist.concat(intraday);
+        if (hist.length) bars = hist.concat(intraday);
       }
       var res = compute(bars, {
         preClose: cache.preClose || q.preClose || 0,

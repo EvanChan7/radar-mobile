@@ -1,0 +1,115 @@
+/* ============================================================
+   cost-alerts.css · 顶栏第二行「建仓 / 止损」到价提醒胶囊 + 面板
+   与 hl.css 同一套视觉语言：玻璃胶囊 / 44px 同高 / 大圆角面板；
+   用色只走涨跌规范：建仓红 --up / 止损绿 --down。不描边不投影堆叠。
+   所有动画元素已写入 base.css 的 prefers-reduced-motion 白名单。
+   ============================================================ */
+
+/* —— 胶囊（收起态）：与高抛低吸胶囊并排，无事件时整枚隐藏 —— */
+.ca-pill {
+  --c: var(--label-3);
+  flex-shrink: 0;
+  margin-left: auto;   /* 第二行居右对齐：把高抛低吸胶囊顶到最左，本胶囊贴右缘 */
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 44px; padding: 0 12px; min-width: 0; max-width: 100%;
+  border-radius: var(--r-pill); background: rgba(68, 68, 74, .52);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur) var(--ease);
+}
+.ca-pill[hidden] { display: none; }
+.ca-pill:active { background: var(--surface-3); }
+.ca-pill[aria-expanded="true"] { background: var(--surface-3); }
+
+.ca-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+.ca-pill.is-new .ca-dot { animation: caPulse 1.6s ease-out 2; }
+@keyframes caPulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); }
+  to   { box-shadow: 0 0 0 9px transparent; }
+}
+
+/* 未读循环吸引：扫光 / 呼吸 / 角标弹跳，三条同周期 2.6s 同一起点 */
+.ca-pill.has-unread { position: relative; overflow: hidden; }
+.ca-shine { display: none; }
+.ca-pill.has-unread .ca-shine {
+  display: block; position: absolute; top: 0; bottom: 0; left: -55%;
+  width: 50%; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .16) 45%, rgba(255, 255, 255, .05) 60%, transparent);
+  animation: caSweep 2.6s var(--ease) infinite;
+}
+@keyframes caSweep { 0% { transform: translateX(0); } 62%, 100% { transform: translateX(320%); } }
+.ca-pill.has-unread .ca-dot { animation: caBreath 2.6s var(--ease) infinite; }
+@keyframes caBreath {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 62%, transparent); }
+  55% { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.ca-pill.has-unread .ca-num { animation: caBadgePop 2.6s var(--ease) infinite; }
+@keyframes caBadgePop {
+  0%, 58%, 100% { transform: scale(1); }
+  70% { transform: scale(1.22); }
+  82% { transform: scale(.94); }
+  90% { transform: scale(1.06); }
+}
+
+.ca-txt {
+  display: flex; align-items: baseline; gap: 7px;
+  min-width: 0; overflow: hidden;
+  font-size: var(--fs-footnote); line-height: 1;
+}
+.ca-txt.ca-swap { animation: caSwap .35s var(--ease); }
+@keyframes caSwap { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* 固定标签「建/止」 */
+.ca-k { color: var(--label-2); font-weight: 500; font-size: 13px; }
+
+/* 事件数徽标：与高抛低吸胶囊的 B/S 圆徽标同款（实色圆 + 挖空数字，
+   直接复用 .hl-sig.is-sell 的红底红字），仅按数字宽度放宽圆形容纳两位数。 */
+.ca-num {
+  min-width: 18px; height: 18px; padding: 0 4px;
+  line-height: 18px; font-size: 11px;
+}
+
+/* —— 展开面板：贴在胶囊正下方，与 hl-panel 同款 —— */
+.ca-panel {
+  position: fixed; left: 4px; right: 4px; z-index: calc(var(--z-bar) + 5);
+  max-height: min(46vh, 430px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 20px; background: var(--surface-2);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.ca-panel[hidden] { display: none; }
+.ca-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
+.ca-head b { font-size: var(--fs-callout); font-weight: 600; }
+.ca-seg { display: flex; padding: 2px; border-radius: 10px; background: var(--surface-3); }
+.ca-seg button { padding: 4px 11px; border-radius: 8px; font-size: 12px; color: var(--label-2); }
+.ca-seg button.on { background: var(--surface); color: var(--label); font-weight: 600; }
+.ca-seg u { text-decoration: none; margin-left: 3px; font-size: 11px; color: var(--label-3); font-variant-numeric: tabular-nums; }
+
+.ca-list { flex: 1 1 auto; min-height: 0; padding: 0 8px 8px; overscroll-behavior: contain; }
+.ca-row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) max-content 72px;
+  align-items: center; gap: 8px;
+  padding: 9px 8px; border-radius: 12px; cursor: pointer;
+}
+.ca-row:active { background: var(--hover-fill); }
+.ca-rt { color: var(--label-3); font-size: 12px; }
+.ca-rn { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ca-rnm { color: var(--label); font-size: var(--fs-callout); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-rty-w { text-align: right; }
+.ca-rty {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 20px; padding: 0 8px 0 5px; border-radius: var(--r-pill);
+  font-size: 11px; font-style: normal; font-weight: 600; line-height: 1;
+  letter-spacing: .02em; white-space: nowrap;
+}
+.ca-rty.is-entry { background: var(--red-fill); color: var(--up); }
+.ca-rty.is-stop  { background: var(--green-fill); color: var(--down); }
+.ca-rty-d { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ca-rty.is-entry .ca-rty-d { background: var(--up); }
+.ca-rty.is-stop  .ca-rty-d { background: var(--down); }
+.ca-rv { text-align: right; font-size: var(--fs-callout); font-weight: 600; display: flex; flex-direction: column; gap: 1px; }
+.ca-rv small { font-size: 10px; font-weight: 400; color: var(--label-3); }
+
+.ca-empty { padding: 28px 0 24px; text-align: center; color: var(--label-2); font-size: var(--fs-callout); line-height: 1.6; }
+.ca-empty small { color: var(--label-3); font-size: var(--fs-caption); }

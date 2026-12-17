@@ -122,6 +122,40 @@
       }
     }
 
+    /* —— 建仓 / 止损价横线（2026-12-17）——
+       只在成本价落进当前价格量程时画：这就是用户说的「价格刚好在附近」。
+       建仓红线 / 止损绿线，右端小字带深色描边，避免与背景糊在一起。
+       量程 minP/maxP 已含 10%/12% 留白，所以「接近」天然有容差。 */
+    if (hasPrice && R.Store && R.Store.getCost) {
+      var cost = R.Store.getCost(S.selectedCode);
+      var lines = [
+        { v: cost.e, color: P.up || '#FF453A', label: '建仓' },
+        { v: cost.s, color: P.down || '#30D158', label: '止损' }
+      ];
+      var lineTop = PAD_T, lineBottom = PAD_T + plotH;
+      for (var li = 0; li < lines.length; li++) {
+        var lv = lines[li].v;
+        if (!(lv > 0) || lv < minP || lv > maxP) continue;
+        var ly = Math.max(lineTop + 1, Math.min(lineBottom - 1, yP(lv)));
+        var yy = ch.snap(ly);
+        ctx.save();
+        ctx.strokeStyle = lines[li].color;
+        ctx.lineWidth = Math.max(ch.hair, 1.2);
+        ctx.globalAlpha = .92;
+        ctx.beginPath(); ctx.moveTo(D.PAD_X, yy); ctx.lineTo(W - D.PAD_X, yy); ctx.stroke();
+        /* 右端标注：贴右缘、垂直居中于线，深色描边cheap */
+        ctx.globalAlpha = 1;
+        ctx.font = D.font(10, 700);
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round'; ctx.lineWidth = 3;
+        ctx.strokeStyle = '#141416';
+        ctx.strokeText(lines[li].label, W - D.PAD_X - 2, yy - 7);
+        ctx.fillStyle = lines[li].color;
+        ctx.fillText(lines[li].label, W - D.PAD_X - 2, yy - 7);
+        ctx.restore();
+      }
+    }
+
     /* —— 坐标轴文字 —— */
     var dp = cache.isEtf ? 3 : 2;
     ctx.font = D.font(11, 400); ctx.textBaseline = 'alphabetic';

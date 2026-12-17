@@ -46,12 +46,16 @@
             '<div class="wl-quote"><span class="wl-price num"></span><span class="wl-pill num"></span></div>' +
           '</div>' +
           '<div class="wl-flows">' +
-            '<div class="wl-flow"><span class="wl-flabel">主力资金·估</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
-            '<div class="wl-flow"><span class="wl-flabel">明盘</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
-            '<div class="wl-flow"><span class="wl-flabel">暗盘</span><span class="wl-fval num"><svg class="ic wl-farrow wl-farrow-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7"/></svg><svg class="ic wl-farrow wl-farrow-down" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg><span class="wl-fnum"></span></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">主力资金·估</span><span class="wl-fval num"><span class="wl-fnum"></span></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">明盘</span><span class="wl-fval num"><span class="wl-fnum"></span></span></div>' +
+            '<div class="wl-flow"><span class="wl-flabel">暗盘</span><span class="wl-fval num"><span class="wl-fnum"></span></span></div>' +
+            /* 建仓 / 止损价（2026-12-17）：占用原右侧 chevron 的空间，横排两枚紧凑字段；
+               颜色跟随分时线：建红 / 止绿。0（未设置）显示灰色短横。 */
+            '<div class="wl-costs">' +
+              '<span class="wl-cost-item is-entry" title="建仓价"><i class="wl-cost-k">建</i><b class="wl-cost-v num">--</b></span>' +
+              '<span class="wl-cost-item is-stop" title="止损价"><i class="wl-cost-k">止</i><b class="wl-cost-v num">--</b></span>' +
+            '</div>' +
           '</div>' +
-          '<span class="wl-chevron" aria-hidden="true">' +
-            '<svg class="ic"><use href="#i-chevron-down"/></svg></span>' +
         '</div>' +
       '</div>' +
       '<div class="wl-expand"><div class="wl-expand-clip"></div></div>';
@@ -71,7 +75,11 @@
       mainTotal: vals[0],
       mainOpen: vals[1],
       darkDelta: vals[2],
-      mainTotalLabel: el.querySelectorAll('.wl-flabel')[0]
+      mainTotalLabel: el.querySelectorAll('.wl-flabel')[0],
+      costEntry: el.querySelector('.wl-cost-item.is-entry .wl-cost-v'),
+      costStop: el.querySelector('.wl-cost-item.is-stop .wl-cost-v'),
+      costEntryBox: el.querySelector('.wl-cost-item.is-entry'),
+      costStopBox: el.querySelector('.wl-cost-item.is-stop')
     };
   }
 
@@ -123,6 +131,14 @@
     setFlow(r.darkDelta, deltaWan);
     /* 有东财真值就标「主力资金」，没有才标「主力资金·估」，避免把估算值冒充真值 */
     R.setText(r.mainTotalLabel, hasTruth ? '主力资金' : '主力资金·估');
+
+    /* 建仓 / 止损价：未设置显示灰色「--」；ETF 用 3 位小数，股票 2 位 */
+    var cv = R.Store.getCost(stk.code);
+    var costDp = etf ? 3 : 2;
+    R.setText(r.costEntry, cv.e > 0 ? cv.e.toFixed(costDp) : '--');
+    R.setText(r.costStop, cv.s > 0 ? cv.s.toFixed(costDp) : '--');
+    R.setClass(r.costEntryBox, 'wl-cost-item is-entry' + (cv.e > 0 ? ' has-val' : ''));
+    R.setClass(r.costStopBox, 'wl-cost-item is-stop' + (cv.s > 0 ? ' has-val' : ''));
 
     var active = stk.code === S.selectedCode;
     var wasExpanded = r.el.classList.contains('is-expanded');

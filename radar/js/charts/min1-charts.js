@@ -91,6 +91,35 @@
     return demoCache;
   }
 
+  /* 当日分时的归属交易日：intraday 每根带 date（buildDetail 已补），缺省退回 priceCache.dataDate。 */
+  function intradayDate() {
+    var cache = S.seriesCache[S.selectedCode];
+    var intraday = cache && cache.intraday;
+    var last = intraday && intraday.length ? intraday[intraday.length - 1] : null;
+    var d = (last && last.date) || '';
+    if (!d) {
+      var pc = S.priceCache && S.priceCache[S.selectedCode];
+      d = (pc && pc.dataDate) || '';
+    }
+    return d || '';
+  }
+
+  /* 指标预热只能拼「严格早于当日」的历史 1 分钟 K 线。
+     2026-12-17 修：旧实现取 intraday[last].date，而 intraday 根本没有 date 字段 →
+     lastDate 恒为 ''，`!lastDate` 把全部 k1（含当日）拼了进来；当日 k1 已带全天成交额，
+     intraday 又没有 date/amt，日切与 vwap 累计被摊薄到一半 → 成片假高抛。
+     现在：认不出当日日期就不拼 hist（宁可不预热，也不许把当日 K 线混进来）。 */
+  function histBarsOf(intraday, k1) {
+    if (!intraday || !intraday.length || !k1 || !k1.length) return null;
+    var lastDate = intradayDate();
+    if (!lastDate) return null;
+    var hist = [];
+    for (var i = 0; i < k1.length; i++) {
+      if (k1[i] && k1[i].date && k1[i].date < lastDate) hist.push(k1[i]);
+    }
+    return hist.length ? hist : null;
+  }
+
   function getMin1Data() {
     if (USE_MIN1_DEMO) return buildDemoData();
     var cache = S.seriesCache[S.selectedCode];
@@ -100,17 +129,11 @@
     var intraday = cache.intraday;
     var k1 = cache.kline1m;
     var bars = intraday;
-    var sig = intraday.length + '|' + (intraday[intraday.length - 1].price || 0) + '|' + (intraday[intraday.length - 1].vol || 0) + '|' + (k1 ? k1.length : 0);
+    var sig = intraday.length + '|' + (intraday[intraday.length - 1].price || 0) + '|' + (intraday[intraday.length - 1].vol || 0) + '|' + (k1 ? k1.length : 0) + '|' + intradayDate();
 
     if (!cache._min1Res || cache._min1Sig !== sig) {
-      if (k1 && k1.length > intraday.length) {
-        var lastDate = intraday[intraday.length - 1].date || '';
-        var hist = [];
-        for (var i = 0; i < k1.length; i++) {
-          if (!lastDate || (k1[i].date && k1[i].date < lastDate)) hist.push(k1[i]);
-        }
-        bars = hist.concat(intraday);
-      }
+      var hist = histBarsOf(intraday, k1);
+      if (hist) bars = hist.concat(intraday);
       var res = R.Min1Ind.compute(bars);
       var offset = bars.length - intraday.length;
       /* 信号锁存（2026-12-15 P0）：冲高回落 / 序列重建都不撤销已出现的信号。

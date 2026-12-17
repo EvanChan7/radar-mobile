@@ -547,6 +547,26 @@
       intraday = prevCache.intraday; hasFlow = !!prevCache.hasFlow;
     }
 
+    /* 2026-12-17 修：intraday 每根必须带上「归属交易日 date」与「分钟成交额 amt」。
+       · date 缺失 → min1-indicators 的日切（DATE 变化才重置累计）认不出新的一天；
+         历史 k1 与今日分时拼在一起时，vwap 会把昨日 / 重复量额一起累计（摊薄到一半），
+         C > vwap*1.03 被放大成片假高抛 —— 两台手机一台有 k1 一台没有，表现就不一样。
+       · amt 缺失 → compute 的 cumAmt 恒为 0，只能退回 pts.vwap；补上后
+         图上信号与后台 hlOfPrices 用同一口径的 vwap。 */
+    var intraDate = (S.priceCache[code] && S.priceCache[code].dataDate) ||
+      (plist.length ? (plist[plist.length - 1].date || plist[0].date || '') : '') || '';
+    if (intraDate) {
+      for (var ud = 0; ud < intraday.length; ud++) {
+        var pu = intraday[ud];
+        if (!pu) continue;
+        if (!pu.date) pu.date = intraDate;
+        if (!(pu.amt > 0)) {
+          var am = priceByTime[pu.time];
+          if (am && am.amt > 0) pu.amt = am.amt;
+        }
+      }
+    }
+
     /* 暗盘：有分钟资金流时先做价量兜底估算；有东财暗盘真值时无论是否有分钟流均应用真值桥接 */
     var darkInfo = hasFlow ? estimateDark(code, intraday) : null;
     if (intraday.length && !isFundStock(code)) {
@@ -930,7 +950,7 @@
         date: p.date || 'today', time: p.time, slotIdx: p.slotIdx,
         open: p.open > 0 ? p.open : px, price: c,
         high: hi, low: p.low > 0 ? p.low : px,
-        vol: p.vol || 0, amt: (p.vol || 0) * 100 * px, vwap: p.vwap || px
+        vol: p.vol || 0, amt: (p.amt > 0) ? p.amt : ((p.vol || 0) * 100 * px), vwap: p.vwap || px
       };
     }
     return bars;

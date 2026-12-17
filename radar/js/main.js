@@ -114,6 +114,7 @@
     if (R.WatchGroups) R.WatchGroups.render();
     if (R.HoldPnl) R.HoldPnl.render();
     if (R.HlAlerts) R.HlAlerts.render();
+    if (R.CostAlertsUI) R.CostAlertsUI.render();  /* 每轮心跳扫描建仓/止损到价 */
     if (R.Overview) R.Overview.render();
 
     if (stk) {
@@ -877,11 +878,16 @@
     R.ScrollFade.init();
     if (R.ScanStock) R.ScanStock.init();
     if (R.ListSort) R.ListSort.init();
+    /* 建仓 / 止损价入口：同标签页跳到 cost.html，返回时整页重载读到最新存档 */
+    var costBtn = $('fabCostBtn');
+    if (costBtn) costBtn.addEventListener('click', function () { location.href = 'cost.html'; });
     R.Watchlist.init();
     if (R.WatchGroups) R.WatchGroups.init();
     if (R.HoldPnl) R.HoldPnl.init();
     if (R.HlWatch) R.HlWatch.init();        /* 高抛低吸监控：先于胶囊启动，feed 就绪后胶囊才有数据 */
     if (R.HlAlerts) R.HlAlerts.init();
+    if (R.CostAlerts) R.CostAlerts.init();  /* 建仓/止损到价提醒：model 先于胶囊 */
+    if (R.CostAlertsUI) R.CostAlertsUI.init();
     if (R.Overview) R.Overview.init();
     if (R.SubEditor) R.SubEditor.init();
     R.RadarPanel.init();

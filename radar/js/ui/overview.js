@@ -32,7 +32,7 @@
   function switchTab(tab) {
     if (tab !== 'list' && tab !== 'overview' && tab !== 'kline') return;
     activeTab = tab;
-    var pList = $('tabList'), pOv = $('tabOverview'), pKline = $('tabKline'), fab = $('fabAddBtn'), fabKline = $('fabKlineSearchBtn'), fabSort = $('fabSortBtn');
+    var pList = $('tabList'), pOv = $('tabOverview'), pKline = $('tabKline'), fab = $('fabAddBtn'), fabKline = $('fabKlineSearchBtn'), fabSort = $('fabSortBtn'), fabCost = $('fabCostBtn');
     var topbar = document.querySelector('.topbar');
     if (pList) pList.hidden = (tab !== 'list');
     if (pOv) pOv.hidden = (tab !== 'overview');
@@ -44,6 +44,7 @@
     if (fab) fab.classList.toggle('is-hidden', tab !== 'list');
     if (fabKline) fabKline.classList.toggle('is-hidden', tab !== 'kline');
     if (fabSort) fabSort.classList.toggle('is-hidden', tab !== 'list');
+    if (fabCost) fabCost.classList.toggle('is-hidden', tab !== 'list');
     if (tab !== 'kline') document.body.classList.remove('m-kline-sheet-open');
     if (R.ListSort && R.ListSort.close) R.ListSort.close();
     syncKlineFrame(tab === 'kline');
