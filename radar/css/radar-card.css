@@ -97,9 +97,14 @@
   margin: 0 0 3px;
 }
 .m-min1-signals[hidden] { display: none; }
-.m-sig-high[hidden], .m-sig-low[hidden] { display: none; }
-.m-sig-high { color: var(--chart-up, #FF453A); }
-.m-sig-low { color: var(--chart-down, #30D158); }
+.m-sig-high[hidden], .m-sig-low[hidden], .m-sig-top[hidden] { display: none; }
+/* 通达信原版语义：高抛哨兵绿 / 低吸潜伏红 / 冲高逃顶黄 */
+.m-sig-high { color: #30D158; }
+.m-sig-low { color: #FF453A; }
+.m-sig-top { color: #FFD60A; }
+/* 小西八主图：卖（原高抛位）红 / 买（原低吸位）绿 */
+.m-min1-signals.is-xb .m-sig-high { color: var(--chart-up, #FF453A); }
+.m-min1-signals.is-xb .m-sig-low { color: var(--chart-down, #30D158); }
 
 /* —— 右上角主力意图判断精简胶囊 —— */
 .m-intent-pill {
@@ -128,6 +133,8 @@
 .chart-box .cv-over { touch-action: pan-y; cursor: crosshair; }
 .h-trend { height: 210px; }
 .h-volume { height: 76px; }
+/* 通达信独立副图（高抛哨兵 / 冲高逃顶 / 低吸潜伏）：桌面版窄屏口径 80px */
+.h-tdx { height: 80px; }
 /* 波段信号灯 / BOLL(20,2)：高度与版面照搬 K 线页副图（AI_H=152 / SUB_H=114），
    图形、字号、三角尺寸、事件带比例全部由 charts/kline-panes.js 原样绘制；
    画布透明无卡片底板，已按需求去掉 K 线页的圆角背景 */
@@ -215,3 +222,5 @@
 .m-rt-r { font-family: "MiSans Num Text", var(--font); font-size: 11px; font-weight: 400; color: var(--label-2); }
 
 .is-etf .m-flow-only { display: none !important; }
+/* 通达信三张副图对 ETF 不显示（同桌面版 body.is-etf 规则） */
+.is-etf #subHighSentinel, .is-etf #subTopEscape, .is-etf #subLowDive { display: none !important; }

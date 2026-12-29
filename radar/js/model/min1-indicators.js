@@ -1,33 +1,38 @@
 /* ============================================================
-   model/min1-indicators.js · 1 分钟分时图三大修正版指标计算引擎
-   1. 01_现均差_分时修正版
-   2. 02_低吸潜伏_分时修正版
-   3. 03_高抛哨兵_分时修正版（用于 1 分主图信号 + 副图柱状图）
+   model/min1-indicators.js · 分时（1 分钟）通达信公式引擎
+   ------------------------------------------------------------
+   2026-12-28 按用户要求一比一还原《蜻蜓保命12套件.txt》：
+     · 第 6 节「高抛哨兵」（档位=3，按价格缩放=1）
+     · 第 7 节「冲高逃顶」（档位=2）
+     · 第 8 节「低吸潜伏」（档位=2）
+   逐行照抄通达信公式，不额外添加去重 / 滤波 / 冷却等自创逻辑。
+   同一份 compute() 输出三条独立序列：
+     highVal / highActive / highTrigger  → 高抛哨兵
+     topVal  / topActive  / topTrigger   → 冲高逃顶
+     lowVal  / lowActive  / lowTrigger   → 低吸潜伏
+   字段名沿用 high/low 以兼容既有锁存（hl-latch）与监控链路。
+
+   输入：bars = [{ date, time, slotIdx, open, price(收盘), high, low, vol(手), amt(元), vwap }]
    ============================================================ */
 (function (R) {
   'use strict';
 
+  /* 通达信 SMA(X, N, M)：(M*X + (N-M)*SMA') / N */
   function sma(arr, n, m) {
     var len = arr.length, out = new Array(len);
     if (!len) return out;
     out[0] = arr[0];
-    for (var i = 1; i < len; i++) {
-      out[i] = (m * arr[i] + (n - m) * out[i - 1]) / n;
-    }
+    for (var i = 1; i < len; i++) out[i] = (m * arr[i] + (n - m) * out[i - 1]) / n;
     return out;
   }
-
   function ema(arr, n) {
     var len = arr.length, out = new Array(len);
     if (!len) return out;
     var k = 2 / (n + 1);
     out[0] = arr[0];
-    for (var i = 1; i < len; i++) {
-      out[i] = k * arr[i] + (1 - k) * out[i - 1];
-    }
+    for (var i = 1; i < len; i++) out[i] = k * arr[i] + (1 - k) * out[i - 1];
     return out;
   }
-
   function ma(arr, n) {
     var len = arr.length, out = new Array(len), sum = 0;
     for (var i = 0; i < len; i++) {
@@ -37,46 +42,40 @@
     }
     return out;
   }
-
   function hhv(arr, n, i) {
-    var start = n > 0 ? Math.max(0, i - n + 1) : 0;
-    var mx = -Infinity;
+    var start = n > 0 ? Math.max(0, i - n + 1) : 0, mx = -Infinity;
     for (var j = start; j <= i; j++) if (arr[j] > mx) mx = arr[j];
     return mx;
   }
-
   function llv(arr, n, i) {
-    var start = n > 0 ? Math.max(0, i - n + 1) : 0;
-    var mn = Infinity;
+    var start = n > 0 ? Math.max(0, i - n + 1) : 0, mn = Infinity;
     for (var j = start; j <= i; j++) if (arr[j] < mn) mn = arr[j];
     return mn;
   }
-
   function sumWin(arr, n, i) {
-    var start = n > 0 ? Math.max(0, i - n + 1) : 0;
-    var s = 0;
+    var start = n > 0 ? Math.max(0, i - n + 1) : 0, s = 0;
     for (var j = start; j <= i; j++) s += arr[j];
     return s;
   }
-
   function countWin(boolArr, n, i) {
-    var start = n > 0 ? Math.max(0, i - n + 1) : 0;
-    var c = 0;
+    var start = n > 0 ? Math.max(0, i - n + 1) : 0, c = 0;
     for (var j = start; j <= i; j++) if (boolArr[j]) c++;
     return c;
   }
+  /* COUNT(REF(X,1),N) 在 i 处 = X[i-1..i-N] 中为真的个数 */
+  function countRef1(boolArr, n, i) {
+    var end = i - 1, start = Math.max(0, end - n + 1), c = 0;
+    for (var j = start; j <= end; j++) if (boolArr[j]) c++;
+    return c;
+  }
+  function ref(arr, i, k) { return arr[Math.max(0, i - k)]; }
 
-  /**
-   * bars: [{ date, time, slotIdx, open, price (close), high, low, vol (手), amt (元), vwap }]
-   * 返回与 bars 等长的结果对象，并给出 todayStart 下标（当日首根 K 线）。
-   */
   function compute(bars) {
     var n = bars ? bars.length : 0;
     if (!n) return null;
 
     var C = new Array(n), O = new Array(n), H = new Array(n), L = new Array(n);
-    var V = new Array(n), AMT = new Array(n), DATE = new Array(n);
-    var i;
+    var V = new Array(n), AMT = new Array(n), DATE = new Array(n), i;
     for (i = 0; i < n; i++) {
       var b = bars[i];
       C[i] = b.price > 0 ? b.price : (i > 0 ? C[i - 1] : 0);
@@ -88,45 +87,40 @@
       DATE[i] = b.date || '';
     }
 
-    /* —— 日内重置基准 —— */
+    /* ===== 当天累计均价（含量纲自适应）
+       首根:=DATE<>REF(DATE,1);  N日:=BARSLAST(首根)+1;
+       日内根数:=IF(BARSCOUNT(C)>300,N日,BARSCOUNT(C)); ===== */
     var dayBars = new Array(n), vwap = new Array(n), todayStart = 0;
     var cumAmt = 0, cumVol = 0, dayCount = 0;
     for (i = 0; i < n; i++) {
       var isFirst = (i === 0) || (DATE[i] && DATE[i - 1] && DATE[i] !== DATE[i - 1]);
-      if (isFirst) {
-        cumAmt = 0; cumVol = 0; dayCount = 0;
-        todayStart = i;
-      }
+      if (isFirst) { cumAmt = 0; cumVol = 0; dayCount = 0; todayStart = i; }
       dayCount++;
-      dayBars[i] = dayCount;
+      dayBars[i] = (i + 1 > 300) ? dayCount : (i + 1);
       cumAmt += AMT[i];
       cumVol += V[i] * 100;
-      if (cumVol > 0 && cumAmt > 0) {
-        vwap[i] = cumAmt / cumVol;
-      } else {
-        vwap[i] = (bars[i].vwap > 0) ? bars[i].vwap : C[i];
-      }
+      if (cumVol > 0 && cumAmt > 0) vwap[i] = cumAmt / cumVol;
+      else vwap[i] = (bars[i].vwap > 0) ? bars[i].vwap : C[i];
     }
-
-    /* —— 1. 现均差 —— */
-    var diff = new Array(n), bias = new Array(n), diffOut = new Array(n);
+    var rawAvg = new Array(n), avgLine = new Array(n);
     for (i = 0; i < n; i++) {
-      var d = C[i] - vwap[i];
-      diff[i] = d;
-      bias[i] = vwap[i] > 0 ? (d / vwap[i]) * 100 : 0;
-      diffOut[i] = (d >= -0.0005 && d <= 0.0005) ? 0 : d;
+      var dayAmt = sumWin(AMT, dayBars[i], i);
+      var dayVol = sumWin(V, dayBars[i], i) * 100;
+      rawAvg[i] = dayVol > 0 ? dayAmt / dayVol : C[i];
+      avgLine[i] = rawAvg[i] > C[i] * 2 ? rawAvg[i] / 100
+        : (rawAvg[i] < C[i] * 0.5 ? rawAvg[i] * 100 : rawAvg[i]);
     }
 
-    /* —— 共用 EMA(C,5)-EMA(C,12) 与 RSI 多层平滑 —— */
+    /* ===== 公共：MACD / RSI三级平滑 ===== */
+    var macdDiffTmp = new Array(n);
     var ema5 = ema(C, 5), ema12 = ema(C, 12);
-    var macdDiff = new Array(n);
-    for (i = 0; i < n; i++) macdDiff[i] = ema5[i] - ema12[i];
-    var macdDea = ema(macdDiff, 9);
+    for (i = 0; i < n; i++) macdDiffTmp[i] = ema5[i] - ema12[i];
+    var macdDea = ema(macdDiffTmp, 9);
 
-    var rsiNumRaw = new Array(n), rsiDenRaw = new Array(n);
-    rsiNumRaw[0] = 0; rsiDenRaw[0] = 0;
-    for (i = 1; i < n; i++) {
-      var dc = C[i] - C[i - 1];
+    var lc = new Array(n), rsiNumRaw = new Array(n), rsiDenRaw = new Array(n);
+    for (i = 0; i < n; i++) {
+      lc[i] = i > 0 ? C[i - 1] : C[0];
+      var dc = C[i] - lc[i];
       rsiNumRaw[i] = Math.max(dc, 0);
       rsiDenRaw[i] = Math.abs(dc);
     }
@@ -137,7 +131,6 @@
       rsiAbs[i] = raw > 100 ? 100 : (raw < 0 ? 0 : raw);
     }
     var shortLine = ema(rsiAbs, 5), midLine = ema(shortLine, 8), longLine = ema(midLine, 13);
-
     var midGeLong = new Array(n), midLtLong = new Array(n), midGtLong = new Array(n);
     for (i = 0; i < n; i++) {
       midGeLong[i] = midLine[i] >= longLine[i];
@@ -145,170 +138,185 @@
       midGtLong[i] = midLine[i] > longLine[i];
     }
 
-    /* —— 2. 低吸潜伏 —— */
-    var lowNumRaw = new Array(n), lowDenRaw = new Array(n);
-    lowNumRaw[0] = 0; lowDenRaw[0] = 0;
-    for (i = 1; i < n; i++) {
-      var dLow = C[i] - C[i - 1];
-      lowNumRaw[i] = Math.abs(dLow);
-      lowDenRaw[i] = Math.max(dLow, 0);
-    }
-    var lowNumSma = sma(lowNumRaw, 13, 1), lowDenSma = sma(lowDenRaw, 20, 1);
-    var lowVar2 = new Array(n);
-    for (i = 0; i < n; i++) lowVar2[i] = lowDenSma[i] > 0 ? lowNumSma[i] / lowDenSma[i] : 0;
-    var lowVar3 = ema(lowVar2, 10);
-    var lowCondArr = new Array(n);
-    for (i = 0; i < n; i++) lowCondArr[i] = C[i] <= llv(C, 44, i) ? lowVar3[i] : 0;
-    var lowVar5 = ema(lowCondArr, 3);
-    var maV240 = ma(V, 240);
-
-    var greenZone = new Array(n), lowSigRaw = new Array(n);
-    var lastMidGe = -1, lastMidLt = -1, cntMidLt = 0;
+    /* 高位:=BARSLAST(中线>=长线)<BARSLAST(中线<长线) OR COUNT(中线>长线,日内根数)=0;
+       低位:=BARSLAST(中线>=长线)>BARSLAST(中线<长线) OR COUNT(中线<长线,日内根数)=0;
+       从未成立的一侧按「自首根起的根数」计（=i+1），与通达信 BARSLAST 一致。 */
+    var isHighPos = new Array(n), isLowPos = new Array(n);
+    var lastGe = -1, lastLt = -1;
     for (i = 0; i < n; i++) {
-      if (midGeLong[i]) lastMidGe = i;
-      if (midLtLong[i]) { lastMidLt = i; cntMidLt++; }
-      var barsGe = lastMidGe >= 0 ? (i - lastMidGe) : 1e9;
-      var barsLt = lastMidLt >= 0 ? (i - lastMidLt) : 1e9;
-      var isLowPos = barsGe > barsLt || cntMidLt === 0;
-
-      greenZone[i] = macdDea[i] >= macdDiff[i];
-      var stat5 = countWin(greenZone, 5, i) > 0;
-      var nearAvg = C[i] < vwap[i] * 1.003;
-      var volOk = V[i] > maV240[i];
-      var refC5 = i >= 5 ? C[i - 5] : C[0];
-      var avgSpeedOk = Math.trunc(((C[i] - refC5) / 5) * 100000000) < -0.0111 * 100000000;
-      var var5Up = i > 0 && lowVar5[i] > lowVar5[i - 1];
-      lowSigRaw[i] = var5Up && stat5 && nearAvg && volOk && isLowPos && avgSpeedOk;
-    }
-    var lowVal = new Array(n), lowActive = new Array(n);
-    for (i = 0; i < n; i++) {
-      lowActive[i] = countWin(lowSigRaw, 5, i) > 0;
-      lowVal[i] = lowActive[i] ? lowVar5[i] : 0;
+      if (midGeLong[i]) lastGe = i;
+      if (midLtLong[i]) lastLt = i;
+      var bGe = lastGe >= 0 ? (i - lastGe) : (i + 1);
+      var bLt = lastLt >= 0 ? (i - lastLt) : (i + 1);
+      isHighPos[i] = (bGe < bLt) || (countWin(midGtLong, dayBars[i], i) === 0);
+      isLowPos[i] = (bGe > bLt) || (countWin(midLtLong, dayBars[i], i) === 0);
     }
 
-    /* —— 3. 高抛哨兵 —— */
-    var ohlc4 = new Array(n);
+    /* ===== 6 高抛哨兵（档位=3，按价格缩放=1）===== */
+    var ohlc4 = new Array(n), hv1 = new Array(n), hv2NumRaw = new Array(n), hv2DenRaw = new Array(n);
     for (i = 0; i < n; i++) ohlc4[i] = (L[i] + O[i] + C[i] + H[i]) / 4;
-    var highNumRaw = new Array(n), highDenRaw = new Array(n);
-    highNumRaw[0] = 0; highDenRaw[0] = 0;
-    for (i = 1; i < n; i++) {
-      var hv1 = ohlc4[i - 1];
-      highNumRaw[i] = Math.abs(H[i] - hv1);
-      highDenRaw[i] = Math.max(H[i] - hv1, 0);
+    for (i = 0; i < n; i++) {
+      hv1[i] = i > 0 ? ohlc4[i - 1] : ohlc4[0];
+      hv2NumRaw[i] = Math.abs(H[i] - hv1[i]);
+      hv2DenRaw[i] = Math.max(H[i] - hv1[i], 0);
     }
-    var highNumSma = sma(highNumRaw, 13, 1), highDenSma = sma(highDenRaw, 20, 1);
-    var highVar2 = new Array(n);
-    for (i = 0; i < n; i++) highVar2[i] = highDenSma[i] > 0 ? highNumSma[i] / highDenSma[i] : 0;
-    var highVar3 = ema(highVar2, 10);
-    var highCondArr = new Array(n);
-    for (i = 0; i < n; i++) highCondArr[i] = H[i] >= hhv(H, 44, i) ? highVar3[i] : 0;
-    var highVar5 = ema(highCondArr, 3);
+    var hv2NumSma = sma(hv2NumRaw, 13, 1), hv2DenSma = sma(hv2DenRaw, 20, 1);
+    var hv2 = new Array(n);
+    for (i = 0; i < n; i++) hv2[i] = hv2DenSma[i] > 0 ? hv2NumSma[i] / hv2DenSma[i] : 0;
+    var hv3 = ema(hv2, 10), hv5In = new Array(n);
+    for (i = 0; i < n; i++) hv5In[i] = H[i] >= hhv(H, 44, i) ? hv3[i] : 0;
+    var hv5 = ema(hv5In, 3);
 
-    var refC5Arr = new Array(n), xyArr = new Array(n), xxArr = new Array(n);
+    var dev = new Array(n);
+    for (i = 0; i < n; i++) dev[i] = avgLine[i] > 0 ? ((C[i] - avgLine[i]) / avgLine[i]) * 100 : 0;
+
+    /* 回归斜率与速率（与源码逐字对应） */
+    var refC5 = new Array(n), xy = new Array(n), xx = new Array(n);
     for (i = 0; i < n; i++) {
-      var rc5 = i >= 5 ? C[i - 5] : C[0];
-      refC5Arr[i] = rc5;
-      xyArr[i] = rc5 * C[i];
-      xxArr[i] = rc5 * rc5;
+      var rc5 = ref(C, i, 5);
+      refC5[i] = rc5; xy[i] = rc5 * C[i]; xx[i] = rc5 * rc5;
     }
-    var regSlope = new Array(n);
+    var slope = new Array(n);
     for (i = 0; i < n; i++) {
-      var sX = sumWin(refC5Arr, 5, i), sY = sumWin(C, 5, i);
-      var sXY = sumWin(xyArr, 5, i), sXX = sumWin(xxArr, 5, i);
-      var denom = Math.max(5 * sXX - sX * sX, 0.000001);
-      regSlope[i] = (5 * sXY - sX * sY) / denom;
+      var sX = sumWin(refC5, 5, i), sY = sumWin(C, 5, i);
+      var sXY = sumWin(xy, 5, i), sXX = sumWin(xx, 5, i);
+      slope[i] = (5 * sXY - sX * sY) / Math.max(5 * sXX - sX * sX, 0.000001);
     }
-    var maSlope5 = ma(regSlope, 5), speed = new Array(n), speedGt1 = new Array(n);
+    var speed = new Array(n), speedGt1 = new Array(n), avgSpeed = new Array(n);
+    var slopeMa5 = ma(slope, 5);
     for (i = 0; i < n; i++) {
-      speed[i] = Math.abs(regSlope[i] - maSlope5[i]);
+      speed[i] = Math.abs(slope[i] - slopeMa5[i]);
       speedGt1[i] = speed[i] > 1;
+      avgSpeed[i] = (C[i] - refC5[i]) / 5;
     }
 
-    var redZone = new Array(n), highTrigger = new Array(n), highVal = new Array(n), highActive = new Array(n);
-    lastMidGe = -1; lastMidLt = -1;
-    var cntMidGt = 0, lastTrigIdx = -1;
+    var deaLeDiff = new Array(n), highRedZone = new Array(n);
+    for (i = 0; i < n; i++) deaLeDiff[i] = macdDea[i] <= macdDiffTmp[i];
+    for (i = 0; i < n; i++) highRedZone[i] = countWin(deaLeDiff, 5, i) > 0;
+
+    var highTrigger = new Array(n), highActive = new Array(n), highVal = new Array(n);
+    var lastHighTrig = -1;
     for (i = 0; i < n; i++) {
-      if (midGeLong[i]) lastMidGe = i;
-      if (midLtLong[i]) lastMidLt = i;
-      if (midGtLong[i]) cntMidGt++;
-      var barsGe2 = lastMidGe >= 0 ? (i - lastMidGe) : 1e9;
-      var barsLt2 = lastMidLt >= 0 ? (i - lastMidLt) : 1e9;
-      var isHighPos = barsGe2 < barsLt2 || cntMidGt === 0;
-
-      redZone[i] = macdDea[i] <= macdDiff[i];
-      var statRed5 = countWin(redZone, 5, i) > 0;
-      var aboveAvg3 = vwap[i] > 0 && C[i] > vwap[i] * 1.03;
-
-      var dayMaxBias = hhv(bias, dayBars[i], i);
-      var b1 = i >= 1 ? bias[i - 1] : bias[0];
-      var b2 = i >= 2 ? bias[i - 2] : bias[0];
-      var minB12 = Math.min(b1, b2);
-      var cross1 = dayBars[i] > 2 && bias[i] > 3 && minB12 < 3 && bias[i] >= dayMaxBias;
-      var cross2 = dayBars[i] > 2 && bias[i] > 4 && minB12 < 4 && bias[i] >= dayMaxBias;
-      var cross3 = dayBars[i] > 2 && bias[i] > 5 && minB12 < 5 && bias[i] >= dayMaxBias;
-
-      var speedAcc = i > 0 ? (speed[i] - speed[i - 1]) : 0;
-      var avgSpd = ((C[i] - refC5Arr[i]) / 5) * 10000;
-      var condSpeed = countWin(speedGt1, 5, i) > 0 && speedAcc < 0;
-
-      var sig0 = (i > 0 && highVar5[i] < highVar5[i - 1]) && highVar5[i] > 0.01 &&
-                 statRed5 && isHighPos && avgSpd > 99.999 &&
-                 (i > 0 && C[i] !== C[i - 1]) && condSpeed && aboveAvg3;
-      var sig1 = (cross1 || cross2 || cross3) && (avgSpd > 999.999 || condSpeed);
-
+      var nb = dayBars[i];
+      var dayMaxDev = hhv(dev, nb, i);
+      var d1 = ref(dev, i, 1), d2 = ref(dev, i, 2), minD12 = Math.min(d1, d2);
+      var devCross = (dev[i] > 3 && minD12 < 3 && dev[i] >= dayMaxDev) ||
+                     (dev[i] > 4 && minD12 < 4 && dev[i] >= dayMaxDev) ||
+                     (dev[i] > 5 && minD12 < 5 && dev[i] >= dayMaxDev);
+      var priceBase = C[i] / 10;
+      var condSpeed = countWin(speedGt1, 5, i) > 0 && (i > 0 ? speed[i] - speed[i - 1] : 0) < 0;
+      var sig0 = (i > 0 && hv5[i] < hv5[i - 1]) && hv5[i] > 0.01 &&
+                 highRedZone[i] && isHighPos[i] &&
+                 avgSpeed[i] > 0.0099999 * priceBase &&
+                 C[i] !== ref(C, i, 1) && condSpeed;
+      /* 档位=3 → 高_均线上:=IF(档位=3,1,...)，恒为真 */
+      var sig1 = devCross && (avgSpeed[i] > 0.0999999 * priceBase || condSpeed);
       highTrigger[i] = sig0 || sig1;
-      if (highTrigger[i]) lastTrigIdx = i;
-      var daysSince = lastTrigIdx >= 0 ? (i - lastTrigIdx) : 1e9;
+      if (highTrigger[i]) lastHighTrig = i;
       highActive[i] = countWin(highTrigger, 5, i) > 0;
-      if (highTrigger[i]) highVal[i] = highVar5[i];
-      else if (daysSince === 1) highVal[i] = highVar5[lastTrigIdx] * 0.45;
-      else if (daysSince === 2) highVal[i] = highVar5[lastTrigIdx] * 0.25;
-      else if (daysSince === 3) highVal[i] = highVar5[lastTrigIdx] * 0.15;
-      else if (daysSince === 4) highVal[i] = highVar5[lastTrigIdx] * 0.075;
+      var daysH = lastHighTrig >= 0 ? (i - lastHighTrig) : 1e9;
+      if (highTrigger[i]) highVal[i] = hv5[i];
+      else if (daysH === 1) highVal[i] = hv5[lastHighTrig] * 0.45;
+      else if (daysH === 2) highVal[i] = hv5[lastHighTrig] * 0.25;
+      else if (daysH === 3) highVal[i] = hv5[lastHighTrig] * 0.15;
+      else if (daysH === 4) highVal[i] = hv5[lastHighTrig] * 0.075;
       else highVal[i] = 0;
+      if (!highActive[i]) highVal[i] = 0;
+    }
+
+    /* ===== 7 冲高逃顶（档位=2）===== */
+    var devHighArr = new Array(n);
+    for (i = 0; i < n; i++) devHighArr[i] = avgLine[i] > 0 ? ((H[i] - avgLine[i]) / avgLine[i]) * 100 : 0;
+    var topTrigger = new Array(n), topActive = new Array(n), topVal = new Array(n), baseTopArr = new Array(n);
+    var lastDayHighIdx = -1, lastTopTrig = -1;
+    for (i = 0; i < n; i++) {
+      var nbT = dayBars[i];
+      var dayHigh = hhv(H, nbT, i);
+      var rushDev = hhv(devHighArr, nbT, i);
+      var newDayHigh = H[i] >= dayHigh;
+      if (newDayHigh) lastDayHighIdx = i;
+      var distHigh = lastDayHighIdx >= 0 ? (i - lastDayHighIdx) : (i + 1);
+      var n3 = Math.min(3, nbT);
+      var shortAvg = sumWin(C, n3, i) / n3;
+      var dropPct = dayHigh > 0 ? ((dayHigh - C[i]) / dayHigh) * 100 : 0;
+      var baseTop = nbT >= 3 && nbT <= 60 &&
+                    rushDev >= 1.5 &&
+                    dropPct >= Math.max(0.3, rushDev * 0.35) &&
+                    distHigh >= 2 && C[i] < shortAvg && C[i] < ref(C, i, 1) &&
+                    C[i] > avgLine[i];
+      /* 信号顶:=基础顶 AND COUNT(REF(基础顶,1),冷却根数)=0; 冷却根数=8 */
+      baseTopArr[i] = baseTop;
+      topTrigger[i] = baseTop && countRef1(baseTopArr, 8, i) === 0;
+      if (topTrigger[i]) lastTopTrig = i;
+      topActive[i] = countWin(topTrigger, 5, i) > 0;
+      var daysT = lastTopTrig >= 0 ? (i - lastTopTrig) : 1e9;
+      if (topTrigger[i]) topVal[i] = 1;
+      else if (daysT === 1) topVal[i] = 0.45;
+      else if (daysT === 2) topVal[i] = 0.25;
+      else if (daysT === 3) topVal[i] = 0.15;
+      else if (daysT === 4) topVal[i] = 0.075;
+      else topVal[i] = 0;
+      if (!topActive[i]) topVal[i] = 0;
+    }
+
+    /* ===== 8 低吸潜伏（档位=2）===== */
+    var emaC8 = ema(C, 8), maV30 = ma(V, 30);
+    var lowTrigger = new Array(n), lowActive = new Array(n), lowVal = new Array(n), baseLowArr = new Array(n);
+    var lastLowIdx = -1, lastLowTrig = -1;
+    for (i = 0; i < n; i++) {
+      var nbL = dayBars[i];
+      var dayLow = llv(C, nbL, i);
+      var newDayLow = C[i] <= dayLow * 1.001;
+      if (newDayLow) lastLowIdx = i;
+      var distLow = lastLowIdx >= 0 ? (i - lastLowIdx) : (i + 1);
+      var deep = avgLine[i] > 0 ? ((avgLine[i] - dayLow) / avgLine[i]) * 100 : 0;
+      var panicVol = hhv(V, 20, i) > maV30[i] * 1.4;
+      var bounce = dayLow > 0 ? ((C[i] - dayLow) / dayLow) * 100 : 0;
+      var baseLow = nbL >= 15 &&
+                    deep >= 1.8 &&
+                    countWin(isLowPos, 10, i) > 0 &&
+                    panicVol &&
+                    distLow >= 3 && distLow <= 30 &&
+                    bounce >= 0.2 && bounce <= 1.5 &&
+                    llv(macdDiffTmp, 5, i) > llv(macdDiffTmp, 30, i) &&
+                    C[i] > emaC8[i] &&
+                    macdDiffTmp[i] > ref(macdDiffTmp, i, 1) &&
+                    shortLine[i] > ref(shortLine, i, 2);
+      baseLowArr[i] = baseLow;
+      lowTrigger[i] = baseLow && countRef1(baseLowArr, 5, i) === 0;
+      if (lowTrigger[i]) lastLowTrig = i;
+      lowActive[i] = countWin(lowTrigger, 5, i) > 0;
+      var daysL = lastLowTrig >= 0 ? (i - lastLowTrig) : 1e9;
+      if (lowTrigger[i]) lowVal[i] = 1;
+      else if (daysL === 1) lowVal[i] = 0.45;
+      else if (daysL === 2) lowVal[i] = 0.25;
+      else if (daysL === 3) lowVal[i] = 0.15;
+      else if (daysL === 4) lowVal[i] = 0.075;
+      else lowVal[i] = 0;
+      if (!lowActive[i]) lowVal[i] = 0;
     }
 
     return {
       todayStart: todayStart,
       vwap: vwap,
-      diff: diffOut,
-      bias: bias,
-      lowVal: lowVal,
-      lowActive: lowActive,
-      lowTrigger: lowSigRaw,
+      avg: avgLine,
+      bias: dev,
       highVal: highVal,
       highActive: highActive,
-      highTrigger: highTrigger
+      highTrigger: highTrigger,
+      topVal: topVal,
+      topActive: topActive,
+      topTrigger: topTrigger,
+      lowVal: lowVal,
+      lowActive: lowActive,
+      lowTrigger: lowTrigger
     };
   }
 
-  /* —— 信号锁存 ——
-     compute() 是纯函数：末根 bar 的价量每 tick 都在变，冲高瞬间成立的
-     highTrigger 在股价回落后会被重算成 false，图上的标注就"闪一下没了"。
-     这里把已成立过的信号按「槽位」固化：一旦某槽位触发过，整个交易日都保持
-     true，不再随后续价格回落撤销。槽位是分钟级稳定标识，不随 offset 漂移。 */
-  function latchTriggers(prev, res, intraday, offset, date) {
-    var latch = (prev && prev.date === date) ? prev : { date: date, h: {}, l: {} };
-    if (!res) return latch;
-    var i, slot, idx, len = intraday ? intraday.length : 0;
-    /* 1) 收集本轮（含此前累积）已成立的触发 */
-    for (i = 0; i < len; i++) {
-      slot = intraday[i].slotIdx;
-      if (typeof slot !== 'number') continue;
-      idx = offset + i;
-      if (res.highTrigger && res.highTrigger[idx]) latch.h[slot] = 1;
-      if (res.lowTrigger && res.lowTrigger[idx]) latch.l[slot] = 1;
-    }
-    /* 2) 回写：只置 true，从不撤销 —— "信号固定"的核心 */
-    for (i = 0; i < len; i++) {
-      slot = intraday[i].slotIdx;
-      if (typeof slot !== 'number') continue;
-      idx = offset + i;
-      if (latch.h[slot]) res.highTrigger[idx] = true;
-      if (latch.l[slot]) res.lowTrigger[idx] = true;
-    }
-    return latch;
-  }
+  /* 公式版本指纹：锁存器用它隔离不同版本公式产生的历史信号。
+     公式一比一还原后必须改这个版本号，否则旧公式当天误触发的记录会被
+     锁存回放出来，和新公式的正确信号混在一起（2026-12-28 实测）。 */
+  var VERSION = 'tdx-shifentong-20261228j';
 
-  R.Min1Ind = { compute: compute, latchTriggers: latchTriggers };
+  R.Min1Ind = { compute: compute, VERSION: VERSION };
 })(window.Radar);

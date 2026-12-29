@@ -28,6 +28,8 @@
       var pt = pts[i];
       if (pt.price > 0) { hasPrice = true; if (pt.price < minP) minP = pt.price; if (pt.price > maxP) maxP = pt.price; }
       if (pt.vwap > 0) { if (pt.vwap < minP) minP = pt.vwap; if (pt.vwap > maxP) maxP = pt.vwap; }
+      if (pt.high > 0 && pt.high > maxP) maxP = pt.high;
+      if (pt.low > 0 && pt.low < minP) minP = pt.low;
     }
     var pc = cache.preClose || 0;
     if (pc > 0 && hasPrice) { if (pc < minP) minP = pc; if (pc > maxP) maxP = pc; }
@@ -39,6 +41,13 @@
     var rangeP = maxP - minP;
     function yP(v) { return PAD_T + (1 - (v - minP) / rangeP) * plotH; }
     function xAt(k) { return D.slotX(W, pts[k].slotIdx); }
+    function fitSignalPx(px, pt) {
+      if (!(px > 0) || !pt) return 0;
+      var hi = pt.high > 0 ? pt.high : pt.price;
+      var lo = pt.low > 0 ? pt.low : pt.price;
+      if (!(hi > 0) || !(lo > 0)) return px;
+      return (px >= lo * 0.99 && px <= hi * 1.01) ? px : 0;
+    }
 
     /* —— 网格 —— */
     var r;
@@ -77,45 +86,40 @@
       D.polyline(ctx, n, xAt, function (k) { return yP(pts[k].price); }, function (k) { return !(pts[k].price > 0); });
       ctx.strokeStyle = P.price; ctx.lineWidth = 1.5; ctx.stroke();
 
-      /* —— 共用 1 分时高抛/低吸信号标注（与 1 分图同源，带深色描边） —— */
-      var min1Data = R.Min1Charts && R.Min1Charts.getData ? R.Min1Charts.getData() : null;
-      if (min1Data && min1Data.res && R.Min1Charts.drawTriangle && R.Min1Charts.drawStrokedLabel) {
-        var mRes = min1Data.res, mPts = min1Data.intraday, mOff = min1Data.offset;
-        var sigBySlot = {};
-        for (i = 0; i < mPts.length; i++) {
-          var mi = mOff + i;
-          if (mRes.highTrigger[mi] || mRes.lowTrigger[mi]) {
-            sigBySlot[mPts[i].slotIdx] = {
-              high: !!mRes.highTrigger[mi],
-              low: !!mRes.lowTrigger[mi]
-            };
-          }
-        }
-        var lastHX = -999, lastLX = -999;
+      /* —— 分时信号标注（与桌面版 trend-chart 逐字对齐）——
+         高抛哨兵：绿色下三角 + 高抛（COLOR58D130 → #30D158）
+         低吸潜伏：红色上三角 + 低吸（COLOR3A45FF → #FF453A）
+         冲高逃顶：黄色下三角 + 逃顶（#FFD60A）
+         逐个画不筛，三角落在「触发那一刻」的锁存价上；ETF 不出信号。 */
+      var hlSig = cache.hl;
+      if (!cache.isEtf && hlSig && (hlSig.highTrigger || hlSig.lowTrigger || hlSig.topTrigger)) {
         for (i = 0; i < n; i++) {
-          if (!(pts[i].price > 0)) continue;
-          var sg = sigBySlot[pts[i].slotIdx];
-          if (!sg) continue;
-          var sx = xAt(i);
-          var tx = Math.max(16, Math.min(W - 16, sx));
-          var pySig = yP(pts[i].price);
-          if (sg.high) {
-            /* 三角落在「触发那一刻」的价格上（锁存记录），不是回落后的现价 */
-            var hp = pts[i].hlHighPx > 0 ? pts[i].hlHighPx : pts[i].price;
-            var syH = Math.max(PAD_T + 14, Math.min(PAD_T + plotH, yP(hp)));
-            R.Min1Charts.drawTriangle(ctx, sx, syH, false, '#FF453A');
-            if (sx - lastHX >= 28) {
-              lastHX = sx;
-              R.Min1Charts.drawStrokedLabel(ctx, '高抛', tx, Math.max(PAD_T + 10, syH - 13), '#FF453A');
+          var sx = xAt(i), tx = Math.max(D.PAD_X + 16, Math.min(W - D.PAD_X - 16, sx));
+          if (hlSig.highTrigger && hlSig.highTrigger[i]) {
+            var sh = fitSignalPx(pts[i].hlHighPx, pts[i]);
+            if (!(sh > 0)) sh = pts[i].high > 0 ? pts[i].high : pts[i].price;
+            if (sh > 0) {
+              var syH = Math.max(PAD_T + 14, yP(sh));
+              R.Min1Charts.drawTriangle(ctx, sx, syH, false, '#30D158');
+              R.Min1Charts.drawStrokedLabel(ctx, '高抛', tx, Math.max(PAD_T + 10, syH - 13), '#30D158');
             }
           }
-          if (sg.low) {
-            var lp = pts[i].hlLowPx > 0 ? pts[i].hlLowPx : pts[i].price;
-            var syL = Math.min(PAD_T + plotH - 14, Math.max(PAD_T, yP(lp)));
-            R.Min1Charts.drawTriangle(ctx, sx, syL, true, '#30D158');
-            if (sx - lastLX >= 28) {
-              lastLX = sx;
-              R.Min1Charts.drawStrokedLabel(ctx, '低吸', tx, Math.min(PAD_T + plotH - 3, syL + 20), '#30D158');
+          if (hlSig.lowTrigger && hlSig.lowTrigger[i]) {
+            var sl = fitSignalPx(pts[i].hlLowPx, pts[i]);
+            if (!(sl > 0)) sl = pts[i].low > 0 ? pts[i].low : pts[i].price;
+            if (sl > 0) {
+              var syL = Math.min(PAD_T + plotH - 14, yP(sl));
+              R.Min1Charts.drawTriangle(ctx, sx, syL, true, '#FF453A');
+              R.Min1Charts.drawStrokedLabel(ctx, '低吸', tx, Math.min(PAD_T + plotH - 3, syL + 20), '#FF453A');
+            }
+          }
+          if (hlSig.topTrigger && hlSig.topTrigger[i]) {
+            var st = fitSignalPx(pts[i].hlTopPx, pts[i]);
+            if (!(st > 0)) st = pts[i].high > 0 ? pts[i].high : pts[i].price;
+            if (st > 0) {
+              var syT = Math.max(PAD_T + 14, yP(st));
+              R.Min1Charts.drawTriangle(ctx, sx, syT, false, '#FFD60A');
+              R.Min1Charts.drawStrokedLabel(ctx, '逃顶', tx, Math.max(PAD_T + 10, syT - 13), '#FFD60A');
             }
           }
         }

@@ -62,9 +62,12 @@
      'hudChange', 'hudPrice', 'hudVwap',
      'mainActionBadge', 'mainActionText', 'btnMainChart', 'btnSubEdit',
      'mainChartName', 'mainPickMenu',
-     'mMin1Signals', 'min1SigHigh', 'min1SigLow',
-     'chartTrend', 'chartXiaoBa', 'subMin1HighLow', 'subMin1Diff',
-     'hudMin1HighLow', 'hudMin1Diff',
+     'mMin1Signals', 'min1SigHigh', 'min1SigLow', 'min1SigTop',
+     'chartTrend', 'chartXiaoBa', 'subMin1Diff',
+     'subHighSentinel', 'subTopEscape', 'subLowDive',
+     'highSentinelScale', 'topEscapeScale', 'lowDiveScale',
+     'hudHighSentinel', 'hudTopEscape', 'hudLowDive',
+     'hudMin1Diff',
      'chartLoading', 'chartLoadingText', 'chartRetry',
      'rtMainAmt', 'rtMainRatio', 'rtSuperAmt', 'rtSuperRatio',
      'rtBigAmt', 'rtBigRatio', 'rtMedAmt', 'rtMedRatio', 'rtSmallAmt', 'rtSmallRatio'
@@ -182,6 +185,7 @@
       R.setText(el.volScale, (has && R.VolumeChart) ? '峰值 ' + F.volume(R.VolumeChart.scale(cache).peak) : '-');
       R.setText(el.absorbScale, (has && R.AbsorbChart) ? '峰值 ' + R.AbsorbChart.scale(cache).peak.toFixed(1) : '-');
     }
+    if (has && cache) paintSubNotes(cache);
 
     if (el.mainActionBadge) {
       if (isEtf || !has || !R.MainForce) {
@@ -212,11 +216,35 @@
     updateHud();
   }
 
+  /* —— 三张通达信独立副图的标题注释（同桌面版 paintSubNotes）——
+     量程徽标：当日峰值；副图读数：无光标时是「触发 N 分钟」，有光标时是那一分钟的强度。 */
+  function paintSubNotes(cache) {
+    var hl = cache && cache.hl, hh = 0, tt = 0, ll = 0, i;
+    if (hl) {
+      var len = hl.highVal ? hl.highVal.length : 0;
+      for (i = 0; i < len; i++) {
+        if (hl.highVal[i] > 0) hh++;
+        if (hl.topVal && hl.topVal[i] > 0) tt++;
+        if (hl.lowVal && hl.lowVal[i] > 0) ll++;
+      }
+    }
+    var hs = R.HighSentinelChart ? R.HighSentinelChart.scale(cache) : null;
+    var ts = R.TopEscapeChart ? R.TopEscapeChart.scale(cache) : null;
+    var ls = R.LowDiveChart ? R.LowDiveChart.scale(cache) : null;
+    if (el.highSentinelScale) R.setText(el.highSentinelScale, hs && hs.peak > 0 ? '峰值 ' + hs.peak.toFixed(2) : '-');
+    if (el.topEscapeScale) R.setText(el.topEscapeScale, ts && ts.peak > 0 ? '峰值 ' + ts.peak.toFixed(2) : '-');
+    if (el.lowDiveScale) R.setText(el.lowDiveScale, ls && ls.peak > 0 ? '峰值 ' + ls.peak.toFixed(2) : '-');
+    if (el.hudHighSentinel) R.setText(el.hudHighSentinel, hl ? '触发 ' + hh + ' 分钟' : '-');
+    if (el.hudTopEscape) R.setText(el.hudTopEscape, hl ? '触发 ' + tt + ' 分钟' : '-');
+    if (el.hudLowDive) R.setText(el.hudLowDive, hl ? '触发 ' + ll + ' 分钟' : '-');
+  }
+
   function updateMin1Hud(idx) {
     var cache = S.seriesCache[S.selectedCode];
     var dp = (cache && cache.isEtf) ? 3 : 2;
-    var i, idxK, px, hasHigh = false, hasLow = false;
-    var maxHigh = -Infinity, minLow = Infinity;
+    var isEtf = !!(cache && cache.isEtf);
+    var i, idxK, px, hasHigh = false, hasLow = false, hasTop = false;
+    var maxHigh = -Infinity, minLow = Infinity, maxTop = -Infinity;
 
     if (mainChart === 'xiaoxiba') {
       /* 小西八：买卖点位沿用左上角同一处显示（↖买 / ↗卖 及背离信号） */
@@ -235,40 +263,56 @@
         }
         hasHigh = maxHigh > -Infinity; hasLow = minLow < Infinity;
       }
-    } else if (R.Min1Charts) {
-      var data = R.Min1Charts.getData();
-      if (data && data.res && data.intraday.length) {
-        var res = data.res, pts = data.intraday, off = data.offset;
-        for (i = 0; i < pts.length; i++) {
-          idxK = off + i;
-          if (res.highTrigger[idxK]) {
-            px = pts[i].hlHighPx > 0 ? pts[i].hlHighPx : (pts[i].high > 0 ? pts[i].high : pts[i].price);
-            if (px > maxHigh) maxHigh = px;
-          }
-          if (res.lowTrigger[idxK]) {
-            px = pts[i].hlLowPx > 0 ? pts[i].hlLowPx : (pts[i].low > 0 ? pts[i].low : pts[i].price);
-            if (px > 0 && px < minLow) minLow = px;
-          }
+    } else if (cache && cache.hl && cache.intraday) {
+      /* 通达信三信号：高抛哨兵（绿）/ 低吸潜伏（红）/ 冲高逃顶（黄） */
+      var hl = cache.hl, pts = cache.intraday;
+      for (i = 0; i < pts.length; i++) {
+        if (hl.highTrigger && hl.highTrigger[i]) {
+          px = pts[i].hlHighPx > 0 ? pts[i].hlHighPx : (pts[i].high > 0 ? pts[i].high : pts[i].price);
+          if (px > maxHigh) maxHigh = px;
         }
-        hasHigh = maxHigh > -Infinity; hasLow = minLow < Infinity;
+        if (hl.lowTrigger && hl.lowTrigger[i]) {
+          px = pts[i].hlLowPx > 0 ? pts[i].hlLowPx : (pts[i].low > 0 ? pts[i].low : pts[i].price);
+          if (px > 0 && px < minLow) minLow = px;
+        }
+        if (hl.topTrigger && hl.topTrigger[i]) {
+          px = pts[i].hlTopPx > 0 ? pts[i].hlTopPx : (pts[i].high > 0 ? pts[i].high : pts[i].price);
+          if (px > maxTop) maxTop = px;
+        }
+      }
+      hasHigh = maxHigh > -Infinity; hasLow = minLow < Infinity; hasTop = maxTop > -Infinity;
+    }
+
+    /* 现均差 HUD */
+    if (cache && cache.hl && cache.intraday && cache.intraday.length) {
+      var mpts = cache.intraday, mres = cache.hl;
+      var pos = (idx !== null && idx < mpts.length) ? idx : (mpts.length - 1);
+      var bv = mres.bias[pos] || 0;
+      var dv = (mpts[pos].price || 0) - (mpts[pos].vwap || 0);
+      R.setText(el.hudMin1Diff, (bv >= 0 ? '+' : '') + bv.toFixed(2) + '% (' + (dv >= 0 ? '+' : '') + dv.toFixed(3) + ')');
+    } else {
+      R.setText(el.hudMin1Diff, '-');
+    }
+
+    /* 三张独立副图读数：有光标 = 那一分钟的强度；无光标 = 当日触发次数（同桌面版） */
+    if (!isEtf) {
+      if (idx !== null && cache && cache.intraday && cache.intraday[idx] && cache.hl) {
+        var pt = cache.intraday[idx], tm = pt.time;
+        var hsv = R.HighSentinelChart ? R.HighSentinelChart.at(cache, idx) : 0;
+        var tev = R.TopEscapeChart ? R.TopEscapeChart.at(cache, idx) : 0;
+        var ldv = R.LowDiveChart ? R.LowDiveChart.at(cache, idx) : 0;
+        if (el.hudHighSentinel) R.setText(el.hudHighSentinel, tm + '  ' + (hsv > 0 ? hsv.toFixed(2) : '-'));
+        if (el.hudTopEscape) R.setText(el.hudTopEscape, tm + '  ' + (tev > 0 ? tev.toFixed(2) : '-'));
+        if (el.hudLowDive) R.setText(el.hudLowDive, tm + '  ' + (ldv > 0 ? ldv.toFixed(2) : '-'));
+      } else {
+        paintSubNotes(cache);
       }
     }
 
-    /* 副图 HUD 始终刷新（现均差在两种主图下都可显示） */
-    var mdata = R.Min1Charts && R.Min1Charts.getData ? R.Min1Charts.getData() : null;
-    if (mdata && mdata.res && mdata.intraday.length) {
-      var mres = mdata.res, mpts = mdata.intraday, moff = mdata.offset;
-      var pos = (idx !== null && idx < mpts.length) ? idx : (mpts.length - 1);
-      var mk = moff + pos;
-      var lv = mres.lowVal[mk] || 0, hv = mres.highVal[mk] || 0;
-      var bv = mres.bias[mk] || 0, dv = mres.diff[mk] || 0;
-      R.setText(el.hudMin1HighLow, '抛' + (hv > 0 ? hv.toFixed(2) : '0') + ' 吸' + (lv > 0 ? lv.toFixed(2) : '0'));
-      R.setText(el.hudMin1Diff, (bv >= 0 ? '+' : '') + bv.toFixed(2) + '% (' + (dv >= 0 ? '+' : '') + dv.toFixed(3) + ')');
-    } else {
-      R.setText(el.hudMin1HighLow, '-'); R.setText(el.hudMin1Diff, '-');
+    if (el.mMin1Signals) {
+      el.mMin1Signals.hidden = !(hasHigh || hasLow || hasTop);
+      if (el.mMin1Signals.classList) el.mMin1Signals.classList.toggle('is-xb', mainChart === 'xiaoxiba');
     }
-
-    if (el.mMin1Signals) el.mMin1Signals.hidden = !(hasHigh || hasLow);
     var hiLabel = mainChart === 'xiaoxiba' ? '卖 ' : '高抛 ';
     var loLabel = mainChart === 'xiaoxiba' ? '买 ' : '低吸 ';
     if (el.min1SigHigh) {
@@ -278,6 +322,10 @@
     if (el.min1SigLow) {
       el.min1SigLow.hidden = !hasLow;
       if (hasLow) R.setText(el.min1SigLow, loLabel + minLow.toFixed(dp));
+    }
+    if (el.min1SigTop) {
+      el.min1SigTop.hidden = !hasTop;
+      if (hasTop) R.setText(el.min1SigTop, '逃顶 ' + maxTop.toFixed(dp));
     }
   }
 

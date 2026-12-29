@@ -9,7 +9,10 @@
   var KEY = 'em_radar_trend_subcharts_v1';
   var MAX = 10;
   var CATALOG = [
-    { id: 'highlow',   name: '高抛低吸',       el: 'subMin1HighLow', bound: true },
+    /* 通达信原版三张独立副图（2026-12-29 与桌面版对齐）：高抛哨兵（绿）/ 冲高逃顶（黄）/ 低吸潜伏（红） */
+    { id: 'highSentinel', name: '高抛哨兵',     el: 'subHighSentinel' },
+    { id: 'topEscape',    name: '冲高逃顶',     el: 'subTopEscape' },
+    { id: 'lowDive',      name: '低吸潜伏',     el: 'subLowDive' },
     { id: 'absorb',    name: '分时主力吸筹',   el: 'subAbsorb' },
     /* 波段信号灯：日线口径的评分曲线 + KDJ 色带 + 事件带，数据 5 分钟一刷（见 charts/wave-chart.js） */
     { id: 'wave',      name: '波段信号灯',     el: 'subWave' },
@@ -19,7 +22,7 @@
     { id: 'diff',      name: '现均差',         el: 'subMin1Diff' },
     { id: 'flow',      name: '实时资金流向图', el: 'subRealtime' }
   ];
-  var DEFAULT = ['highlow', 'absorb', 'wave', 'boll', 'volume', 'diff', 'flow'];
+  var DEFAULT = ['highSentinel', 'topEscape', 'lowDive', 'absorb', 'wave', 'boll', 'volume', 'diff', 'flow'];
   /* 波段信号灯是后加的副图，老存档里没有它。判定用「用户是否主动移除」这个反向标记：
      不能再用「是否已补过一次」——那样只要补完后没落盘，下次启动读到旧列表就永久消失。 */
   var REMOVED_KEY = 'em_radar_trend_subcharts_wave_removed_v1';
@@ -36,6 +39,15 @@
     try {
       var arr = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (Array.isArray(arr)) {
+        /* 老存档里的合并副图 highlow：原位展开成三张独立副图（一次性迁移） */
+        if (arr.indexOf('highlow') >= 0) {
+          var ex = [];
+          arr.forEach(function (id) {
+            if (id === 'highlow') ex.push('highSentinel', 'topEscape', 'lowDive');
+            else ex.push(id);
+          });
+          arr = ex; dirty = true;
+        }
         var seen = {}, list = [];
         arr.forEach(function (id) {
           if (seen[id] || list.length >= MAX) return;
@@ -46,8 +58,6 @@
       }
     } catch (e) { out = null; }
     if (out && out.length) {
-      /* 高抛低吸副图随主图强绑定：任何存档都必须保留它，且排在首位 */
-      if (out.indexOf('highlow') < 0) { out.unshift('highlow'); dirty = true; }
       /* 波段信号灯：老存档里没有就补到吸筹后面；用户自己移除过的（带标记）不再塞回来 */
       if (out.indexOf('wave') < 0 && !waveRemoved()) {
         var at = out.indexOf('absorb');
@@ -62,7 +72,6 @@
       }
       active = out;
     }
-    if (active.indexOf('highlow') < 0) active.unshift('highlow');
     /* 补进来的条目必须立刻落盘：只改内存的话，下一次启动读到旧列表又会丢图 */
     if (dirty) persist();
     try { localStorage.removeItem(LEGACY_SEED_KEY); } catch (e) {}
@@ -175,7 +184,6 @@
   }
 
   function apply(next) {
-    if (next.indexOf('highlow') < 0) next.unshift('highlow');
     active = next;
     persist();
     /* 记下用户对波段信号灯 / BOLL 的真实取舍：移除就永不再自动加回，重新添加就清标记 */

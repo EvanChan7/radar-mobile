@@ -99,7 +99,8 @@
       var x = p[i];
       cs += (x.price || 0) * 3 + (x.darkWan || 0) * 0.01 + (x.minDarkWan || 0) * 0.017 + i;
     }
-    return [code, n, cs.toFixed(3), c.hasFlow ? 1 : 0, c.preClose].join('|');
+    var lv = (R.HlLatch && R.HlLatch.rev) ? R.HlLatch.rev() : 0;
+    return [code, n, cs.toFixed(3), c.hasFlow ? 1 : 0, c.preClose, lv].join('|');
   }
 
   App.render = function (force) {
@@ -895,10 +896,10 @@
     if (R.PixelArena) R.PixelArena.init();
     R.TrendChart.init($('chartTrend'));
     if (R.XiaoBaChart) R.XiaoBaChart.init($('chartXiaoBa'));
-    if (R.Min1Charts) {
-      R.Min1Charts.initHighLow($('chartMin1HighLow'));
-      R.Min1Charts.initDiff($('chartMin1Diff'));
-    }
+    if (R.HighSentinelChart) R.HighSentinelChart.init($('chartHighSentinel'));
+    if (R.TopEscapeChart) R.TopEscapeChart.init($('chartTopEscape'));
+    if (R.LowDiveChart) R.LowDiveChart.init($('chartLowDive'));
+    if (R.Min1Charts) R.Min1Charts.initDiff($('chartMin1Diff'));
     if (R.VolumeChart) R.VolumeChart.init($('chartVolume'));
     if (R.AbsorbChart) R.AbsorbChart.init($('chartAbsorb'));
     if (R.WaveChart) R.WaveChart.init($('chartWave'));
